@@ -29,3 +29,10 @@ Verified: on macOS 27.2.1 (2026-12-11), the container's `Movies` entry is a link
 A Motion title that hosts an FxPlug generator holds the generator as a scene node inside a group layer, with the plugin's parameters in the node's Object folder under a plugin group (`./2/1/<parameter ID>`). Final Cut Pro keys each parameter in FCPXML as `9999/<group ID>/<generator node ID>/2/1/<parameter ID>`, so the keys change whenever Motion republishes with new object IDs.
 
 Verified: a Text title published by hand in Motion 7.0, exported from FCP 13.0 on macOS 27.2.1 (2026-12-11); republishing changed the node ID from 103069 to 103072. The generated title pins the group to 103028 and the node to 103006. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) loads the generated title, pinned to `ozml` 5.14, from Titles > Keyframeless, imports an FCPXML that sets every parameter at `9999/103028/103006/2/1/<id>`, and exports them under the same keys.
+
+## A title's clip name
+
+Final Cut Pro names a title clip "<first line> - <template name>" from the first line of the first Motion text layer in the title's scene, and keeps it in step as that text changes. It does so only while the clip's name is still the template name or ends in " - <template name>", so a clip the user renamed keeps its name. A plugin's string parameter never counts, and FxPlug has no call that renames a clip, so a title whose text lives in a plugin keeps the template name unless the user or an FCPXML `name` sets one.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11). A Basic Title showed as "asdasdasd - Basic Title" and followed typing, exporting its text as a `<text>` element, while a Text title stayed "Text". In the disassembly of `-[FFMotionEffect updateDisplayName]` in `PlugIns/MediaProviders/MotionEffect.fxp`, the method checks `isTitle` and `hasText`, compares the current name with the template name and its " - " suffix, walks the scene with `OZScene::begin_t<TXTextInput>`, takes `TXTextLayout::getFirstLine`, and calls `setDisplayName:` with the joined string.
+
