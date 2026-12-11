@@ -2,7 +2,8 @@
 """Build, check and install the Motion templates that publish our plug-ins to Final Cut Pro.
 
 The published controls and their order come from the plug-in's own
-`addParametersWithError:`, exported by `MagicMove/Tests/ParameterExport.m`, so the
+`addParametersWithError:`, exported by the `ParameterExport` suite its
+`<Plugin>/Tests/run.sh` runs, so the
 inspector layout is changed in code rather than by republishing parameters in
 Motion. Everything else comes from the skeleton in `scripts/templates` and the
 per-plug-in manifest in `<Plugin>/Template/template.json`.
@@ -111,14 +112,14 @@ def export_parameters(plugin):
         raise Failure(f"{runner} is missing; the exporter runs through it")
     with tempfile.TemporaryDirectory() as scratch:
         out = Path(scratch) / "parameters.json"
-        environment = dict(os.environ, MM_TEST_SUITES="ParameterExport")
+        environment = dict(os.environ, KF_TEST_SUITES="ParameterExport")
         result = subprocess.run(
             [str(runner), str(out)], env=environment, cwd=ROOT, capture_output=True, text=True
         )
         if result.returncode != 0:
             raise Failure(
                 "parameter export failed; build the plug-in first "
-                f"(MM_DERIVED_DATA must match that build)\n{result.stdout}{result.stderr}"
+                f"(KF_DERIVED_DATA must match that build)\n{result.stdout}{result.stderr}"
             )
         return json.loads(out.read_text())
 

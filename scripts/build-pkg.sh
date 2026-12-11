@@ -14,9 +14,9 @@ for argument in "$@"; do
   esac
 done
 
-derived="${MM_PACKAGE_DERIVED_DATA:-$root/DerivedData/Package}"
-identity="${MM_INSTALLER_IDENTITY:-Developer ID Installer}"
-profile="${MM_NOTARY_PROFILE:-keyframeless}"
+derived="${KF_PACKAGE_DERIVED_DATA:-$root/DerivedData/Package}"
+identity="${KF_INSTALLER_IDENTITY:-Developer ID Installer}"
+profile="${KF_NOTARY_PROFILE:-keyframeless}"
 output="$root/Distribution/build"
 # The template folder Final Cut Pro and Motion read for every account, and the
 # one KFInstallation.m looks in when it removes a plugin again.

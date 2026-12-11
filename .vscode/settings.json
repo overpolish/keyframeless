@@ -139,5 +139,5 @@
     "xform",
     "xmark"
   ],
-  "conventionalCommits.scopes": ["MagicMove", "MotionTiming", "InspectorControls", "RenderSupport", "Legacy", "build", "docs"]
+  "conventionalCommits.scopes": ["text", "wrapper", "distribution", "branding", "docs", "build"]
 }

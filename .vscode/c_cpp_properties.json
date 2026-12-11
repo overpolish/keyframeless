@@ -3,17 +3,13 @@
     {
       "name": "Mac",
       "includePath": [
-        "${workspaceFolder}/MagicMove/**",
-        "${workspaceFolder}/MotionTiming/Sources/**",
-        "${workspaceFolder}/InspectorControls/Sources/**",
-        "${workspaceFolder}/RenderSupport/Sources/**"
+        "${workspaceFolder}/Text/**",
+        "${workspaceFolder}/WrapperApplication/Sources/**"
       ],
       "browse": {
         "path": [
-          "${workspaceFolder}/MagicMove",
-          "${workspaceFolder}/MotionTiming/Sources",
-          "${workspaceFolder}/InspectorControls/Sources",
-          "${workspaceFolder}/RenderSupport/Sources"
+          "${workspaceFolder}/Text",
+          "${workspaceFolder}/WrapperApplication/Sources"
         ],
         "limitSymbolsToIncludedHeaders": true
       },

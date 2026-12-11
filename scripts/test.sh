@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run every automated suite. None of them builds or registers a plugin.
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+"$root/WrapperApplication/Tests/run.sh"
+# A committed Motion template publishes its plugin's controls in registration
+# order, so a parameter change that is not regenerated would ship an inspector
+# that no longer matches the code.
+if ls "$root"/*/Template/template.json >/dev/null 2>&1; then
+  "$root/scripts/motion-template.py" check
+fi

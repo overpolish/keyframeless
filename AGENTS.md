@@ -1,19 +1,15 @@
 # Architecture
 
 - Keep each plugin and shared package focused on its stated job.
-- Plugins own their parameter identifiers, lane definitions, render, on-screen controls, and preference storage, and register everything the shared packages read back from them.
-- `PluginHost` owns the FxPlug effect base class, host actions and ticks, the inspector refresh clock, hidden bool settings, the property-menu lifecycle, keyboard shortcut routing, and the render-host adapter. Keep it free of keyframed-property knowledge and plugin parameter identifiers.
-- `PoseLanes` owns the keyframed-property model: the pose class and its timing, lanes and their caches, native keyframe editing, links, Match In/Out, creation defaults, the timing editor, and the inspector rows. It depends on PluginHost and knows a plugin only through the lane table it registers.
-- `MotionTiming` owns deterministic timing and Added Motion evaluation. Keep it independent of plugin UI, Foundation, and host APIs.
-- `InspectorControls` owns reusable AppKit controls, layout, and tokens. Reuse its rows and value fields for inspector UI. Keep it free of FxPlug, plugin parameter IDs, timing, and persistence.
-- `PluginPreferences` owns reusable preference storage and validation hooks. Plugins define defaults and when to apply them; keep document values and host writes out of the package.
-- `RenderSupport` owns reusable Metal resources and rendering operations. Keep it free of FxPlug, plugin parameter IDs, and timing-engine dependencies.
-- MagicMove is unreleased and carries no saved-document compatibility requirement: parameter identifiers and encoded values may change. Every value is a keyframed custom parameter.
+- `Text` is an FxPlug generator that draws its own text. It owns its parameter identifiers, rendering, on-screen controls, inspector, and preference storage.
+- `WrapperApplication` owns the application each plugin ships inside: the installation model, the uninstaller and its window. Plugins declare what they install in the `KFInstall` dictionary of their wrapper's Info.plist and nothing else.
+- Extract a shared package only when a second plugin needs the same code, and keep it free of any plugin's parameter identifiers. Do not standardise behaviour across plugins in advance: each plugin designs its own timing, controls, and inspector until a shared shape has proven itself.
+- Nothing is released yet, so parameter identifiers and encoded values may change without a compatibility path.
 
 # Roles and commits
 
 - The maintainer decides product direction and architecture and tests in Motion and FCP. Agents implement, verify, commit, and report what to check in the host.
-- Commit finished work once its checks pass, one logical change per commit. The subject is the whole message: `type(scope): summary`, Conventional Commits types, lowercase scope and summary, imperative mood, no trailing period. The scope names the plugin or package (`text`, `magicmove`, `poselanes`, `osc`, `distribution`).
+- Commit finished work once its checks pass, one logical change per commit. The subject is the whole message: `type(scope): summary`, Conventional Commits types, lowercase scope and summary, imperative mood, no trailing period. The scope names the plugin or package (`text`, `wrapper`, `distribution`, `branding`).
 - No commit body, trailers, co-author lines, or tool attribution.
 - Do not push, rewrite pushed history, or discard uncommitted work unless asked.
 
@@ -23,13 +19,13 @@
 - Add meaningful automated tests alongside implementation. Cover shared-package behavior and plugin integration, including relevant persistence, undo, lifecycle, and failure cases. Prefer observable behavior over tests that mirror implementation details.
 - Test shared packages independently as well as through plugin integration. Run checks appropriate to each change.
 - For behavior that depends on Motion or FCP, specify what to check in the host and record the results. Automated mocks cannot verify host behavior.
-- When changing build paths or dependencies, verify with fresh derived data and set `MM_DERIVED_DATA` to that directory for plugin tests.
+- When changing build paths or dependencies, verify with fresh derived data.
 
 # Interface
 
-- Inspector rows sit inside Final Cut Pro's inspector and match its look: build them from `InspectorControls`, whose tokens reproduce the host's geometry, and do not restyle them. Windows the product owns, such as the workflow extension, follow the rest of this section.
+- Inspector rows sit inside Final Cut Pro's inspector and match its look: measure the host's own rows for geometry, type and colour, and do not restyle them. Windows the product owns, such as the workflow extension, follow the rest of this section.
 - Keep the window's system material visible. Text and fills are translucent so the material shows through; do not paint opaque backgrounds over it.
-- Colour is monochrome and each role is chosen by meaning. The primary colour fills the one action a window exists for, anything on, checked or chosen, progress, and the playhead. A quieter grey marks a choice made in place, such as a chosen tile, with its text unchanged. The brand amber (`ICInspectorTokens.brandAmber`) marks what is being edited, such as the selection on the picture or the keypose under edit, and is never used for text. Status colours appear only when they mean that status; colours that only tell things apart take hue names.
+- Colour is monochrome and each role is chosen by meaning. The primary colour fills the one action a window exists for, anything on, checked or chosen, progress, and the playhead. A quieter grey marks a choice made in place, such as a chosen tile, with its text unchanged. The Keyframeless orange (`#FF5000`, the colour of the icon) marks what is being edited, such as the selection on the picture or the keypose under edit, and is never used for text. Status colours appear only when they mean that status; colours that only tell things apart take hue names.
 - The material follows what is drawn: a control you press, and its state, is raised; a mark or measure drawn on content or a track is flat; a field you type into is sunken.
 - Menus, pop-up lists, popovers and tooltips open in native menus or panels, never as views drawn inside the window.
 - Use tokens for type, colour, heights, icon sizes, spacing and radii. Name spacing by what it separates: inline between things read as one (an icon and its label), separate between neighbours that stand on their own, group between titled groups of rows, inset between a box's edge and its content. A role without a token gets one when it appears, instead of a raw number. A value only one feature needs, such as a column width, stays in that feature.
@@ -53,6 +49,7 @@
 - `Legacy/` contains archived projects, libraries, assets, services, tooling, and documentation. Its workspace and scripts apply to the archived projects only.
 - Plugins and shared packages must build and test without `Legacy/`. Do not add build or runtime dependencies on archived libraries.
 - Consult archived implementations for proven algorithms, interactions, and performance characteristics. When porting code, preserve its licensing and attribution and adapt it to the package that will use it.
+- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. Consult them for FxPlug host behaviour and workarounds the same way as `Legacy/`, but do not restore them wholesale.
 - Screenwide (`~/coding/screenwide`) is a design reference for text editing, captions, animation presets, and interface conventions. Do not copy, link, or port its code: Keyframeless implements its own.
 
 # Documentation and comments

@@ -1,8 +1,8 @@
 # Third-Party Notices
 
-MagicMove and the shared packages use Apple frameworks and the source in this repository. FxPlug and PluginManager are supplied with Apple’s FxPlug SDK.
+The plugins and shared packages use Apple frameworks and the source in this repository. FxPlug and PluginManager are supplied with Apple’s FxPlug SDK.
 
-The notices below are retained for the archived Shader and Mirage products; those components are not included in the MagicMove build. Add attribution and license terms here when incorporating additional third-party software.
+The notices below are retained for the archived Shader and Mirage products in `Legacy/`; those components are not part of the current build. Add attribution and license terms here when incorporating additional third-party software.
 
 ---
 

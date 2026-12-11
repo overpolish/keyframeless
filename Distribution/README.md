@@ -8,7 +8,7 @@ scripts/build-pkg.sh --sign      # signed with a Developer ID Installer certific
 scripts/build-pkg.sh --notarize  # signed, notarized and stapled: what releases ship
 ```
 
-The result is `Distribution/build/Keyframeless-<version>.pkg`, versioned by the newest plugin in it while each component package keeps its own version. `MM_PACKAGE_DERIVED_DATA` chooses the build directory, `MM_INSTALLER_IDENTITY` the signing identity, and `MM_NOTARY_PROFILE` the stored notarytool credentials, which default to a keychain profile named `keyframeless`. Create that profile once with:
+The result is `Distribution/build/Keyframeless-<version>.pkg`, versioned by the newest plugin in it while each component package keeps its own version. `KF_PACKAGE_DERIVED_DATA` chooses the build directory, `KF_INSTALLER_IDENTITY` the signing identity, and `KF_NOTARY_PROFILE` the stored notarytool credentials, which default to a keychain profile named `keyframeless`. Create that profile once with:
 
 ```sh
 xcrun notarytool store-credentials keyframeless --apple-id "<apple-id>" --team-id "<team-id>"
@@ -25,7 +25,7 @@ Each plugin's application carries a `KFInstall` dictionary in its `Info.plist`:
 | Key | Meaning |
 | --- | --- |
 | `ApplicationDirectory` | Where the application is installed, `/Applications/Keyframeless` |
-| `TemplateRelativePath` | The template's path under either template folder, for example `Effects.localized/Keyframeless/Magic Move` |
+| `TemplateRelativePath` | The template's path under either template folder, for example `Titles.localized/Keyframeless/Text` |
 | `PreferencesSuite` | The defaults domain the plugin writes |
 | `ProductName` | The name shown in the installer and in the uninstall window |
 | `Description` | The sentence the installer shows beside the plugin in its Customize pane |
@@ -59,4 +59,4 @@ Anything the user still cannot delete, on a Mac where permissions were changed o
 
 Shared folders, `/Applications/Keyframeless` and the `Keyframeless` template category, are removed only when nothing else is left in them, and the empty sandbox container the hosts create for the service stays behind, because only containermanagerd may delete one.
 
-`MagicMove/Tests/run-uninstall.sh` covers that model: what is found, what needs privileges, how paths are quoted for the privileged command, that an ordinary removal authenticates nothing, and that a folder another plugin still uses survives.
+The uninstaller and its window live in the `WrapperApplication` package, which every plugin's wrapper target links; its `main()` is one call to `KFWrapperApplicationMain()`. `WrapperApplication/Tests/run.sh` covers the installation model: what is found, what needs privileges, how paths are quoted for the privileged command, that an ordinary removal authenticates nothing, and that a folder another plugin still uses survives.
