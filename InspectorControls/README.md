@@ -59,9 +59,9 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 ## Fonts
 
-`ICFontRow` picks a font with two pop-ups, family then face (Regular, Bold, Italic and so on), each menu item drawn in its own face. It shows and reports a face by its PostScript name in `fontName` and `onFontChange`; reading and writing the value stays with the plugin, which should skip refreshes while `interacting` is true. Changing family picks the new family's face nearest to the current one: the same slant first, then the nearest weight. A name the catalog does not hold stays on show, marked missing, so a project from another Mac keeps its font until the user picks one. The family menu is filled only when it opens, because drawing every family in its own face loads every font.
+`ICFontRow` picks a font with two pop-ups, family then face (Regular, Bold, Italic and so on), each menu item drawn in its own face. It shows and reports a face by its PostScript name in `fontName` and `onFontChange`; reading and writing the value stays with the plugin, which should skip refreshes while `interacting` is true. Changing family picks the new family's face nearest to the current one: the same slant first, then the nearest weight. A name the catalog does not hold stays on show, marked missing, so a project from another Mac keeps its font until the user picks one. Closed, each pop-up draws its title in the selected item's face at the readout size (`ICPopUpButton.readoutFont`), so the row previews the font; other pop-ups keep the inspector's readout font. The family menu is filled only when it opens, because drawing every family in its own face loads every font.
 
-`ICFontCatalog.installed` reads this Mac's fonts once per process, leaving out the system's private families; tests build a catalog from their own faces.
+`ICFontCatalog.installed` reads this Mac's fonts once per process, leaving out the system's private families. macOS leaves some installed families, such as Courier, out of every font list yet loads them by name, so the installed catalog adds a family the first time one of its faces is asked for. Tests build a catalog from their own faces.
 
 ## Header
 

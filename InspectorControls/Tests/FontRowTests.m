@@ -60,6 +60,18 @@ static void testRowShowsTheStoredFace(void) {
   assert([row.familyMenu.titleOfSelectedItem isEqualToString:@"Sans 2"]);
 }
 
+// Closed, the pop-ups show the family in its regular face and the style in
+// the chosen face, at the inspector's readout size; a missing face shows in
+// the readout font.
+static void testClosedMenusPreviewTheFace(void) {
+  ICFontRow *row = [[ICFontRow alloc] initWithLabel:@"Font" catalog:ICFontCatalog.installed];
+  row.fontName = @"Courier-Bold";
+  assert([row.familyMenu.readoutFont.familyName isEqualToString:@"Courier"] && row.familyMenu.readoutFont.pointSize == 11);
+  assert([row.styleMenu.readoutFont.fontName isEqualToString:@"Courier-Bold"] && row.styleMenu.readoutFont.pointSize == 11);
+  row.fontName = @"Elsewhere-Heavy";
+  assert([row.familyMenu.readoutFont isEqual:[NSFont systemFontOfSize:11]]);
+}
+
 // Picking a family reports the nearest face in it, and picking a style
 // reports that face; picking what is already shown reports nothing.
 static void testChoicesReportFaces(void) {
@@ -130,6 +142,11 @@ static void testInstalledCatalog(void) {
   for (NSString *family in catalog.familyNames) assert(![family hasPrefix:@"."]);
   ICFontFace *helvetica = [catalog faceNamed:@"Helvetica-Bold"];
   assert(helvetica && [helvetica.familyName isEqualToString:@"Helvetica"] && helvetica.weight > 5);
+  // Courier loads by name though macOS may leave it out of its font lists;
+  // asking for one of its faces brings the whole family in.
+  ICFontFace *courier = [catalog faceNamed:@"Courier-Bold"];
+  assert(courier && [catalog.familyNames containsObject:@"Courier"] && [catalog facesOfFamily:@"Courier"].count >= 2);
+  assert(![catalog faceNamed:@"Elsewhere-Heavy"]);
 }
 
 int main(void) {
@@ -138,12 +155,13 @@ int main(void) {
     testFamiliesSortNaturally();
     testNearestFaceAcrossFamilies();
     testRowShowsTheStoredFace();
+    testClosedMenusPreviewTheFace();
     testChoicesReportFaces();
     testMissingFacesStayNamed();
     testEnabledState();
     testLayoutKeepsToTheValueColumn();
     testInstalledCatalog();
   }
-  puts("FontRowTests: sorting, nearest faces, stored and missing faces, choices, layout passed");
+  puts("FontRowTests: sorting, nearest faces, stored and missing faces, face previews, choices, layout passed");
   return 0;
 }

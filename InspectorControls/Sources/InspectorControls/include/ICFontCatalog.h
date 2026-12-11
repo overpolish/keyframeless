@@ -27,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface ICFontCatalog : NSObject
 // The fonts installed on this Mac, read once per process. Families whose
 // names start with a dot are the system's private faces and are left out.
+// A family macOS leaves out of its font lists, such as Courier, joins the
+// first time one of its faces is asked for by name, so a stored face that
+// loads is never shown as missing.
 @property(class, nonatomic, readonly) ICFontCatalog *installed;
 - (instancetype)initWithFaces:(NSArray<ICFontFace *> *)faces;
 // Sorted the way Finder sorts names.

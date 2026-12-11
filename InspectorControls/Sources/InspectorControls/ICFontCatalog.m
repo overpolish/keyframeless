@@ -23,59 +23,86 @@ static const NSInteger ICRegularWeight = 5;
 }
 @end
 
+// The faces NSFontManager lists for a family: PostScript name, style name,
+// weight and traits.
+static NSArray<ICFontFace *> *ICInstalledFaces(NSString *family) {
+  NSMutableArray<ICFontFace *> *faces = [NSMutableArray array];
+  for (NSArray *member in [NSFontManager.sharedFontManager availableMembersOfFontFamily:family] ?: @[]) {
+    if (member.count < 4 || ![member[0] isKindOfClass:NSString.class] || ![member[1] isKindOfClass:NSString.class])
+      continue;
+    NSFontTraitMask traits = [member[3] unsignedIntegerValue];
+    [faces addObject:[[ICFontFace alloc] initWithPostScriptName:member[0]
+                                                      styleName:member[1]
+                                                     familyName:family
+                                                         weight:[member[2] integerValue]
+                                                         italic:(traits & NSItalicFontMask) != 0]];
+  }
+  return faces;
+}
+
 @implementation ICFontCatalog {
-  NSDictionary<NSString *, NSArray<ICFontFace *> *> *_families;
-  NSDictionary<NSString *, ICFontFace *> *_faces;
+  NSMutableDictionary<NSString *, NSArray<ICFontFace *> *> *_families;
+  NSMutableDictionary<NSString *, ICFontFace *> *_faces;
+  NSArray<NSString *> *_sortedFamilies;
+  // The installed catalog adds a family the first time a face from it is
+  // asked for by name. macOS leaves some installed families, such as
+  // Courier, out of every font list, yet loads their faces by name, so a
+  // document can hold one the lists never offered.
+  BOOL _resolvesUnlisted;
 }
 
 + (ICFontCatalog *)installed {
   static ICFontCatalog *catalog;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    NSFontManager *manager = NSFontManager.sharedFontManager;
     NSMutableArray<ICFontFace *> *faces = [NSMutableArray array];
-    for (NSString *family in manager.availableFontFamilies) {
-      if ([family hasPrefix:@"."]) continue;
-      // Each member is its PostScript name, style name, weight and traits.
-      for (NSArray *member in [manager availableMembersOfFontFamily:family] ?: @[]) {
-        if (member.count < 4 || ![member[0] isKindOfClass:NSString.class] || ![member[1] isKindOfClass:NSString.class])
-          continue;
-        NSFontTraitMask traits = [member[3] unsignedIntegerValue];
-        [faces addObject:[[ICFontFace alloc] initWithPostScriptName:member[0]
-                                                          styleName:member[1]
-                                                         familyName:family
-                                                             weight:[member[2] integerValue]
-                                                             italic:(traits & NSItalicFontMask) != 0]];
-      }
-    }
+    for (NSString *family in NSFontManager.sharedFontManager.availableFontFamilies)
+      if (![family hasPrefix:@"."]) [faces addObjectsFromArray:ICInstalledFaces(family)];
     catalog = [[ICFontCatalog alloc] initWithFaces:faces];
+    catalog->_resolvesUnlisted = YES;
   });
   return catalog;
 }
 
 - (instancetype)initWithFaces:(NSArray<ICFontFace *> *)faces {
   if ((self = [super init])) {
-    NSMutableDictionary<NSString *, NSMutableArray<ICFontFace *> *> *families = [NSMutableDictionary dictionary];
-    NSMutableDictionary<NSString *, ICFontFace *> *byName = [NSMutableDictionary dictionary];
+    _families = [NSMutableDictionary dictionary];
+    _faces = [NSMutableDictionary dictionary];
     for (ICFontFace *face in faces) {
-      NSMutableArray *members = families[face.familyName];
-      if (!members) families[face.familyName] = members = [NSMutableArray array];
-      [members addObject:face];
-      byName[face.postScriptName] = face;
+      _families[face.familyName] = [(_families[face.familyName] ?: @[]) arrayByAddingObject:face];
+      _faces[face.postScriptName] = face;
     }
-    _families = [families copy];
-    _faces = [byName copy];
-    _familyNames = [families.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
   }
   return self;
 }
 
+- (NSArray<NSString *> *)familyNames {
+  @synchronized(self) {
+    if (!_sortedFamilies)
+      _sortedFamilies = [_families.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+    return _sortedFamilies;
+  }
+}
+
 - (NSArray<ICFontFace *> *)facesOfFamily:(NSString *)familyName {
-  return _families[familyName] ?: @[];
+  @synchronized(self) {
+    return _families[familyName] ?: @[];
+  }
 }
 
 - (ICFontFace *)faceNamed:(NSString *)postScriptName {
-  return _faces[postScriptName];
+  @synchronized(self) {
+    ICFontFace *face = _faces[postScriptName];
+    if (face || !_resolvesUnlisted || !postScriptName.length) return face;
+    NSString *family = [NSFont fontWithName:postScriptName size:NSFont.systemFontSize].familyName;
+    if (!family.length || [family hasPrefix:@"."] || _families[family]) return nil;
+    NSArray<ICFontFace *> *faces = ICInstalledFaces(family);
+    if (!faces.count) return nil;
+    _families[family] = faces;
+    for (ICFontFace *member in faces) _faces[member.postScriptName] = member;
+    _sortedFamilies = nil;
+    return _faces[postScriptName];
+  }
 }
 
 - (ICFontFace *)faceInFamily:(NSString *)familyName matching:(ICFontFace *)face {

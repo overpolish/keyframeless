@@ -10,5 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 // True through native menu tracking and delivery of its selection action.
 @property(nonatomic, readonly, getter=isInteracting) BOOL interacting;
 @property(nonatomic, copy, nullable) NSMenu * _Nullable (^contextMenuProvider)(void);
+// The font the closed pop-up draws its title in: the inspector's 11 pt readout
+// font, or the selected item's own face at that size when the item has an
+// attributed title in one, as a font picker's items do.
+@property(nonatomic, readonly) NSFont *readoutFont;
 @end
 NS_ASSUME_NONNULL_END

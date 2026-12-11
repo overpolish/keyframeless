@@ -8,6 +8,7 @@
 // Drawing adapted from KKPopupSelectView. Decorations are drawn directly
 // so they cannot intercept clicks on adjacent host controls.
 @interface ICPopUpButtonCell : NSPopUpButtonCell
+@property(nonatomic, readonly) NSFont *readoutFont;
 @end
 @implementation ICPopUpButtonCell
 - (void)synchronizeSelectionMarks {
@@ -23,14 +24,21 @@
   [super selectItemAtIndex:index];
   [self synchronizeSelectionMarks];
 }
+// Keep the compact inspector readout independent of native menu typography,
+// except that an item drawn in a face of its own, as a font picker's are,
+// shows in that face at the readout size.
+- (NSFont *)readoutFont {
+  NSAttributedString *styled=self.selectedItem.attributedTitle;
+  NSFont *face=styled.length ? [styled attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] : nil;
+  return face ? [NSFont fontWithDescriptor:face.fontDescriptor size:11] : [NSFont systemFontOfSize:11];
+}
 - (void)drawWithFrame:(NSRect)frame inView:(NSView *)view {
   NSColor *textColor=self.enabled ? ICInspectorTokens.valueColor : ICInspectorTokens.disabledTextColor;
   NSColor *decorationColor=self.enabled ? ICInspectorTokens.decorationColor : ICInspectorTokens.disabledTextColor;
   NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];
   paragraph.alignment=NSTextAlignmentRight;
   paragraph.lineBreakMode=NSLineBreakByTruncatingTail;
-  // Keep the compact inspector readout independent of native menu typography.
-  NSDictionary *attributes=@{NSFontAttributeName:[NSFont systemFontOfSize:11],
+  NSDictionary *attributes=@{NSFontAttributeName:self.readoutFont,
       NSForegroundColorAttributeName:textColor, NSParagraphStyleAttributeName:paragraph};
   CGFloat height=[@"Ag" sizeWithAttributes:attributes].height;
   // The trigger ends at the suffix slot's trailing edge. Match the actual
@@ -110,6 +118,7 @@
   @try { [super performClick:sender]; }
   @finally { self.interactionDepth--; }
 }
+- (NSFont *)readoutFont { return ((ICPopUpButtonCell *)self.cell).readoutFont; }
 + (Class)cellClass { return ICPopUpButtonCell.class; }
 - (instancetype)initWithFrame:(NSRect)frame pullsDown:(BOOL)pullsDown {
   if ((self=[super initWithFrame:frame pullsDown:pullsDown])) {
