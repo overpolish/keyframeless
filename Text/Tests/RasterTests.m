@@ -7,7 +7,7 @@
 #import <string.h>
 
 typedef struct {
-  size_t left, right, bottom, top; // Rows counted from the frame's top edge.
+  size_t left, right, lowRow, highRow; // Rows counted up from the buffer's first row.
   BOOL empty;
 } Ink;
 
@@ -20,31 +20,31 @@ static uint8_t *Rasterize(NSString *text, CGRect image, CGRect tile) {
 }
 
 static Ink InkBounds(const uint8_t *pixels, size_t width, size_t height) {
-  Ink ink = {width, 0, 0, height, YES};
+  Ink ink = {width, 0, height, 0, YES};
   for (size_t y = 0; y < height; y++)
     for (size_t x = 0; x < width; x++) {
       if (!pixels[(y * width + x) * 4 + 3]) continue;
       ink.empty = NO;
       if (x < ink.left) ink.left = x;
       if (x > ink.right) ink.right = x;
-      if (y < ink.top) ink.top = y;
-      if (y > ink.bottom) ink.bottom = y;
+      if (y < ink.lowRow) ink.lowRow = y;
+      if (y > ink.highRow) ink.highRow = y;
     }
   return ink;
 }
 
-// Motion places a generator's frame around the origin.
+// A frame that does not start at the origin, so tile offsets are exercised.
 static const CGRect Frame = {{-960, -540}, {1920, 1080}};
 
 static void testTextIsCentred(void) {
   uint8_t *pixels = Rasterize(@"Text", Frame, Frame);
   Ink ink = InkBounds(pixels, 1920, 1080);
   assert(!ink.empty);
-  double centreX = (ink.left + ink.right) / 2.0, centreY = (ink.top + ink.bottom) / 2.0;
+  double centreX = (ink.left + ink.right) / 2.0, centreY = (ink.lowRow + ink.highRow) / 2.0;
   assert(centreX > 940 && centreX < 980);
   assert(centreY > 520 && centreY < 560);
   // Roughly a tenth of the frame tall: the cap height of a 108 pixel face.
-  assert(ink.bottom - ink.top > 50 && ink.bottom - ink.top < 110);
+  assert(ink.highRow - ink.lowRow > 50 && ink.highRow - ink.lowRow < 110);
   free(pixels);
 }
 
@@ -57,8 +57,8 @@ static void testTilesJoinIntoTheWholeFrame(void) {
   for (size_t i = 0; i + 1 < sizeof(bands) / sizeof(bands[0]); i++) {
     CGRect tile = CGRectMake(-960, bands[i], 1920, bands[i + 1] - bands[i]);
     uint8_t *part = Rasterize(@"Text\nacross two lines", Frame, tile);
-    // The buffer's first row is the tile's top, which is this far below the frame's top.
-    size_t firstRow = (size_t)(540 - bands[i + 1]);
+    // The buffer's first row is the tile's bottom, this far above the frame's bottom.
+    size_t firstRow = (size_t)(bands[i] + 540);
     assert(!memcmp(part, whole + firstRow * bytesPerRow, bytesPerRow * (size_t)CGRectGetHeight(tile)));
     free(part);
   }
@@ -83,10 +83,23 @@ static void testEmptyTextClearsTheTile(void) {
   free(pixels);
 }
 
+// FxPlug textures start at the bottom row, so the first line of text, at the
+// top of the frame, belongs in the later rows. Upside-down text in the host
+// came from storing the top row first.
+static void testFirstLineIsAtTheTop(void) {
+  uint8_t *pixels = Rasterize(@"Text\nacross two lines", Frame, Frame);
+  Ink upper = InkBounds(pixels + 540 * 1920 * 4, 1920, 540), lower = InkBounds(pixels, 1920, 540);
+  assert(!upper.empty && !lower.empty);
+  // "Text" is the narrower line.
+  assert(upper.right - upper.left < lower.right - lower.left);
+  free(pixels);
+}
+
 int main(void) {
   @autoreleasepool {
     testTextIsCentred();
     testTilesJoinIntoTheWholeFrame();
+    testFirstLineIsAtTheTop();
     testTypeScalesWithPreviewResolution();
     testEmptyTextClearsTheTile();
   }

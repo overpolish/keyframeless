@@ -22,6 +22,11 @@ BOOL TextRasterizeTile(NSString *text, CGRect image, CGRect tile, void *pixels, 
                                                kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
   CGColorSpaceRelease(space);
   if (!context) return NO;
+  // A bitmap context stores its top row first, but FxPlug textures start at the
+  // tile's bottom edge (docs/host/coordinates.md). Flipping the CTM makes the
+  // first stored row the bottom one while glyphs stay upright in pixel space.
+  CGContextTranslateCTM(context, 0, height);
+  CGContextScaleCTM(context, 1, -1);
   CGContextTranslateCTM(context, -CGRectGetMinX(tile), -CGRectGetMinY(tile));
 
   CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
