@@ -14,7 +14,8 @@
 typedef struct {
   simd_float2 corners[4];
   float lineWidth;
-  float haloWidth; // The dark edge beyond the line on each side.
+  float haloWidth;    // The dark edge beyond the line on each side.
+  float cornerRadius; // The radius the line's centre turns each corner on.
   simd_float4 lineColour;
   simd_float4 haloColour;
 } TextControlBox;

@@ -34,22 +34,28 @@ vertex TextVertexOut textControlVertex(uint vertexID [[vertex_id]],
   return {float4(positions[vertexID], 0.0, 1.0)};
 }
 
-static float distanceToSegment(float2 p, float2 a, float2 b) {
-  float2 ab = b - a;
-  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-  return length(p - (a + ab * t));
+// Signed distance from `p` to a rounded rectangle centred on the origin with
+// half-size `extent` and corner radius `radius`: negative inside.
+static float roundedBoxDistance(float2 p, float2 extent, float radius) {
+  float2 q = abs(p) - (extent - radius);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
 // The whole outline from one quad over the box: each pixel measures its
-// distance to the nearest side, so the line and its dark edge are each one
-// band, with no seams or doubled corners where pieces of them would overlap.
-// The texture's first row is the canvas's bottom
-// (docs/host/on-screen-controls.md), so a fragment's position is its canvas
-// position.
+// distance to the box's rounded outline, so the line and its dark edge are
+// each one band, with no seams or doubled corners where pieces of them would
+// overlap. The box is measured in its own axes, taken from its corners, so it
+// follows the host's rotation and scale of the layer. The texture's first row
+// is the canvas's bottom (docs/host/on-screen-controls.md), so a fragment's
+// position is its canvas position.
 fragment half4 textControlBox(TextVertexOut in [[stage_in]], constant TextControlBox &box [[buffer(0)]]) {
-  float2 p = in.position.xy;
-  float distance = INFINITY;
-  for (int i = 0; i < 4; ++i) distance = min(distance, distanceToSegment(p, box.corners[i], box.corners[(i + 1) % 4]));
+  float2 across = box.corners[1] - box.corners[0], up = box.corners[3] - box.corners[0];
+  float2 extent = float2(length(across), length(up)) * 0.5;
+  float2 centre = box.corners[0] + (across + up) * 0.5;
+  float2 offset = in.position.xy - centre;
+  float2 local = float2(dot(offset, across / max(2.0 * extent.x, 1e-6)), dot(offset, up / max(2.0 * extent.y, 1e-6)));
+  float radius = min(box.cornerRadius, min(extent.x, extent.y));
+  float distance = abs(roundedBoxDistance(local, extent, radius));
   float core = box.lineWidth * 0.5;
   float edge = clamp(core + box.haloWidth - distance + 0.5, 0.0, 1.0);
   if (edge <= 0.0) discard_fragment();

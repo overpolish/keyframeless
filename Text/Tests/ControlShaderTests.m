@@ -86,6 +86,37 @@ static void testLineReachesTheCorners(id<MTLDevice> device, id<MTLLibrary> libra
   free(pixels);
 }
 
+// Rounded, the line leaves the corner point and runs round the arc instead,
+// while the sides stay where they were.
+static void testRoundedCornersFollowTheArc(id<MTLDevice> device, id<MTLLibrary> library) {
+  TextControlBox box = Box();
+  box.cornerRadius = 6;
+  uint8_t *pixels = DrawBox(device, library, box);
+  // The arc's centre is 6 in from the corner; at 45 degrees the line is near (17.5, 17.5).
+  assert(Pixel(pixels, 17, 17)[0] == 255);
+  assert(Pixel(pixels, 16, 16)[0] < 128);
+  assert(Pixel(pixels, 32, 16)[0] == 255 && Pixel(pixels, 16, 32)[0] == 255);
+  free(pixels);
+}
+
+// A box the host has turned is measured in its own axes, so the line sits on
+// its turned sides.
+static void testTurnedBoxKeepsItsSides(id<MTLDevice> device, id<MTLLibrary> library) {
+  const float c = cosf(M_PI / 6), s = sinf(M_PI / 6);
+  const simd_float2 centre = {32, 32}, across = {12 * c, 12 * s}, up = {-8 * s, 8 * c};
+  TextControlBox box = Box();
+  box.corners[0] = centre - across - up;
+  box.corners[1] = centre + across - up;
+  box.corners[2] = centre + across + up;
+  box.corners[3] = centre - across + up;
+  box.cornerRadius = 3;
+  uint8_t *pixels = DrawBox(device, library, box);
+  const simd_float2 sides[2] = {centre - up, centre + across};
+  for (int i = 0; i < 2; i++) assert(Pixel(pixels, (int)sides[i].x, (int)sides[i].y)[0] == 255);
+  assert(Pixel(pixels, 32, 32)[3] == 0);
+  free(pixels);
+}
+
 // The host composites the control as straight alpha, so a pixel the outline's
 // anti-aliased outer edge only partly covers keeps the edge's colour and
 // carries the coverage in its alpha alone. Premultiplied output was darkened
@@ -119,6 +150,8 @@ int main(int argc, const char *argv[]) {
     assert(library);
     testCornersAreNoDarkerThanSides(device, library);
     testLineReachesTheCorners(device, library);
+    testRoundedCornersFollowTheArc(device, library);
+    testTurnedBoxKeepsItsSides(device, library);
     testEdgesKeepTheirColourInStraightAlpha(device, library);
   }
   puts("ControlShaderTests passed");

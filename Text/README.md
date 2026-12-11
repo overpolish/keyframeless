@@ -7,7 +7,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 - **Text**: the string, drawn in white in the system font at a tenth of the frame height, so a reduced-resolution preview shows the same picture. Line breaks start new lines, and lines wider than the frame wrap.
 - **Position**: the text's centre as a point parameter, so it keyframes and undoes like any other.
 
-In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it turns the box's line Keyframeless orange and shows an open hand; dragging keeps the orange, closes the hand and moves the text by writing Position. The host redraws the control only on pointer events, so its states change at once rather than animating.
+In the viewer a box with slightly rounded corners surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it turns the box's line Keyframeless orange and shows an open hand; dragging keeps the orange, closes the hand and moves the text by writing Position. The host redraws the control only on pointer events, so its states change at once rather than animating.
 
 ## Layout
 
@@ -30,7 +30,7 @@ Text/Tests/run-shader.sh
 
 `run.sh` lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed.
 
-`run-shader.sh` compiles the plugin's shaders and draws the on-screen control's outline on the GPU: the dark edge is one band, no darker at the corners than along the sides; the line runs unbroken through the corners; and anti-aliased edges keep their colour with the coverage in alpha, because the host composites the control as straight alpha. The control's pointer handling needs the host and is checked there.
+`run-shader.sh` compiles the plugin's shaders and draws the on-screen control's outline on the GPU: the dark edge is one band, no darker at the corners than along the sides; the line runs unbroken through square corners and round the arc of rounded ones; a box the host has turned keeps its line on its turned sides; and anti-aliased edges keep their colour with the coverage in alpha, because the host composites the control as straight alpha. The control's pointer handling needs the host and is checked there.
 
 ## Checking it in Motion
 

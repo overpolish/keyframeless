@@ -14,8 +14,9 @@
 enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 
 // Outline widths in screen points: a light line with a dark halo beyond it on
-// each side keeps the box readable over any footage.
-static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
+// each side keeps the box readable over any footage. The corners are slightly
+// rounded.
+static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1, TextOSCCornerRadius = 4;
 
 // The line's colour while the pointer rests on the box or drags it: the
 // Keyframeless orange of the icon, #FF5000, which marks what is being edited.
@@ -71,6 +72,7 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   float scale = (float)([[self oscAPI] backingScaleFactor] ?: 1);
   shape->lineWidth = TextOSCLineWidth * scale;
   shape->haloWidth = TextOSCHaloWidth * scale;
+  shape->cornerRadius = TextOSCCornerRadius * scale;
   shape->haloColour = (simd_float4){0, 0, 0, 0.45f};
   // Pressing keeps the hover colour, so a drag changes only the cursor.
   shape->lineColour = self.hovered || self.dragging ? TextOSCHoverLineColour : TextOSCLineColour;
