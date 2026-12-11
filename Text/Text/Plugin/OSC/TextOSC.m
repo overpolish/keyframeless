@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextOSC.h"
+#import "TextOSC_Private.h"
 
 #import <simd/simd.h>
 
@@ -12,11 +12,17 @@
 #import "TextParameters.h"
 #import "TextShaderTypes.h"
 
-enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
-
 // Outline widths in screen points: a light line with a dark halo beyond it on
 // each side keeps the box readable over any footage.
 static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
+
+// The band a hovered box wears beyond its line, in screen points, in the
+// line's colour at a quarter strength: present enough to say the box is under
+// the pointer, quiet enough to leave the picture readable. The host gives a
+// control no redraws of its own (docs/host/on-screen-controls.md), so the band
+// appears at its full width rather than growing in.
+static const CGFloat TextOSCHoverWidth = 8;
+static const float TextOSCHoverAlpha = 0.24f;
 
 // Space between the text and the box, in screen points. The host shows the
 // picture a render behind the control while the canvas zooms
@@ -24,14 +30,7 @@ static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 // as a T's bar cross the line until the render catches up.
 static const CGFloat TextOSCPadding = 6;
 
-@interface TextOSC ()
-@property(atomic) BOOL dragging;
-@property(atomic) CGPoint pressPoint, pressPosition;
-@end
-
-@implementation TextOSC {
-  __weak id<PROAPIAccessing> _apiManager;
-}
+@implementation TextOSC
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager {
   if ((self = [super init])) _apiManager = apiManager;
@@ -47,7 +46,7 @@ static const CGFloat TextOSCPadding = 6;
 // The host's API objects are per-callback proxies, so each call asks again
 // rather than keeping one (docs/host/on-screen-controls.md).
 - (id<FxOnScreenControlAPI_v4>)oscAPI {
-  return [_apiManager apiForProtocol:@protocol(FxOnScreenControlAPI_v4)];
+  return [self.apiManager apiForProtocol:@protocol(FxOnScreenControlAPI_v4)];
 }
 
 - (CGSize)frameSize {
@@ -58,7 +57,7 @@ static const CGFloat TextOSCPadding = 6;
 }
 
 - (BOOL)readText:(NSString **)text position:(CGPoint *)position atTime:(CMTime)time {
-  id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+  id<FxParameterRetrievalAPI_v6> get = [self.apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   double x = 0.5, y = 0.5;
   if (!get || ![get getStringParameterValue:text fromParameter:TextParameterString] ||
       ![get getXValue:&x YValue:&y fromParameter:TextParameterPosition atTime:time])
@@ -116,7 +115,7 @@ static const CGFloat TextOSCPadding = 6;
 #pragma mark - Drawing
 
 // One quad, in normalized device coordinates, covering `corners` and
-// `reach` pixels around them for the shader's anti-aliased band.
+// `reach` pixels around them for the shader's anti-aliased bands.
 static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSize surface, float quad[12]) {
   simd_float2 low = corners[0], high = corners[0];
   for (int i = 1; i < 4; ++i) {
@@ -132,6 +131,31 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
     quad[i * 2] = 2 * points[i].x / (float)surface.width - 1;
     quad[i * 2 + 1] = 1 - 2 * points[i].y / (float)surface.height;
   }
+}
+
+// The box at `time` in canvas pixels, styled for the control's state. NO when
+// there is no text to draw a box around.
+- (BOOL)shape:(TextControlBox *)shape atTime:(CMTime)time {
+  CGSize frame;
+  CGRect box = [self boxAtTime:time frame:&frame];
+  if (CGRectIsNull(box)) return NO;
+  CGPoint corners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)}, {CGRectGetMaxX(box), CGRectGetMinY(box)},
+                        {CGRectGetMaxX(box), CGRectGetMaxY(box)}, {CGRectGetMinX(box), CGRectGetMaxY(box)}};
+  for (int i = 0; i < 4; ++i) {
+    CGPoint canvas = [self canvasFromFrame:corners[i] frame:frame];
+    shape->corners[i] = (simd_float2){(float)canvas.x, (float)canvas.y};
+  }
+  float scale = (float)([[self oscAPI] backingScaleFactor] ?: 1);
+  shape->lineWidth = TextOSCLineWidth * scale;
+  shape->haloWidth = TextOSCHaloWidth * scale;
+  shape->haloColour = (simd_float4){0, 0, 0, 0.45f};
+  // The Keyframeless orange marks the box while it is being moved; hovering
+  // only adds the band.
+  BOOL dragging = self.dragging;
+  shape->lineColour = dragging ? (simd_float4){1, 80 / 255.0f, 0, 1} : (simd_float4){1, 1, 1, 1};
+  shape->hoverWidth = self.hovered && !dragging ? TextOSCHoverWidth * scale : 0;
+  shape->hoverColour = (simd_float4){shape->lineColour.x, shape->lineColour.y, shape->lineColour.z, TextOSCHoverAlpha};
+  return YES;
 }
 
 - (void)drawOSCWithWidth:(NSInteger)width
@@ -152,27 +176,11 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   // Canvas coordinates are the surface's pixels, not the width and height the
   // host passes in (docs/host/on-screen-controls.md).
   CGSize surface = CGSizeMake(texture.width, texture.height);
-  CGSize frame;
-  CGRect box = [self boxAtTime:time frame:&frame];
   TextControlBox shape = {0};
   float quad[12];
-  BOOL visible = !CGRectIsNull(box);
-  if (visible) {
-    CGPoint frameCorners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)}, {CGRectGetMaxX(box), CGRectGetMinY(box)},
-                               {CGRectGetMaxX(box), CGRectGetMaxY(box)}, {CGRectGetMinX(box), CGRectGetMaxY(box)}};
-    for (int i = 0; i < 4; ++i) {
-      CGPoint canvas = [self canvasFromFrame:frameCorners[i] frame:frame];
-      shape.corners[i] = (simd_float2){(float)canvas.x, (float)canvas.y};
-    }
-    float scale = (float)([[self oscAPI] backingScaleFactor] ?: 1);
-    shape.lineWidth = TextOSCLineWidth * scale;
-    shape.haloWidth = TextOSCHaloWidth * scale;
-    // The Keyframeless orange marks the box while it is the one being edited.
-    BOOL active = activePart == TextOSCPartBox || self.dragging;
-    shape.lineColour = active ? (simd_float4){1, 80 / 255.0f, 0, 1} : (simd_float4){1, 1, 1, 1};
-    shape.haloColour = (simd_float4){0, 0, 0, 0.45f};
-    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + shape.haloWidth + 1, surface, quad);
-  }
+  BOOL visible = [self shape:&shape atTime:time];
+  if (visible)
+    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + MAX(shape.haloWidth, shape.hoverWidth) + 1, surface, quad);
 
   id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   buffer.label = @"Text On-Screen Control";
@@ -191,112 +199,6 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   [encoder endEncoding];
   [buffer commit];
   [buffer waitUntilCompleted];
-}
-
-#pragma mark - Pointer
-
-- (void)hitTestOSCAtMousePositionX:(double)x
-                    mousePositionY:(double)y
-                        activePart:(NSInteger *)activePart
-                            atTime:(CMTime)time {
-  CGSize frame;
-  CGRect box = [self boxAtTime:time frame:&frame];
-  BOOL inside = !CGRectIsNull(box) && CGRectContainsPoint(box, [self frameFromCanvas:CGPointMake(x, y) frame:frame]);
-  *activePart = inside ? TextOSCPartBox : TextOSCPartNone;
-}
-
-- (void)mouseDownAtPositionX:(double)x
-                   positionY:(double)y
-                  activePart:(NSInteger)activePart
-                   modifiers:(FxModifierKeys)modifiers
-                 forceUpdate:(BOOL *)forceUpdate
-                      atTime:(CMTime)time {
-  NSString *text = nil;
-  CGPoint position;
-  CGSize frame = [self frameSize];
-  if (activePart != TextOSCPartBox || frame.width <= 0 || frame.height <= 0 ||
-      ![self readText:&text position:&position atTime:time])
-    return;
-  self.pressPoint = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
-  self.pressPosition = position;
-  self.dragging = YES;
-  [[self oscAPI] setCursor:NSCursor.closedHandCursor];
-  *forceUpdate = YES;
-}
-
-// Each drag tick opens and closes its own undo group: FxPlug scopes a group to
-// the calling thread, and control callbacks arrive on different threads
-// (docs/host/on-screen-controls.md).
-- (void)mouseDraggedAtPositionX:(double)x
-                      positionY:(double)y
-                     activePart:(NSInteger)activePart
-                      modifiers:(FxModifierKeys)modifiers
-                    forceUpdate:(BOOL *)forceUpdate
-                         atTime:(CMTime)time {
-  CGSize frame = [self frameSize];
-  if (!self.dragging || frame.width <= 0 || frame.height <= 0) return;
-  CGPoint point = [self frameFromCanvas:CGPointMake(x, y) frame:frame], press = self.pressPoint;
-  CGPoint position = self.pressPosition;
-  position.x += (point.x - press.x) / frame.width;
-  position.y += (point.y - press.y) / frame.height;
-  id<FxParameterSettingAPI_v5> set = [_apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-  id<FxUndoAPI> undo = [_apiManager apiForProtocol:@protocol(FxUndoAPI)];
-  BOOL grouped = [undo startUndoGroup:@"Move Text"];
-  BOOL wrote = [set setXValue:position.x YValue:position.y toParameter:TextParameterPosition atTime:time];
-  if (grouped) [undo endUndoGroup];
-  if (wrote) *forceUpdate = YES;
-}
-
-- (void)mouseUpAtPositionX:(double)x
-                 positionY:(double)y
-                activePart:(NSInteger)activePart
-                 modifiers:(FxModifierKeys)modifiers
-               forceUpdate:(BOOL *)forceUpdate
-                    atTime:(CMTime)time {
-  if (!self.dragging) return;
-  self.dragging = NO;
-  [[self oscAPI] setCursor:activePart == TextOSCPartBox ? NSCursor.openHandCursor : NSCursor.arrowCursor];
-  *forceUpdate = YES;
-}
-
-- (void)mouseMovedAtPositionX:(double)x
-                    positionY:(double)y
-                   activePart:(NSInteger)activePart
-                    modifiers:(FxModifierKeys)modifiers
-                  forceUpdate:(BOOL *)forceUpdate
-                       atTime:(CMTime)time {
-  [[self oscAPI] setCursor:activePart == TextOSCPartBox ? NSCursor.openHandCursor : NSCursor.arrowCursor];
-}
-
-- (void)mouseExitedAtPositionX:(double)x
-                     positionY:(double)y
-                     modifiers:(FxModifierKeys)modifiers
-                   forceUpdate:(BOOL *)forceUpdate
-                        atTime:(CMTime)time {
-  [[self oscAPI] setCursor:NSCursor.arrowCursor];
-}
-
-#pragma mark - Keys
-
-// Keys stay the host's for now.
-- (void)keyDownAtPositionX:(double)x
-                 positionY:(double)y
-                keyPressed:(unsigned short)asciiKey
-                 modifiers:(FxModifierKeys)modifiers
-               forceUpdate:(BOOL *)forceUpdate
-                 didHandle:(BOOL *)didHandle
-                    atTime:(CMTime)time {
-  *didHandle = NO;
-}
-
-- (void)keyUpAtPositionX:(double)x
-               positionY:(double)y
-              keyPressed:(unsigned short)asciiKey
-               modifiers:(FxModifierKeys)modifiers
-             forceUpdate:(BOOL *)forceUpdate
-               didHandle:(BOOL *)didHandle
-                  atTime:(CMTime)time {
-  *didHandle = NO;
 }
 
 @end

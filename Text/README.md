@@ -7,7 +7,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 - **Text**: the string, drawn in white in the system font at a tenth of the frame height, so a reduced-resolution preview shows the same picture. Line breaks start new lines, and lines wider than the frame wrap.
 - **Position**: the text's centre as a point parameter, so it keyframes and undoes like any other.
 
-In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Dragging inside it moves the text by writing Position; the box turns orange while the pointer is over it or dragging.
+In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it gives the box a soft band 8 points wide outside its line and an open hand. Pressing removes the band, the hand closes and the line turns Keyframeless orange while the drag moves the text by writing Position.
 
 ## Layout
 
@@ -16,7 +16,7 @@ In the viewer a box surrounds the text with a margin of 6 points on screen at an
   - `Layout/TextLayout.m` decides where the text sits: its box in the frame's own pixels and the Core Text frame drawn in it. The render and the on-screen control both use it, so the box always matches what is drawn.
   - `Render/TextRaster.m` draws one output tile of that layout into an RGBA8 buffer, bottom row first like FxPlug's textures. Every tile draws the same frame-wide layout, so tiles join without seams.
   - `Render/TextRenderer.m` uploads the buffer and copies it into the host's tile with `TextShaders.metal`, which works for any output pixel format. `Render/TextMetal.m` keeps the command queue, shader library and pipelines per GPU for both the render and the control.
-  - `OSC/TextOSC.m` is the on-screen control: it draws the box from the layout and turns drags into Position writes, one undo group per drag tick.
+  - `OSC/TextOSC.m` is the on-screen control's geometry and drawing: the padded box from the layout, styled for its state, drawn by one distance-field shader. `OSC/TextOSC+Pointer.m` handles hit testing, hover, and drags, which become Position writes with one undo group per drag tick.
 - `Text/Wrapper Application/` holds the wrapper application's Info.plist and its one-line `main()`; everything else comes from the [WrapperApplication](../WrapperApplication/README.md) package.
 
 Each folder is its own synchronized group in the Xcode project, bound to one target, so new files join the right target without exception lists. Host behaviour the code relies on is recorded in [docs/host](../docs/host/README.md).

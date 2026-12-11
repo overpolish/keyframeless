@@ -86,6 +86,25 @@ static void testLineReachesTheCorners(id<MTLDevice> device, id<MTLLibrary> libra
   free(pixels);
 }
 
+// Hovered, the box wears a band beyond its line in the line's colour at a
+// quarter strength, round the corners too; inside the box, over the text,
+// nothing changes. Without the hover there is no band.
+static void testHoverBandReachesOutwardsOnly(id<MTLDevice> device, id<MTLLibrary> library) {
+  TextControlBox box = Box();
+  box.hoverWidth = 8;
+  box.hoverColour = (simd_float4){1, 1, 1, 0.24f};
+  uint8_t *hovered = DrawBox(device, library, box);
+  const uint8_t *side = Pixel(hovered, 32, 9), *corner = Pixel(hovered, 10, 10);
+  assert(side[3] > 55 && side[3] < 67 && side[0] == side[3]); // 0.24 of 255, premultiplied white
+  assert(abs((int)corner[3] - (int)side[3]) <= 1);
+  assert(Pixel(hovered, 32, 22)[3] == 0 && Pixel(hovered, 32, 2)[3] == 0);
+  free(hovered);
+
+  uint8_t *plain = DrawBox(device, library, Box());
+  assert(Pixel(plain, 32, 9)[3] == 0 && Pixel(plain, 10, 10)[3] == 0);
+  free(plain);
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -98,6 +117,7 @@ int main(int argc, const char *argv[]) {
     assert(library);
     testCornersAreNoDarkerThanSides(device, library);
     testLineReachesTheCorners(device, library);
+    testHoverBandReachesOutwardsOnly(device, library);
   }
   puts("ControlShaderTests passed");
   return 0;

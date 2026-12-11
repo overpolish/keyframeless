@@ -40,19 +40,43 @@ static float distanceToSegment(float2 p, float2 a, float2 b) {
   return length(p - (a + ab * t));
 }
 
+static float cross2(float2 a, float2 b) {
+  return a.x * b.y - a.y * b.x;
+}
+
 // The whole outline from one quad over the box: each pixel measures its
-// distance to the nearest side, so the line and its halo are one band with
-// no seams or doubled corners where pieces of it would overlap. The texture's
-// first row is the canvas's bottom (docs/host/on-screen-controls.md), so a
-// fragment's position is its canvas position.
+// distance to the nearest side, so the line, its dark edge and the hover band
+// are each one band, with no seams or doubled corners where pieces of them
+// would overlap. The hover band only reaches outwards, so the text inside the
+// box stays untinted. The texture's first row is the canvas's bottom
+// (docs/host/on-screen-controls.md), so a fragment's position is its canvas
+// position.
 fragment half4 textControlBox(TextVertexOut in [[stage_in]], constant TextControlBox &box [[buffer(0)]]) {
   float2 p = in.position.xy;
   float distance = INFINITY;
-  for (int i = 0; i < 4; ++i) distance = min(distance, distanceToSegment(p, box.corners[i], box.corners[(i + 1) % 4]));
+  int left = 0, right = 0;
+  for (int i = 0; i < 4; ++i) {
+    float2 a = box.corners[i], b = box.corners[(i + 1) % 4];
+    distance = min(distance, distanceToSegment(p, a, b));
+    float side = cross2(b - a, p - a);
+    left += side > 0.0;
+    right += side < 0.0;
+  }
+  // Inside when the point is on the same side of every edge, whichever way
+  // round the host's transform has turned the corners.
+  float outward = (left == 0 || right == 0) ? -distance : distance;
   float core = box.lineWidth * 0.5;
-  float coverage = clamp(core + box.haloWidth - distance + 0.5, 0.0, 1.0);
-  if (coverage <= 0.0) discard_fragment();
-  float4 colour = mix(box.haloColour, box.lineColour, clamp(core - distance + 0.5, 0.0, 1.0));
-  colour.a *= coverage;
-  return half4(half3(colour.rgb * colour.a), half(colour.a));
+
+  float4 stroke = mix(box.haloColour, box.lineColour, clamp(core - distance + 0.5, 0.0, 1.0));
+  stroke.a *= clamp(core + box.haloWidth - distance + 0.5, 0.0, 1.0);
+  float4 hover = box.hoverColour;
+  hover.a *= box.hoverWidth > 0.0
+                 ? clamp(outward - core + 0.5, 0.0, 1.0) * clamp(core + box.hoverWidth - outward + 0.5, 0.0, 1.0)
+                 : 0.0;
+
+  // The stroke over the hover band, returned premultiplied.
+  float alpha = stroke.a + hover.a * (1.0 - stroke.a);
+  if (alpha <= 0.0) discard_fragment();
+  float3 colour = stroke.rgb * stroke.a + hover.rgb * hover.a * (1.0 - stroke.a);
+  return half4(half3(colour), half(alpha));
 }
