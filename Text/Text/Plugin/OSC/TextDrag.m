@@ -11,15 +11,20 @@ static CGPoint PointOnBox(CGRect box, CGPoint unit) {
   return CGPointMake(CGRectGetMinX(box) + unit.x * CGRectGetWidth(box), CGRectGetMinY(box) + unit.y * CGRectGetHeight(box));
 }
 
+// Position for a box: its anchor point as a fraction of the frame.
+static CGPoint PositionOfBox(CGRect box, TextPlacement placement, CGSize frame) {
+  CGPoint anchor = PointOnBox(box, TextAnchorUnit(placement));
+  return CGPointMake(anchor.x / frame.width, anchor.y / frame.height);
+}
+
 static TextGeometry Scaled(TextGeometry start, CGRect box, OSCHandle handle, CGPoint delta, CGSize frame,
                            BOOL fromCentre) {
   CGPoint unit = OSCHandleUnitPosition(handle);
-  CGPoint centre = CGPointMake(CGRectGetMidX(box), CGRectGetMidY(box));
   CGPoint corner = PointOnBox(box, unit);
-  CGPoint anchor = fromCentre ? centre : PointOnBox(box, CGPointMake(1 - unit.x, 1 - unit.y));
-  // How far along the line from the anchor through the corner the pointer
-  // has taken the corner, so any drag direction scales evenly.
-  CGPoint from = CGPointMake(corner.x - anchor.x, corner.y - anchor.y);
+  CGPoint pivot = PointOnBox(box, fromCentre ? CGPointMake(0.5, 0.5) : CGPointMake(1 - unit.x, 1 - unit.y));
+  // How far along the line from the pivot through the corner the pointer has
+  // taken the corner, so any drag direction scales evenly.
+  CGPoint from = CGPointMake(corner.x - pivot.x, corner.y - pivot.y);
   CGPoint to = CGPointMake(from.x + delta.x, from.y + delta.y);
   CGFloat reach = from.x * from.x + from.y * from.y;
   if (!(reach > 0) || !(start.size > 0)) return start;
@@ -28,10 +33,13 @@ static TextGeometry Scaled(TextGeometry start, CGRect box, OSCHandle handle, CGP
   scale = size / start.size;
   TextGeometry result = start;
   result.size = size;
+  result.lineSpacing = fmin(fmax(start.lineSpacing * scale, TextLineSpacingMinimum), TextLineSpacingMaximum);
   if (start.placement.width > 0)
     result.placement.width = fmin(fmax(start.placement.width * scale, TextWidthMinimum), TextWidthMaximum);
-  CGPoint moved = CGPointMake(anchor.x + (centre.x - anchor.x) * scale, anchor.y + (centre.y - anchor.y) * scale);
-  result.placement.position = CGPointMake(moved.x / frame.width, moved.y / frame.height);
+  CGRect scaled = CGRectMake(pivot.x + (CGRectGetMinX(box) - pivot.x) * scale,
+                             pivot.y + (CGRectGetMinY(box) - pivot.y) * scale, CGRectGetWidth(box) * scale,
+                             CGRectGetHeight(box) * scale);
+  result.placement.position = PositionOfBox(scaled, start.placement, frame);
   return result;
 }
 
@@ -41,12 +49,13 @@ static TextGeometry Widened(TextGeometry start, CGRect box, OSCHandle handle, CG
   CGFloat from = start.placement.width > 0 ? start.placement.width : CGRectGetWidth(box);
   CGFloat width = from + side * delta.x * (fromCentre ? 2 : 1);
   width = fmin(fmax(width, TextWidthMinimum), TextWidthMaximum);
+  CGFloat left = fromCentre ? CGRectGetMidX(box) - width / 2 : side > 0 ? CGRectGetMinX(box) : CGRectGetMaxX(box) - width;
   TextGeometry result = start;
   result.placement.width = width;
-  if (!fromCentre) {
-    CGFloat centre = side > 0 ? CGRectGetMinX(box) + width / 2 : CGRectGetMaxX(box) - width / 2;
-    result.placement.position.x = centre / frame.width;
-  }
+  // Only the horizontal anchor moves; the vertical one keeps its edge however
+  // the lines reflow.
+  CGRect widened = CGRectMake(left, CGRectGetMinY(box), width, CGRectGetHeight(box));
+  result.placement.position.x = PositionOfBox(widened, start.placement, frame).x;
   return result;
 }
 

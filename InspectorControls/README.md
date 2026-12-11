@@ -63,6 +63,10 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 `ICFontCatalog.installed` reads this Mac's fonts once per process, leaving out the system's private families. macOS leaves some installed families, such as Courier, out of every font list yet loads them by name, so the installed catalog adds a family the first time one of its faces is asked for. Tests build a catalog from their own faces.
 
+## Icon choices
+
+`ICChoiceRow` shows groups of icon buttons, one option chosen per group, as Final Cut Pro's text inspector shows alignment. Each `ICChoice` is an SF Symbol with the words VoiceOver reads and the tooltip shows. `selectIndex:inGroup:` shows a choice from the host without reporting it, and `onChoice` reports a pick with its group and index; reading and writing the values stays with the plugin.
+
 ## Header
 
 `ICInspectorHeader` accepts a logo, accessory buttons, and a `menuProvider` block for the settings cog. The plugin supplies the menu, button states, actions, and undo handling. Keep logo resources in the plugin bundle and use a weak reference to the header in the menu callback.

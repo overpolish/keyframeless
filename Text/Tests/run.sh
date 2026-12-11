@@ -18,9 +18,10 @@ done
 modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.modulemap
   -I $host/include -fmodule-map-file=$test_tmp/PluginHost.modulemap
   -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap"
-font_row_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICInspectorRow.m
-  $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
+inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m
+  $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m"
+text_rows="$sources/Inspector/TextFontRow.m $sources/Inspector/TextAlignmentRow.m"
 
 # The parameter registration as JSON for scripts/motion-template.py, built from
 # the plug-in's own sources. It links FxPlug for its error domain, so it runs
@@ -33,19 +34,22 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Render/TextRenderer.m" "$sources/Render/TextRaster.m" "$sources/Layout/TextLayout.m" \
-    "$sources/Layout/TextStyle.m" "$sources/Inspector/TextFontRow.m" "$host"/*.m "$render/RSMetal.m" "$render/RSMask.m" \
-    $font_row_sources -o "$test_tmp/ParameterExport"
+    "$sources/Layout/TextStyle.m" $text_rows "$host"/*.m "$render/RSMetal.m" "$render/RSMask.m" \
+    $inspector_sources -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
 
-xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
-  -I "$sources/Core" -I "$sources/Layout" -I "$sources/Render" -F /Library/Developer/SDKs/FxPlug.sdk/Library/Frameworks \
-  -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
-  "$plugin/Tests/LayoutTests.m" "$sources/Layout/TextLayout.m" "$sources/Layout/TextStyle.m" \
-  "$sources/Render/TextRaster.m" "$sources/Core/TextState.m" \
-  -o "$test_tmp/LayoutTests"
-"$test_tmp/LayoutTests"
+# Layout and drawing, without a host or a GPU.
+for suite in LayoutTests RasterTests; do
+  xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
+    -I "$sources/Core" -I "$sources/Layout" -I "$sources/Render" -F "$sdk" \
+    -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
+    "$plugin/Tests/$suite.m" "$sources/Layout/TextLayout.m" "$sources/Layout/TextStyle.m" \
+    "$sources/Render/TextRaster.m" "$sources/Core/TextState.m" \
+    -o "$test_tmp/$suite"
+  "$test_tmp/$suite"
+done
 
 # The on-screen control's drags, as geometry: no host needed.
 xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -55,11 +59,13 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
   -o "$test_tmp/DragTests"
 "$test_tmp/DragTests"
 
-# The Font row against a host double, built with the packages it uses.
-# shellcheck disable=SC2086
-xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
-  -I "$sources/Core" -I "$sources/Inspector" -F "$sdk" $modules \
-  -framework AppKit -framework Foundation -framework CoreMedia \
-  "$plugin/Tests/FontRowTests.m" "$sources/Inspector/TextFontRow.m" "$host"/*.m $font_row_sources \
-  -o "$test_tmp/FontRowTests"
-"$test_tmp/FontRowTests"
+# The inspector rows against a host double, built with the packages they use.
+for suite in FontRowTests AlignmentRowTests; do
+  # shellcheck disable=SC2086
+  xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
+    -I "$sources/Core" -I "$sources/Layout" -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+    -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText \
+    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" $text_rows "$host"/*.m $inspector_sources \
+    -o "$test_tmp/$suite"
+  "$test_tmp/$suite"
+done

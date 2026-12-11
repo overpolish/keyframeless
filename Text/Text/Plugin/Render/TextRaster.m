@@ -7,12 +7,12 @@
 
 #import "TextLayout.h"
 
-BOOL TextRasterizeTile(NSString *text, TextStyle *style, TextPlacement placement, CGSize frame, CGRect image,
-                       CGRect tile, uint8_t *coverage, size_t bytesPerRow) {
+BOOL TextRasterizeTile(TextLayout *layout, CGSize frame, CGRect image, CGRect tile, uint8_t *coverage,
+                       size_t bytesPerRow) {
   size_t width = (size_t)CGRectGetWidth(tile), height = (size_t)CGRectGetHeight(tile);
   if (!width || !height || bytesPerRow < width || frame.width <= 0 || frame.height <= 0) return NO;
   memset(coverage, 0, bytesPerRow * height);
-  if (!text.length) return YES;
+  if (!layout) return YES;
 
   // An alpha-only context records how much of each pixel the glyphs cover.
   // The colour is applied on the GPU, in the output's own format.
@@ -28,7 +28,7 @@ BOOL TextRasterizeTile(NSString *text, TextStyle *style, TextPlacement placement
   // top-right one whatever resolution the host renders at.
   CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(tile), CGRectGetMinY(image) - CGRectGetMinY(tile));
   CGContextScaleCTM(context, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
-  TextLayoutDraw(text, style, frame, placement, context);
+  [layout drawInContext:context];
   CGContextRelease(context);
   return YES;
 }

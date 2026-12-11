@@ -20,8 +20,12 @@ enum { TextOSCPartText = 1 };
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
   TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!capacity || !state) return 0;
-  CGRect box = TextLayoutBox(state.text, state.style, [self frameSize], state.placement);
-  if (CGRectIsNull(box)) return 0;
+  TextLayout *layout = [TextLayout layoutWithText:state.text
+                                            style:state.style
+                                            frame:[self frameSize]
+                                        placement:state.placement];
+  if (!layout) return 0;
+  CGRect box = layout.box;
   boxes[0] = (OSCBox){box, TextOSCPartText, OSCHandlesCorners | OSCHandlesLeftRight};
   return 1;
 }
@@ -29,16 +33,17 @@ enum { TextOSCPartText = 1 };
 - (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
   TextState *state = drag.part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
   if (!state) return NO;
-  CGRect box = TextLayoutBox(state.text, state.style, drag.frame, state.placement);
-  if (CGRectIsNull(box)) return NO;
+  TextLayout *layout = [TextLayout layoutWithText:state.text style:state.style frame:drag.frame placement:state.placement];
+  if (!layout) return NO;
+  CGRect box = layout.box;
   @synchronized(self) {
-    _pressGeometry = (TextGeometry){state.style.size, state.placement};
+    _pressGeometry = (TextGeometry){state.style.size, state.style.lineSpacing, state.placement};
     _pressBox = box;
   }
   return YES;
 }
 
-// Writes only what the handle changes, so a drag adds no keyframes to the
+// Writes only what the handle can change, so a drag adds no keyframes to the
 // parameters it leaves alone.
 - (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time {
   TextGeometry start;
@@ -53,11 +58,17 @@ enum { TextOSCPartText = 1 };
   id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
   if (!set) return NO;
   BOOL corner = OSCHandleIsCorner(drag.handle), side = drag.handle == OSCHandleLeft || drag.handle == OSCHandleRight;
+  // Scaling or widening about the centre leaves Position alone only when
+  // Position is the centre, along the axes the handle moves.
+  CGPoint unit = TextAnchorUnit(start.placement);
+  BOOL centred = unit.x == 0.5 && (side || unit.y == 0.5);
   BOOL wrote = YES;
   if (corner) wrote &= [set setFloatValue:next.size toParameter:TextParameterSize atTime:time];
+  if (corner && start.lineSpacing != 0)
+    wrote &= [set setFloatValue:next.lineSpacing toParameter:TextParameterLineSpacing atTime:time];
   if (side || (corner && start.placement.width > 0))
     wrote &= [set setFloatValue:next.placement.width toParameter:TextParameterWidth atTime:time];
-  if (drag.handle == OSCHandleBody || !fromCentre)
+  if (drag.handle == OSCHandleBody || !fromCentre || !centred)
     wrote &= [set setXValue:next.placement.position.x
                      YValue:next.placement.position.y
                 toParameter:TextParameterPosition

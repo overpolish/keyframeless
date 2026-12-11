@@ -11,6 +11,7 @@
 #import "ICPopUpButton.h"
 #import "ICFontCatalog.h"
 #import "ICFontRow.h"
+#import "ICChoiceRow.h"
 #import "ICInspectorHeader.h"
 
 #import "ICDefaultMenu.h"

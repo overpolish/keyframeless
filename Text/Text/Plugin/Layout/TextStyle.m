@@ -33,13 +33,23 @@ CTFontRef TextFontNamed(NSString *name, CGFloat size) {
 
 @implementation TextStyle
 
-- (instancetype)initWithFontName:(NSString *)fontName size:(CGFloat)size colour:(TextColour)colour {
+- (instancetype)initWithFontName:(NSString *)fontName
+                            size:(CGFloat)size
+                          colour:(TextColour)colour
+                     lineSpacing:(CGFloat)lineSpacing
+                        tracking:(CGFloat)tracking {
   if ((self = [super init])) {
     _fontName = [fontName copy];
     _size = size;
     _colour = colour;
+    _lineSpacing = lineSpacing;
+    _tracking = tracking;
   }
   return self;
+}
+
+- (instancetype)initWithFontName:(NSString *)fontName size:(CGFloat)size colour:(TextColour)colour {
+  return [self initWithFontName:fontName size:size colour:colour lineSpacing:0 tracking:0];
 }
 
 - (CTFontRef)createFont {

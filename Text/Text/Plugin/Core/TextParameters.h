@@ -10,7 +10,9 @@
 // full resolution; a Width of 0 fits the box to the text.
 //
 // Font Name is the face's PostScript name in a hidden string, edited through
-// the Font Row's custom view. ID 3 belonged to a font menu, which crashes
+// the Font Row's custom view. Alignment and Anchor are hidden numbers
+// (TextAlignment and TextAnchor) edited through the Alignment Row. Line
+// Spacing is in frame pixels; Tracking is a percentage of the type size. ID 3 belonged to a font menu, which crashes
 // FCPXML import and export in FCP 13.0, and stays unused so an old project's
 // value is never read as something else.
 enum {
@@ -21,6 +23,11 @@ enum {
   TextParameterWidth = 6,
   TextParameterFontName = 7,
   TextParameterFontRow = 8,
+  TextParameterAlignmentRow = 9,
+  TextParameterAlignment = 10,
+  TextParameterAnchor = 11,
+  TextParameterLineSpacing = 12,
+  TextParameterTracking = 13,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
@@ -28,3 +35,4 @@ static NSString *const TextDefaultFontName = @"HelveticaNeue";
 // Parameter ranges, shared by registration and the on-screen control's drags.
 static const double TextSizeMinimum = 1, TextSizeMaximum = 2000;
 static const double TextWidthMinimum = 1, TextWidthMaximum = 10000;
+static const double TextLineSpacingMinimum = -1000, TextLineSpacingMaximum = 1000;

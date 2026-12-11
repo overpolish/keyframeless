@@ -5,15 +5,69 @@
 
 #import "TextLayout.h"
 
-// The framesetter for the text as styled, and the box it lays out in. Returns
-// NULL for empty text or a degenerate frame or size.
-static CTFramesetterRef TextFramesetter(NSString *text, TextStyle *style, CGSize frame, TextPlacement placement,
-                                        CGRect *box) {
-  if (!text.length || frame.width <= 0 || frame.height <= 0 || !(style.size > 0)) return NULL;
+// Overhang allowance as a share of the type size: room for italics, swashes
+// and accents that reach past the typographic box, and for anti-aliasing.
+static const CGFloat TextOverhangOfTypeSize = 0.25;
+
+@implementation TextWord
+- (instancetype)initWithRange:(NSRange)range bounds:(CGRect)bounds {
+  if ((self = [super init])) {
+    _range = range;
+    _bounds = bounds;
+  }
+  return self;
+}
+@end
+
+@implementation TextLine {
+  CTLineRef _line;
+}
+- (instancetype)initWithLine:(CTLineRef)line baseline:(CGPoint)baseline text:(NSString *)text {
+  if (!(self = [super init])) return nil;
+  _line = (CTLineRef)CFRetain(line);
+  CFRange range = CTLineGetStringRange(line);
+  _range = NSMakeRange((NSUInteger)range.location, (NSUInteger)range.length);
+  _baseline = baseline;
+  CGFloat ascent = 0, descent = 0;
+  double width = CTLineGetTypographicBounds(line, &ascent, &descent, NULL) - CTLineGetTrailingWhitespaceWidth(line);
+  _bounds = CGRectMake(baseline.x, baseline.y - descent, fmax(width, 0), ascent + descent);
+  NSMutableArray<TextWord *> *words = [NSMutableArray array];
+  [text enumerateSubstringsInRange:_range
+                           options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
+                        usingBlock:^(NSString *__unused word, NSRange wordRange, NSRange __unused enclosing,
+                                     BOOL *__unused stop) {
+                          CGFloat start = CTLineGetOffsetForStringIndex(line, (CFIndex)wordRange.location, NULL);
+                          CGFloat end = CTLineGetOffsetForStringIndex(line, (CFIndex)NSMaxRange(wordRange), NULL);
+                          CGRect bounds = CGRectMake(baseline.x + fmin(start, end), baseline.y - descent,
+                                                     fabs(end - start), ascent + descent);
+                          [words addObject:[[TextWord alloc] initWithRange:wordRange bounds:bounds]];
+                        }];
+  _words = [words copy];
+  return self;
+}
+- (void)dealloc {
+  CFRelease(_line);
+}
+- (void)drawInContext:(CGContextRef)context {
+  CGContextSetTextPosition(context, self.baseline.x, self.baseline.y);
+  CTLineDraw(_line, context);
+}
+@end
+
+// The text as Core Text sets it: the font, tracking, alignment and spacing
+// from the style and placement. Glyphs are white; the render only uses their
+// coverage.
+static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, TextAlignment alignment) {
   CTFontRef font = [style createFont];
-  CTTextAlignment alignment = kCTTextAlignmentCenter;
-  CTParagraphStyleSetting setting = {kCTParagraphStyleSpecifierAlignment, sizeof(alignment), &alignment};
-  CTParagraphStyleRef paragraph = CTParagraphStyleCreate(&setting, 1);
+  CTTextAlignment flush =
+      alignment == TextAlignmentLeft ? kCTTextAlignmentLeft
+                                     : alignment == TextAlignmentRight ? kCTTextAlignmentRight : kCTTextAlignmentCenter;
+  CGFloat spacing = style.lineSpacing;
+  CTParagraphStyleSetting settings[] = {
+      {kCTParagraphStyleSpecifierAlignment, sizeof(flush), &flush},
+      {kCTParagraphStyleSpecifierLineSpacingAdjustment, sizeof(spacing), &spacing},
+  };
+  CTParagraphStyleRef paragraph = CTParagraphStyleCreate(settings, 2);
   CGColorRef white = CGColorCreateSRGB(1, 1, 1, 1);
   NSAttributedString *string = [[NSAttributedString alloc]
       initWithString:text
@@ -21,11 +75,31 @@ static CTFramesetterRef TextFramesetter(NSString *text, TextStyle *style, CGSize
             (__bridge NSString *)kCTFontAttributeName : (__bridge id)font,
             (__bridge NSString *)kCTForegroundColorAttributeName : (__bridge id)white,
             (__bridge NSString *)kCTParagraphStyleAttributeName : (__bridge id)paragraph,
+            // Tracking is a share of the type size, so it scales with Size.
+            (__bridge NSString *)kCTTrackingAttributeName : @(style.size * style.tracking / 100),
           }];
   CFRelease(font);
   CFRelease(paragraph);
   CGColorRelease(white);
+  return string;
+}
 
+@implementation TextLayout
+
++ (instancetype)layoutWithText:(NSString *)text
+                         style:(TextStyle *)style
+                         frame:(CGSize)frame
+                     placement:(TextPlacement)placement {
+  if (!text.length || frame.width <= 0 || frame.height <= 0 || !(style.size > 0)) return nil;
+  return [[self alloc] initWithText:text style:style frame:frame placement:placement];
+}
+
+- (instancetype)initWithText:(NSString *)text
+                       style:(TextStyle *)style
+                       frame:(CGSize)frame
+                   placement:(TextPlacement)placement {
+  if (!(self = [super init])) return nil;
+  NSAttributedString *string = TextStyledString(text, style, placement.alignment);
   CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)string);
   // Lines wrap at the box's width when it has one, and otherwise at the
   // frame's, with the box as wide as the longest line.
@@ -33,37 +107,33 @@ static CTFramesetterRef TextFramesetter(NSString *text, TextStyle *style, CGSize
   CGSize size = CTFramesetterSuggestFrameSizeWithConstraints(
       framesetter, CFRangeMake(0, 0), NULL, CGSizeMake(fixed ? placement.width : frame.width, CGFLOAT_MAX), NULL);
   size = CGSizeMake(fixed ? placement.width : ceil(size.width), ceil(size.height));
-  CGPoint centre = CGPointMake(placement.position.x * frame.width, placement.position.y * frame.height);
-  *box = CGRectMake(centre.x - size.width / 2, centre.y - size.height / 2, size.width, size.height);
-  return framesetter;
-}
+  CGPoint anchor = CGPointMake(placement.position.x * frame.width, placement.position.y * frame.height);
+  CGPoint unit = TextAnchorUnit(placement);
+  _box = CGRectMake(anchor.x - unit.x * size.width, anchor.y - unit.y * size.height, size.width, size.height);
+  CGFloat overhang = style.size * TextOverhangOfTypeSize + fabs(style.size * style.tracking / 100);
+  _drawBounds = CGRectInset(_box, -overhang, -overhang);
 
-CGRect TextLayoutBox(NSString *text, TextStyle *style, CGSize frame, TextPlacement placement) {
-  CGRect box = CGRectNull;
-  CTFramesetterRef framesetter = TextFramesetter(text, style, frame, placement, &box);
-  if (framesetter) CFRelease(framesetter);
-  return box;
-}
-
-// Overhang allowance as a share of the type size: room for italics, swashes
-// and accents that reach past the typographic box, and for anti-aliasing.
-static const CGFloat TextOverhangOfTypeSize = 0.25;
-
-CGRect TextLayoutDrawBounds(NSString *text, TextStyle *style, CGSize frame, TextPlacement placement) {
-  CGRect box = TextLayoutBox(text, style, frame, placement);
-  if (CGRectIsNull(box)) return box;
-  CGFloat overhang = style.size * TextOverhangOfTypeSize;
-  return CGRectInset(box, -overhang, -overhang);
-}
-
-void TextLayoutDraw(NSString *text, TextStyle *style, CGSize frame, TextPlacement placement, CGContextRef context) {
-  CGRect box = CGRectNull;
-  CTFramesetterRef framesetter = TextFramesetter(text, style, frame, placement, &box);
-  if (!framesetter) return;
-  CGPathRef path = CGPathCreateWithRect(box, NULL);
-  CTFrameRef layout = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);
-  CTFrameDraw(layout, context);
-  CFRelease(layout);
+  CGPathRef path = CGPathCreateWithRect(_box, NULL);
+  CTFrameRef laid = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);
+  NSArray *lines = (__bridge NSArray *)CTFrameGetLines(laid);
+  CGPoint origins[MAX(lines.count, (NSUInteger)1)];
+  CTFrameGetLineOrigins(laid, CFRangeMake(0, 0), origins);
+  NSMutableArray<TextLine *> *laidLines = [NSMutableArray arrayWithCapacity:lines.count];
+  // Line origins are relative to the path's bounds, which is the box.
+  for (NSUInteger i = 0; i < lines.count; ++i) {
+    CGPoint baseline = CGPointMake(_box.origin.x + origins[i].x, _box.origin.y + origins[i].y);
+    [laidLines addObject:[[TextLine alloc] initWithLine:(__bridge CTLineRef)lines[i] baseline:baseline text:text]];
+  }
+  _lines = [laidLines copy];
+  CFRelease(laid);
   CGPathRelease(path);
   CFRelease(framesetter);
+  return self;
 }
+
+- (void)drawInContext:(CGContextRef)context {
+  CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+  for (TextLine *line in self.lines) [line drawInContext:context];
+}
+
+@end

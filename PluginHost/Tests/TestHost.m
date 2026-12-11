@@ -51,6 +51,20 @@
   return YES;
 }
 
+- (BOOL)addIntSliderWithName:(NSString *)name
+                 parameterID:(UInt32)parameterID
+                defaultValue:(int)defaultValue
+                parameterMin:(int)min
+                parameterMax:(int)max
+                   sliderMin:(int)sliderMin
+                   sliderMax:(int)sliderMax
+                       delta:(int)delta
+              parameterFlags:(FxParameterFlags)flags {
+  self.registered[@(parameterID)] =
+      @{@"name" : name, @"default" : @(defaultValue), @"range" : @[ @(min), @(max) ], @"flags" : @(flags)};
+  return YES;
+}
+
 - (BOOL)addStringParameterWithName:(NSString *)name
                        parameterID:(UInt32)parameterID
                       defaultValue:(NSString *)defaultValue

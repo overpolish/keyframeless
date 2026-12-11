@@ -19,3 +19,16 @@ BOOL KFAddHiddenString(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32
                             defaultValue:defaultValue
                           parameterFlags:kFxParameterFlag_HIDDEN];
 }
+
+BOOL KFAddHiddenInt(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID, int defaultValue,
+                    int minimum, int maximum) {
+  return [api addIntSliderWithName:name
+                       parameterID:parameterID
+                      defaultValue:defaultValue
+                      parameterMin:minimum
+                      parameterMax:maximum
+                         sliderMin:minimum
+                         sliderMax:maximum
+                             delta:1
+                    parameterFlags:kFxParameterFlag_HIDDEN];
+}

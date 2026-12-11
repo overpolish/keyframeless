@@ -75,6 +75,10 @@ static void testRegistrationFlags(void) {
   FxParameterFlags string = [host.registered[@7][@"flags"] unsignedIntValue];
   assert(string & kFxParameterFlag_HIDDEN && !(string & kFxParameterFlag_DONT_SAVE));
   assert([host.registered[@7][@"default"] isEqualToString:@"HelveticaNeue"]);
+  assert(KFAddHiddenInt((id<FxParameterCreationAPI_v5>)host, @"Alignment", 10, 1, 0, 2));
+  FxParameterFlags number = [host.registered[@10][@"flags"] unsignedIntValue];
+  assert(number & kFxParameterFlag_HIDDEN && [host.registered[@10][@"default"] isEqual:@1]);
+  assert([host.registered[@10][@"range"] isEqualToArray:(@[ @0, @2 ])]);
 }
 
 int main(void) {

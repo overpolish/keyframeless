@@ -159,6 +159,9 @@
 		<target object="103006" channel="./2/1/1" name="Text"/>
 		<target object="103006" channel="./2/1/8" name=""/>
 		<target object="103006" channel="./2/1/4" name="Size"/>
+		<target object="103006" channel="./2/1/9" name=""/>
+		<target object="103006" channel="./2/1/12" name="Line Spacing"/>
+		<target object="103006" channel="./2/1/13" name="Tracking"/>
 		<target object="103006" channel="./2/1/6" name="Width"/>
 		<target object="103006" channel="./2/1/5" name="Color"/>
 		<target object="103006" channel="./2/1/2" name="Position"/>

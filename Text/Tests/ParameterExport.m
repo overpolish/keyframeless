@@ -55,6 +55,17 @@
                 parameterFlags:(FxParameterFlags)flags {
   return [self record:parameterID name:name kind:@"float" flags:flags];
 }
+- (BOOL)addIntSliderWithName:(NSString *)name
+                 parameterID:(UInt32)parameterID
+                defaultValue:(int)defaultValue
+                parameterMin:(int)min
+                parameterMax:(int)max
+                   sliderMin:(int)sliderMin
+                   sliderMax:(int)sliderMax
+                       delta:(int)delta
+              parameterFlags:(FxParameterFlags)flags {
+  return [self record:parameterID name:name kind:@"int" flags:flags];
+}
 - (BOOL)addColorParameterWithName:(NSString *)name
                       parameterID:(UInt32)parameterID
                        defaultRed:(double)red

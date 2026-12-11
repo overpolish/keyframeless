@@ -4,7 +4,7 @@ The FxPlug side of a plugin's own inspector views, with no knowledge of any plug
 
 - `KFHostAction` runs a view's reads and writes inside a host action: `KFInHostAction` with the host's current time, and `KFHostEdit` with the writes in one named undo group. Both close everything they open, even when the body throws, and do nothing when the host offers no action API or no numeric time.
 - `KFInspectorClock` refreshes every registered view of a plugin instance from one host action every 0.1 s, because the host does not report parameter changes made elsewhere, such as Undo. Registrations are weak, and the timer runs only while views are registered.
-- `KFParameters` registers a full-width custom view that saves nothing (`KFAddCustomView`) and a hidden string that a custom view edits (`KFAddHiddenString`), the pair Text uses for its font.
+- `KFParameters` registers a full-width custom view that saves nothing (`KFAddCustomView`), and the hidden values a custom view edits: a string (`KFAddHiddenString`), as Text's font, and a whole number in a range (`KFAddHiddenInt`), as Text's alignment and anchor.
 
 Views themselves come from [InspectorControls](../InspectorControls/README.md); PluginHost binds nothing to AppKit controls. The package imports the FxPlug SDK's headers but never links FxPlug; the plugin carries the framework.
 

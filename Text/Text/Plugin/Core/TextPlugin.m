@@ -7,6 +7,7 @@
 
 @import PluginHost;
 
+#import "TextAlignmentRow.h"
 #import "TextFontRow.h"
 #import "TextParameters.h"
 #import "TextRenderer.h"
@@ -60,6 +61,28 @@ static NSError *TextPluginError(NSString *description) {
                                 sliderMax:400
                                     delta:1
                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+         KFAddCustomView(creation, TextParameterAlignmentRow) &&
+         KFAddHiddenInt(creation, @"Alignment", TextParameterAlignment, TextAlignmentCentre, TextAlignmentLeft,
+                        TextAlignmentRight) &&
+         KFAddHiddenInt(creation, @"Anchor", TextParameterAnchor, TextAnchorMiddle, TextAnchorTop, TextAnchorBottom) &&
+         [creation addFloatSliderWithName:@"Line Spacing"
+                              parameterID:TextParameterLineSpacing
+                             defaultValue:0
+                             parameterMin:TextLineSpacingMinimum
+                             parameterMax:TextLineSpacingMaximum
+                                sliderMin:-100
+                                sliderMax:300
+                                    delta:1
+                           parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addFloatSliderWithName:@"Tracking"
+                              parameterID:TextParameterTracking
+                             defaultValue:0
+                             parameterMin:-100
+                             parameterMax:500
+                                sliderMin:-20
+                                sliderMax:100
+                                    delta:0.5
+                           parameterFlags:kFxParameterFlag_DEFAULT] &&
          [creation addFloatSliderWithName:@"Width"
                               parameterID:TextParameterWidth
                              defaultValue:0
@@ -84,15 +107,18 @@ static NSError *TextPluginError(NSString *description) {
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {
-  if (parameterID != TextParameterFontRow) return nil;
+  if (parameterID != TextParameterFontRow && parameterID != TextParameterAlignmentRow) return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
+  if (parameterID == TextParameterAlignmentRow)
+    return [[TextAlignmentRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
-// The font row's parameter holds no value of its own (KFAddCustomView), but
-// the host decodes every custom parameter through this table.
+// The rows' parameters hold no values of their own (KFAddCustomView), but the
+// host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
-  return parameterID == TextParameterFontRow ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
+  BOOL row = parameterID == TextParameterFontRow || parameterID == TextParameterAlignmentRow;
+  return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState

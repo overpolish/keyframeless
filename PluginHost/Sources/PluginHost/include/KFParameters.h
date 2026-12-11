@@ -20,4 +20,10 @@ BOOL KFAddCustomView(id<FxParameterCreationAPI_v5> api, UInt32 parameterID);
 BOOL KFAddHiddenString(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID,
                        NSString *defaultValue);
 
+// A whole number with no control of its own, from `minimum` to `maximum`,
+// saved with the document and edited through a custom view, such as a choice
+// among icon buttons. FCPXML sets it like any number parameter.
+BOOL KFAddHiddenInt(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID, int defaultValue,
+                    int minimum, int maximum);
+
 NS_ASSUME_NONNULL_END

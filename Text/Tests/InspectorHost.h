@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+#pragma once
+@import PluginHost;
+
+// A host holding Text's hidden parameters, with the action and undo APIs a
+// custom view uses. It answers the parameter APIs with the string and number
+// methods the rows call, without claiming the rest of those protocols.
+// `refuseWrites` makes it turn down parameter writes, as a host may.
+@interface InspectorHost : NSObject <PROAPIAccessing, FxCustomParameterActionAPI_v4, FxUndoAPI>
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, id> *values;
+@property(nonatomic) BOOL refuseWrites;
+@property(nonatomic) NSInteger actionDepth, undoDepth, writes, depthAtWrite, undoDepthAtWrite;
+@property(nonatomic, copy) NSString *undoName;
+@end
