@@ -3,26 +3,33 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "RSRaster.h"
+#import "RSMask.h"
 
-BOOL RSDrawRaster(RSMetal *metal, id<MTLTexture> output, RSRaster raster, simd_uint2 origin, NSString *label) {
+// Matches RSMaskUniforms in RenderSupport.metal.
+typedef struct {
+  simd_float4 colour;
+  simd_uint2 origin;
+} RSMaskUniforms;
+
+BOOL RSDrawMask(RSMetal *metal, id<MTLTexture> output, RSMask mask, simd_uint2 origin, simd_float4 colour,
+                NSString *label) {
   id<MTLTexture> source = nil;
-  if (raster.pixels && raster.width && raster.height) {
-    MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
-                                                                                         width:raster.width
-                                                                                        height:raster.height
+  if (mask.coverage && mask.width && mask.height) {
+    MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm
+                                                                                         width:mask.width
+                                                                                        height:mask.height
                                                                                      mipmapped:NO];
     descriptor.storageMode = MTLStorageModeShared;
     descriptor.usage = MTLTextureUsageShaderRead;
     source = [metal.device newTextureWithDescriptor:descriptor];
     if (!source) return NO;
-    [source replaceRegion:MTLRegionMake2D(0, 0, raster.width, raster.height)
+    [source replaceRegion:MTLRegionMake2D(0, 0, mask.width, mask.height)
               mipmapLevel:0
-                withBytes:raster.pixels
-              bytesPerRow:raster.bytesPerRow];
+                withBytes:mask.coverage
+              bytesPerRow:mask.bytesPerRow];
   }
   id<MTLRenderPipelineState> pipeline =
-      source ? [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSRasterFragment" format:output.pixelFormat]
+      source ? [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSMaskFragment" format:output.pixelFormat]
              : nil;
   if (source && !pipeline) return NO;
 
@@ -37,14 +44,15 @@ BOOL RSDrawRaster(RSMetal *metal, id<MTLTexture> output, RSRaster raster, simd_u
   id<MTLRenderCommandEncoder> encoder = [buffer renderCommandEncoderWithDescriptor:pass];
   if (source) {
     // The output's rows also start at its bottom, so the scissor's origin is
-    // the raster's offset in rows as well as columns.
-    NSUInteger width = MIN(raster.width, output.width - MIN(origin.x, output.width));
-    NSUInteger height = MIN(raster.height, output.height - MIN(origin.y, output.height));
+    // the mask's offset in rows as well as columns.
+    NSUInteger width = MIN(mask.width, output.width - MIN(origin.x, output.width));
+    NSUInteger height = MIN(mask.height, output.height - MIN(origin.y, output.height));
     if (width && height) {
+      RSMaskUniforms uniforms = {colour, origin};
       [encoder setRenderPipelineState:pipeline];
       [encoder setScissorRect:(MTLScissorRect){origin.x, origin.y, width, height}];
       [encoder setFragmentTexture:source atIndex:0];
-      [encoder setFragmentBytes:&origin length:sizeof(origin) atIndex:0];
+      [encoder setFragmentBytes:&uniforms length:sizeof(uniforms) atIndex:0];
       [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     }
   }

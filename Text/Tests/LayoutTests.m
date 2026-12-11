@@ -19,12 +19,12 @@ static const CGPoint Centre = {0.5, 0.5};
 static const CGRect Frame = {{-960, -540}, {1920, 1080}};
 
 static TextStyle *MakeStyle(NSString *font, CGFloat size) {
-  return [[TextStyle alloc] initWithFontName:font size:size];
+  return [[TextStyle alloc] initWithFontName:font size:size colour:(TextColour){1, 1, 1, 1}];
 }
 
 // Draws `text` for a frame of Frame's full-resolution size rendered as `image`.
 static uint8_t *RasterizeStyled(NSString *text, TextStyle *style, CGPoint position, CGRect image, CGRect tile) {
-  size_t bytesPerRow = (size_t)CGRectGetWidth(tile) * 4;
+  size_t bytesPerRow = (size_t)CGRectGetWidth(tile);
   uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
   memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
   assert(TextRasterizeTile(text, style, position, Frame.size, image, tile, pixels, bytesPerRow));
@@ -43,7 +43,7 @@ static Ink InkBounds(const uint8_t *pixels, size_t width, size_t height) {
   Ink ink = {width, 0, height, 0, YES};
   for (size_t y = 0; y < height; y++)
     for (size_t x = 0; x < width; x++) {
-      if (!pixels[(y * width + x) * 4 + 3]) continue;
+      if (!pixels[y * width + x]) continue;
       ink.empty = NO;
       if (x < ink.left) ink.left = x;
       if (x > ink.right) ink.right = x;
@@ -69,7 +69,7 @@ static void testTextIsCentred(void) {
 // together they must match the frame drawn whole.
 static void testTilesJoinIntoTheWholeFrame(void) {
   uint8_t *whole = Rasterize(@"Text\nacross two lines", Frame, Frame);
-  size_t bytesPerRow = 1920 * 4;
+  size_t bytesPerRow = 1920;
   const CGFloat bands[] = {-540, -317, -11, 0, 263, 540};
   for (size_t i = 0; i + 1 < sizeof(bands) / sizeof(bands[0]); i++) {
     CGRect tile = CGRectMake(-960, bands[i], 1920, bands[i + 1] - bands[i]);
@@ -97,7 +97,7 @@ static void testTypeScalesWithPreviewResolution(void) {
 
 static void testEmptyTextClearsTheTile(void) {
   uint8_t *pixels = Rasterize(@"", Frame, CGRectMake(-960, -540, 1920, 64));
-  for (size_t i = 0; i < 1920 * 64 * 4; i++) assert(!pixels[i]);
+  for (size_t i = 0; i < 1920 * 64; i++) assert(!pixels[i]);
   free(pixels);
 }
 
@@ -106,7 +106,7 @@ static void testEmptyTextClearsTheTile(void) {
 // came from storing the top row first.
 static void testFirstLineIsAtTheTop(void) {
   uint8_t *pixels = Rasterize(@"Text\nacross two lines", Frame, Frame);
-  Ink upper = InkBounds(pixels + 540 * 1920 * 4, 1920, 540), lower = InkBounds(pixels, 1920, 540);
+  Ink upper = InkBounds(pixels + 540 * 1920, 1920, 540), lower = InkBounds(pixels, 1920, 540);
   assert(!upper.empty && !lower.empty);
   // "Text" is the narrower line.
   assert(upper.right - upper.left < lower.right - lower.left);
@@ -179,11 +179,13 @@ static void testStyleSetsSizeAndShape(void) {
 // The render reads the text state from data the plugin wrote at another time,
 // so every field has to survive the trip, and anything else is refused.
 static void testStateSurvivesTheTripToTheRender(void) {
-  TextState *state = [[TextState alloc] initWithText:@"Two\nlines" style:MakeStyle(@"Courier", 72.5)
-                                            position:CGPointMake(0.25, 0.8)];
+  TextStyle *style = [[TextStyle alloc] initWithFontName:@"Courier" size:72.5 colour:(TextColour){0.2, 0.4, 0.6, 0.8}];
+  TextState *state = [[TextState alloc] initWithText:@"Two\nlines" style:style position:CGPointMake(0.25, 0.8)];
   TextState *copy = [TextState stateWithData:state.data];
   assert([copy.text isEqualToString:@"Two\nlines"] && [copy.style.fontName isEqualToString:@"Courier"]);
   assert(copy.style.size == 72.5 && copy.position.x == 0.25 && copy.position.y == 0.8);
+  TextColour colour = copy.style.colour;
+  assert(colour.red == 0.2 && colour.green == 0.4 && colour.blue == 0.6 && colour.alpha == 0.8);
   assert(![TextState stateWithData:[@"Text" dataUsingEncoding:NSUTF8StringEncoding]]);
   NSData *partial = [NSPropertyListSerialization dataWithPropertyList:@{@"text" : @"Text"}
                                                                format:NSPropertyListBinaryFormat_v1_0

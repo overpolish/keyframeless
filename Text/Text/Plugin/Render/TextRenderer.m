@@ -51,24 +51,29 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
     region = CGRectIntersection(CGRectIntegral(CGRectApplyAffineTransform(region, toPixels)), tileRect);
   }
 
-  NSMutableData *pixels = nil;
-  RSRaster raster = {NULL, 0, 0, 0};
+  NSMutableData *coverage = nil;
+  RSMask mask = {NULL, 0, 0, 0};
   simd_uint2 origin = {0, 0};
   if (!CGRectIsNull(region) && !CGRectIsEmpty(region)) {
-    raster.width = (NSUInteger)CGRectGetWidth(region);
-    raster.height = (NSUInteger)CGRectGetHeight(region);
-    raster.bytesPerRow = raster.width * 4;
-    pixels = [NSMutableData dataWithLength:raster.bytesPerRow * raster.height];
-    if (!TextRasterizeTile(state.text, state.style, state.position, frame, imageRect, region, pixels.mutableBytes,
-                           raster.bytesPerRow)) {
+    mask.width = (NSUInteger)CGRectGetWidth(region);
+    mask.height = (NSUInteger)CGRectGetHeight(region);
+    mask.bytesPerRow = mask.width;
+    coverage = [NSMutableData dataWithLength:mask.bytesPerRow * mask.height];
+    if (!TextRasterizeTile(state.text, state.style, state.position, frame, imageRect, region, coverage.mutableBytes,
+                           mask.bytesPerRow)) {
       if (error) *error = TextRenderError(@"The text could not be laid out for this tile.");
       return NO;
     }
-    raster.pixels = pixels.bytes;
+    mask.coverage = coverage.bytes;
     origin = (simd_uint2){(uint)(CGRectGetMinX(region) - tileRect.origin.x),
                           (uint)(CGRectGetMinY(region) - tileRect.origin.y)};
   }
-  if (!RSDrawRaster(metal, output, raster, origin, @"Text Render")) {
+  // The colour parameter's values go to the output unconverted, on the
+  // assumption that the host gives them in its working space
+  // (docs/host/rendering.md).
+  TextColour colour = state.style.colour;
+  simd_float4 fill = {(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
+  if (!RSDrawMask(metal, output, mask, origin, fill, @"Text Render")) {
     if (error) *error = TextRenderError(@"The GPU could not draw the text.");
     return NO;
   }

@@ -8,16 +8,16 @@
 #import "TextLayout.h"
 
 BOOL TextRasterizeTile(NSString *text, TextStyle *style, CGPoint position, CGSize frame, CGRect image, CGRect tile,
-                       void *pixels, size_t bytesPerRow) {
+                       uint8_t *coverage, size_t bytesPerRow) {
   size_t width = (size_t)CGRectGetWidth(tile), height = (size_t)CGRectGetHeight(tile);
-  if (!width || !height || bytesPerRow < width * 4 || frame.width <= 0 || frame.height <= 0) return NO;
-  memset(pixels, 0, bytesPerRow * height);
+  if (!width || !height || bytesPerRow < width || frame.width <= 0 || frame.height <= 0) return NO;
+  memset(coverage, 0, bytesPerRow * height);
   if (!text.length) return YES;
 
-  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGContextRef context = CGBitmapContextCreate(pixels, width, height, 8, bytesPerRow, space,
-                                               (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-  CGColorSpaceRelease(space);
+  // An alpha-only context records how much of each pixel the glyphs cover.
+  // The colour is applied on the GPU, in the output's own format.
+  CGContextRef context =
+      CGBitmapContextCreate(coverage, width, height, 8, bytesPerRow, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
   if (!context) return NO;
   // A bitmap context stores its top row first, but FxPlug textures start at the
   // tile's bottom edge (docs/host/coordinates.md). Flipping the CTM makes the

@@ -4,7 +4,7 @@
 
 - `Text/` owns the Text generator: its parameters, layout, rendering of its content, inspector, and what its on-screen control's boxes are and what dragging them writes.
 - `ControlGeometry/` holds host-independent control geometry in plain C.
-- `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources and the pass that draws a CPU raster into an output texture.
+- `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources and the pass that fills a CPU coverage mask into an output texture.
 - `OnScreenControls/` holds the FxPlug side of on-screen controls: a base class each plugin's control subclasses, the drawing pass, shaders and look tokens.
 - `WrapperApplication/` owns the application every plugin ships inside and its uninstaller. Plugins supply only the `KFInstall` entries in their wrapper's Info.plist.
 - `Distribution/` and `scripts/build-pkg.sh` build the installer.

@@ -20,10 +20,17 @@ vertex RSVertexOut RSFullScreenVertex(uint vertexID [[vertex_id]]) {
   return {float4(corner * 2.0 - 1.0, 0.0, 1.0)};
 }
 
-// Copies a raster pixel for pixel into the scissored part of the target that
-// starts at `origin`.
-fragment half4 RSRasterFragment(RSVertexOut in [[stage_in]],
-                                texture2d<half, access::read> raster [[texture(0)]],
-                                constant uint2 &origin [[buffer(0)]]) {
-  return raster.read(uint2(in.position.xy) - origin);
+// Matches RSMaskUniforms in RSMask.m.
+struct RSMaskUniforms {
+  float4 colour;
+  uint2 origin;
+};
+
+// Fills the scissored part of the target that starts at `origin` with the
+// colour, premultiplied by its alpha and the mask's coverage.
+fragment float4 RSMaskFragment(RSVertexOut in [[stage_in]],
+                               texture2d<float, access::read> mask [[texture(0)]],
+                               constant RSMaskUniforms &uniforms [[buffer(0)]]) {
+  float coverage = mask.read(uint2(in.position.xy) - uniforms.origin).r * uniforms.colour.a;
+  return float4(uniforms.colour.rgb * coverage, coverage);
 }

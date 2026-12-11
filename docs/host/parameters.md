@@ -16,7 +16,15 @@ From the SDK: `FxParameterAPI.h`, `FxParameterRetrievalAPI_v6`.
 
 `-addFontMenuWithName:parameterID:fontName:parameterFlags:` takes a font name as its default, and `-getFontName:fromParameter:atTime:` returns "the family and typeface" as one string. The header does not say whether that is a PostScript name, a full name such as "Helvetica Neue Bold", or a family.
 
-From the SDK: `FxParameterAPI.h`. Unverified: which form Motion 7.0 and FCP 13.0 return, and whether a family name such as "Helvetica Neue" is accepted as the default. Text matches the value against all three forms (`Text/Text/Plugin/Layout/TextStyle.m`) and falls back to the system font when nothing installed matches. Check by picking several faces in the font menu and logging the value.
+From the SDK: `FxParameterAPI.h`. Text matches the value against all three forms (`Text/Text/Plugin/Layout/TextStyle.m`) and falls back to the system font when nothing installed matches.
+
+Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), faces picked in the menu draw in that face through this matching, and "Helvetica Neue" is accepted as the default. Unverified: which of the three forms the host returns, and FCP 13.0.
+
+## Colour parameter values
+
+`-getRedValue:greenValue:blueValue:alphaValue:fromParameter:atTime:` returns 0 to 1 floats with straight alpha. The header names no colour space or transfer function.
+
+From the SDK: `FxParameterAPI.h`. Unverified: whether the values are in the host's working space, which the output texture is in, or in sRGB. Text passes them to the output unconverted (`Text/Text/Plugin/Render/TextRenderer.m`). Check by filling a Motion rectangle with the same colour picked from the same swatch and comparing the two in the canvas, in a standard and a wide-gamut HDR project.
 
 ## Custom parameter classes
 

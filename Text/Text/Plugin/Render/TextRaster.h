@@ -11,15 +11,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Draws `text` for one output tile into a premultiplied RGBA8 buffer whose
-// first row is the tile's bottom edge, the row order of the Metal textures
-// FxPlug hands over. `frame` is the frame's size at full resolution, the
-// space TextLayout works in; `image` and `tile` are in the host's pixel space,
-// y up, where `image` is the whole frame as rendered, perhaps at a reduced
-// resolution, and `tile` the part of it the buffer covers. Every tile of a
-// frame draws the same layout, so tiles join without seams. The buffer is
-// cleared first, so empty text yields a transparent tile.
+// Draws the coverage of `text` for one output tile into a one-byte-a-pixel
+// mask whose first row is the tile's bottom edge, the row order of the Metal
+// textures FxPlug hands over. `frame` is the frame's size at full resolution,
+// the space TextLayout works in; `image` and `tile` are in the host's pixel
+// space, y up, where `image` is the whole frame as rendered, perhaps at a
+// reduced resolution, and `tile` the part of it the mask covers. Every tile of
+// a frame draws the same layout, so tiles join without seams. The mask is
+// cleared first, so empty text yields an empty tile.
 BOOL TextRasterizeTile(NSString *text, TextStyle *style, CGPoint position, CGSize frame, CGRect image, CGRect tile,
-                       void *pixels, size_t bytesPerRow);
+                       uint8_t *coverage, size_t bytesPerRow);
 
 NS_ASSUME_NONNULL_END

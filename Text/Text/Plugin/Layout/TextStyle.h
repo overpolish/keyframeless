@@ -10,12 +10,18 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Straight-alpha RGBA as the host's colour parameter gives it, 0 to 1.
+typedef struct {
+  CGFloat red, green, blue, alpha;
+} TextColour;
+
 // How the text looks, independent of where it sits. Sizes are in frame pixels
 // at full resolution, the units Motion's own text uses.
 @interface TextStyle : NSObject
-- (instancetype)initWithFontName:(NSString *)fontName size:(CGFloat)size;
+- (instancetype)initWithFontName:(NSString *)fontName size:(CGFloat)size colour:(TextColour)colour;
 @property(nonatomic, readonly, copy) NSString *fontName;
 @property(nonatomic, readonly) CGFloat size;
+@property(nonatomic, readonly) TextColour colour;
 // The face for `fontName` at `size`, or the system font when no installed face
 // answers to the name.
 - (CTFontRef)createFont CF_RETURNS_RETAINED;

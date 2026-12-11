@@ -7,7 +7,7 @@ Motion graphics plugins for Final Cut Pro and Motion.
 - [Text](Text/README.md): a generator that draws its own text, the base for Keyframeless titles and captions.
 - [OnScreenControls](OnScreenControls/README.md): the base class, drawing and look every plugin's viewer controls share.
 - [ControlGeometry](ControlGeometry/README.md): host-independent geometry for those controls.
-- [RenderSupport](RenderSupport/README.md): per-GPU Metal resources and drawing a CPU picture into an output texture.
+- [RenderSupport](RenderSupport/README.md): per-GPU Metal resources and filling a CPU-drawn mask into an output texture.
 - [WrapperApplication](WrapperApplication/README.md): the application each plugin ships inside, which is also its uninstaller.
 - [Distribution](Distribution/README.md): the Keyframeless installer.
 

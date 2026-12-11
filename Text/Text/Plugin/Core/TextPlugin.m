@@ -56,6 +56,13 @@ static NSError *TextPluginError(NSString *description) {
                                 sliderMax:400
                                     delta:1
                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addColorParameterWithName:@"Color"
+                                 parameterID:TextParameterColour
+                                  defaultRed:1
+                                defaultGreen:1
+                                 defaultBlue:1
+                                defaultAlpha:1
+                              parameterFlags:kFxParameterFlag_DEFAULT] &&
          [creation addPointParameterWithName:@"Position"
                                  parameterID:TextParameterPosition
                                     defaultX:0.5
