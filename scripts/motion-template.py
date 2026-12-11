@@ -32,14 +32,26 @@ SKELETONS = ROOT / "scripts" / "templates"
 # Both locations are read by Final Cut Pro and Motion. Released builds are
 # installed for every account by the package; the per-user folder is where
 # Motion saves its own templates and is the one a developer can write without
-# privileges.
+# privileges. Final Cut Pro's sandbox reaches the per-user folder through a
+# link to ~/Movies, so it is one folder, not two.
 USER_INSTALL_ROOT = Path.home() / "Movies" / "Motion Templates.localized"
 SYSTEM_INSTALL_ROOT = Path("/Library/Application Support/Final Cut Pro/Templates.localized")
+INSTALL_ROOTS = (USER_INSTALL_ROOT, SYSTEM_INSTALL_ROOT)
 
-# Motion writes the filter's scene id into both the filter node and every
-# publish target. Any value works as long as the two agree, so the generator
-# pins one and keeps generated documents byte-stable.
-FILTER_ID = "103006"
+
+# Motion writes the plug-in node's scene id, a filter's or a generator's, into
+# the node and every publish target, and Final Cut Pro puts it in the FCPXML
+# key of every parameter (`9999/<group>/<node>/2/1/<id>` for a title). Any
+# value works as long as they agree, so the generator pins one: documents stay
+# byte-stable and FCPXML keys never move.
+PLUGIN_NODE_ID = "103006"
+
+# Where a published parameter sits under the plug-in node: directly under a
+# filter, and in the Object folder's plug-in group under a generator.
+CHANNEL_PREFIX = {"Effects": "./", "Titles": "./2/1/", "Generators": "./2/1/"}
+
+# The FxPlug protocol a template of each kind hosts.
+PLUGIN_PROTOCOL = {"Effects": "FxFilter", "Titles": "FxGenerator", "Generators": "FxGenerator"}
 
 # FCP 11 reads Motion 6.2 documents. A newer Motion silently writes 5.15/6.3 on
 # save, which drops FCP 11 support, so the floor is pinned and checked.
@@ -86,15 +98,18 @@ def display_name(info, strings_path):
 
 
 def plugin_identity(manifest, directory):
-    """The filter UUID, its display name, and whether the plug-in draws on-screen controls."""
+    """The plug-in's UUID, its display name, and whether it draws on-screen controls."""
     plist_path = ROOT / manifest["plugin"]["infoPlist"]
     with plist_path.open("rb") as handle:
         plist = plistlib.load(handle)
     entries = plist["ProPlugPlugInList"]
-    filters = [e for e in entries if "FxFilter" in e.get("protocolNames", [])]
-    if len(filters) != 1:
-        raise Failure(f"{plist_path} must register exactly one FxFilter")
-    uuid = filters[0]["uuid"]
+    protocol = PLUGIN_PROTOCOL.get(manifest["kind"])
+    if not protocol:
+        raise Failure(f"unknown template kind {manifest['kind']!r}")
+    plugins = [e for e in entries if protocol in e.get("protocolNames", [])]
+    if len(plugins) != 1:
+        raise Failure(f"{plist_path} must register exactly one {protocol}")
+    uuid = plugins[0]["uuid"]
     controls = [
         e
         for e in entries
@@ -102,7 +117,7 @@ def plugin_identity(manifest, directory):
         and uuid in e.get("supportedPlugins", [])
     ]
     strings = ROOT / manifest["plugin"]["strings"]
-    return uuid, display_name(filters[0], strings), bool(controls)
+    return uuid, display_name(plugins[0], strings), bool(controls)
 
 
 def export_parameters(plugin):
@@ -118,31 +133,37 @@ def export_parameters(plugin):
         )
         if result.returncode != 0:
             raise Failure(
-                "parameter export failed; build the plug-in first "
-                f"(KF_DERIVED_DATA must match that build)\n{result.stdout}{result.stderr}"
+                f"parameter export failed\n{result.stdout}{result.stderr}"
             )
         return json.loads(out.read_text())
 
 
 def published(parameters):
-    """Controls the host shows, in registration order: that is the FCP inspector order."""
-    return [p for p in parameters if p["customUI"] and not p["hidden"]]
+    """Controls the host shows, in registration order: that is the FCP inspector order.
+
+    Hidden parameters hold values a custom view edits or the plug-in keeps for
+    itself; FCPXML still reaches them by ID without their being published.
+    """
+    return [p for p in parameters if not p["hidden"]]
 
 
 def render(manifest, directory, parameters):
     skeleton = (SKELETONS / manifest["skeleton"]).read_text(encoding="utf-8")
     uuid, name, draws_controls = plugin_identity(manifest, directory)
     targets = "\n\t\t".join(
-        f'<target object="{FILTER_ID}" channel="./{p["id"]}" name=""/>'
+        # Motion publishes a control under its own name; a custom view's is
+        # empty because the view draws its own label.
+        f'<target object="{PLUGIN_NODE_ID}" channel="{CHANNEL_PREFIX[manifest["kind"]]}{p["id"]}" '
+        f'name="{escape(p["name"])}"/>'
         for p in published(parameters)
     )
     if not targets:
         raise Failure("the plug-in registers no visible controls to publish")
     document = skeleton.replace("__PUBLISH_TARGETS__", targets)
-    document = document.replace("__FILTER_ID__", FILTER_ID)
+    document = document.replace("__PLUGIN_NODE_ID__", PLUGIN_NODE_ID)
     document = document.replace("__PLUGIN_UUID__", uuid)
-    # Motion labels the filter with the plug-in's display name; FCP matches on the UUID.
-    document = document.replace("__FILTER_NAME__", escape(name))
+    # Motion labels the node with the plug-in's display name; FCP matches on the UUID.
+    document = document.replace("__PLUGIN_NAME__", escape(name))
     # Without this the host never instantiates the on-screen control class, so
     # drawOSC never fires even though rendering and parameters work.
     document = document.replace("__PUBLISH_OSC__", "1" if draws_controls else "0")
@@ -254,7 +275,7 @@ def copy_template(manifest, directory, destination):
         raise Failure(f"{document.relative_to(ROOT)} is missing; build it first")
     shutil.rmtree(destination, ignore_errors=True)
     destination.mkdir(parents=True)
-    shutil.copyfile(document, destination / f"{manifest['name']}.moef")
+    shutil.copyfile(document, destination / f"{manifest['name']}{document.suffix}")
     for key, path in derive_thumbnails(manifest, directory).items():
         shutil.copyfile(path, destination / f"{key}.png")
 
@@ -291,7 +312,7 @@ def build(paths, check):
     return 1 if failed else 0
 
 
-def install(paths, root, other=None):
+def install(paths, root):
     for manifest_path in paths:
         manifest = json.loads(manifest_path.read_text())
         destination = installed_directory(manifest, root)
@@ -299,11 +320,12 @@ def install(paths, root, other=None):
             raise Failure(f"{destination} needs root; re-run with sudo")
         copy_template(manifest, manifest_path.parent, destination)
         print(f"installed {destination}")
-        # One template per location, and the hosts read both: a leftover copy
-        # in the other one shows up as a second identical effect.
-        duplicate = other and installed_directory(manifest, other)
-        if duplicate and duplicate.exists():
-            print(f"warning: {duplicate} is also installed", file=sys.stderr)
+        # The hosts read every template folder: a leftover copy in another one
+        # shows up as a second identical entry.
+        for other in INSTALL_ROOTS:
+            duplicate = installed_directory(manifest, other)
+            if other != root and duplicate.exists():
+                print(f"warning: {duplicate} is also installed", file=sys.stderr)
     return 0
 
 
@@ -323,7 +345,7 @@ def uninstall(paths):
     for manifest_path in paths:
         manifest = json.loads(manifest_path.read_text())
         found = False
-        for root in (SYSTEM_INSTALL_ROOT, USER_INSTALL_ROOT):
+        for root in INSTALL_ROOTS:
             destination = installed_directory(manifest, root)
             if not destination.exists():
                 continue
@@ -365,9 +387,7 @@ def main():
                 raise Failure("stage needs --into <directory>")
             return stage(paths, arguments.into)
         if arguments.action == "install":
-            if arguments.system:
-                return install(paths, SYSTEM_INSTALL_ROOT, USER_INSTALL_ROOT)
-            return install(paths, USER_INSTALL_ROOT, SYSTEM_INSTALL_ROOT)
+            return install(paths, SYSTEM_INSTALL_ROOT if arguments.system else USER_INSTALL_ROOT)
         return uninstall(paths)
     except Failure as failure:
         print(f"error: {failure}", file=sys.stderr)

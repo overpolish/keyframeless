@@ -271,7 +271,7 @@
 				</parameter>
 				<parameter name="Height" id="314" flags="8589934610" default="1" value="1080"/>
 			</parameter>
-			<filter name="__FILTER_NAME__" id="__FILTER_ID__" factoryID="6" pluginUUID="__PLUGIN_UUID__" pluginVersion="1" pluginName="__FILTER_NAME__" pluginDynamicParams="0">
+			<filter name="__PLUGIN_NAME__" id="__PLUGIN_NODE_ID__" factoryID="6" pluginUUID="__PLUGIN_UUID__" pluginVersion="1" pluginName="__PLUGIN_NAME__" pluginDynamicParams="0">
 				<timing in="0 1 1 0" out="765440 153600 1 0" offset="0 1 1 0"/>
 				<baseFlags>8589934609</baseFlags>
 				<parameter name="Mix" id="10001" flags="12901679104" default="1" value="1"/>

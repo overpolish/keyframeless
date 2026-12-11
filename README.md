@@ -28,6 +28,13 @@ pluginkit -a "$PWD/DerivedData/Keyframeless/Build/Products/Debug/Text.app/Conten
 scripts/test.sh
 ```
 
+Final Cut Pro shows a plugin through a Motion template generated from the plugin's own parameter registration. After changing parameters, rebuild the committed Motion template and install it for your account; `scripts/test.sh` fails while a committed one is stale:
+
+```sh
+scripts/motion-template.py build Text
+scripts/motion-template.py install Text
+```
+
 PlugInKit keeps one registration per plugin identifier, so Motion and Final Cut Pro run whichever copy was registered last. Register the build you mean to test, check it with `pluginkit -m -v -i com.keyframeless.Text.PlugIn`, and relaunch the host.
 
 `scripts/build-pkg.sh` builds the installer releases ship as: one Keyframeless package with a choice per plugin. Each installed plugin application is also its own uninstaller. See [distribution](Distribution/README.md). After building, `scripts/gen-clangd.sh` configures source indexing.

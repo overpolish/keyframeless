@@ -1,0 +1,13 @@
+{
+  "name": "Text",
+  "kind": "Titles",
+  "category": "Keyframeless",
+  "document": "title.moti",
+  "skeleton": "title.moti.in",
+  "appInfoPlist": "Text/Text/Wrapper Application/Info.plist",
+  "plugin": {
+    "infoPlist": "Text/Text/Plugin/Info.plist",
+    "strings": "Text/Text/Plugin/en.lproj/InfoPlist.strings"
+  },
+  "thumbnail": "thumbnail.png"
+}

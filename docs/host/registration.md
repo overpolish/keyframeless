@@ -17,3 +17,15 @@ Verified: Text appeared under Generators > Keyframeless in Motion 7.0 on macOS 2
 Final Cut Pro shows an FxPlug plugin only through a Motion template, which also decides which parameters the inspector shows and in what order. The published parameter set is bound when the effect is applied, so a template change needs a host relaunch and a freshly applied effect. A template must keep Publish OSC on, or the host never creates the on-screen control. Motion 6.3 and later save `ozml` 5.15, which Final Cut Pro 11 cannot read, so generated templates are pinned to 5.14.
 
 Verified: MagicMove in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1. See the Motion template section of `MagicMove/README.md` on the `magicmove-next` branch. Final Cut Pro 13 and Motion 7 have not been checked against the 5.14 pin.
+
+## Template folders
+
+Final Cut Pro 13 is sandboxed, and Motion 7 shows its published templates under `~/Library/Containers/com.apple.FinalCut/Data/Movies/Motion Templates.localized`. That container's `Movies` is a symbolic link to `~/Movies`, so it is the same per-user folder, `~/Movies/Motion Templates.localized`, not a second one.
+
+Verified: on macOS 27.2.1 (2026-12-11), the container's `Movies` entry is a link to `../../../../Movies`, and a file installed in `~/Movies/Motion Templates.localized` has the same inode through both paths.
+
+## A title's structure and FCPXML keys
+
+A Motion title that hosts an FxPlug generator holds the generator as a scene node inside a group layer, with the plugin's parameters in the node's Object folder under a plugin group (`./2/1/<parameter ID>`). Final Cut Pro keys each parameter in FCPXML as `9999/<group ID>/<generator node ID>/2/1/<parameter ID>`, so the keys change whenever Motion republishes with new object IDs.
+
+Verified: a Text title published by hand in Motion 7.0, exported from FCP 13.0 on macOS 27.2.1 (2026-12-11); republishing changed the node ID from 103069 to 103072. The generated title pins the group to 103028 and the node to 103006. Unverified: that FCP 13.0 loads the generated 5.14 title and keys it as `9999/103028/103006/2/1/<id>`.
