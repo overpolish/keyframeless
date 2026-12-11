@@ -42,7 +42,17 @@ Verified: MagicMove in Motion and Final Cut Pro on macOS 26.
 
 A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter. A parameter write adds an undo entry that no parameter type or flag avoids, so it cannot drive an animation either. A control cannot animate: give it states that change on pointer events instead, such as a colour on hover.
 
+FxPlug has no hidden way either. The plugin side of the bridge sends the host one on-screen control message, `hostSession:processOSCTransaction:reply:`, and only from `FxRemoteOSCHandler`'s public geometry getters and `setCursor:`; everything else a control learns arrives with each callback. `FxCommandAPI_v2`'s `movePlayheadToTime:error:`, which reaches the host without a parameter write, cannot drive a timer from a control either: asked for from a main-queue timer outside any callback, the control's API manager returns nil for `FxCommandAPI_v2` and `FxTimingAPI_v4` alike. A caret therefore cannot blink. FCP's own titles blink because FCP's text tool draws them natively.
+
+From the binary: `FxPlug.framework` dated 2026-01-28, read with `strings` and `otool`, 2026-12-11. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with a temporary spike that logged every tick with both APIs nil and the caret never changing.
+
 Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` and `PluginHost/Sources/PluginHost/include/KFOSCPlayheadNudge.h` on the `magicmove-next` branch), and measured with Text in Motion 7.0 on macOS 27.2.1 (2026-12-11): with a clock-driven hover band, each draw followed a `mouseMoved` that set `forceUpdate` within 1 to 12 ms, and with the pointer held still the band stayed at 18% of its growth for two seconds with no draw at all. Moved slowly, the band never visibly grew.
+
+## FCP's own text editing look
+
+FCP's text tool (`-[TXTextTool newPrimitivesForContext:userInfo:]` in TextFramework) fills selections with `+[LKColor ozTextToolSelectionColor]`, sRGB red 0.7, green 0.7, blue 1.0 at alpha 0.5, over the text with ordinary source-over blending; it is a fixed colour, not the system accent. Its caret takes the text's own colour at the caret, opaque, 2 wide. Keyframeless matches the selection, and draws its caret white at the user's request.
+
+From the binary: FCP 13.0's Ozone and TextFramework, read with `otool`, 2026-12-11.
 
 ## Diagnostics
 

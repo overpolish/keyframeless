@@ -44,9 +44,9 @@ static const CGFloat OSCSideHandleMinimumSide = OSCSideHandleLength + 2 * OSCCor
 // because the host redraws them only on pointer events.
 static const simd_float4 OSCActiveColour = {1, 80 / 255.0f, 0, 1};
 
-// Editing in place: a steady caret in the active colour, since the host
-// cannot redraw for a blink, and selections in it at a third of its strength
-// so the content stays readable through them.
+// Editing in place: a steady white caret, since the host cannot redraw for a
+// blink, and FCP's own text selection, pale blue at half strength
+// (docs/host/on-screen-controls.md), so content stays readable through it.
 static const CGFloat OSCCaretWidth = 2;
-static const simd_float4 OSCCaretColour = {1, 80 / 255.0f, 0, 1};
-static const simd_float4 OSCSelectionColour = {1, 80 / 255.0f, 0, 0.35f};
+static const simd_float4 OSCCaretColour = {1, 1, 1, 1};
+static const simd_float4 OSCSelectionColour = {0.7f, 0.7f, 1, 0.5f};
