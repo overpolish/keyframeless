@@ -48,6 +48,17 @@ CGRect TextLayoutBox(NSString *text, CGSize frame, CGPoint position) {
   return box;
 }
 
+// Overhang allowance as a share of the type size: room for italics, swashes
+// and accents that reach past the typographic box, and for anti-aliasing.
+static const CGFloat TextOverhangOfTypeSize = 0.25;
+
+CGRect TextLayoutDrawBounds(NSString *text, CGSize frame, CGPoint position) {
+  CGRect box = TextLayoutBox(text, frame, position);
+  if (CGRectIsNull(box)) return box;
+  CGFloat overhang = frame.height * TextSizeOfFrameHeight * TextOverhangOfTypeSize;
+  return CGRectInset(box, -overhang, -overhang);
+}
+
 void TextLayoutDraw(NSString *text, CGSize frame, CGPoint position, CGContextRef context) {
   CGRect box = CGRectNull;
   CTFramesetterRef framesetter = TextFramesetter(text, frame, position, &box);

@@ -18,11 +18,13 @@ vertex TextVertexOut textVertex(uint vertexID [[vertex_id]]) {
   return {float4(corner * 2.0 - 1.0, 0.0, 1.0)};
 }
 
-// Copies the rasterized tile pixel for pixel. Going through a draw rather than
-// a blit lets the host choose any output pixel format.
+// Copies the rasterized region pixel for pixel into the scissored part of the
+// tile starting at `origin`. Going through a draw rather than a blit lets the
+// host choose any output pixel format.
 fragment half4 textFragment(TextVertexOut in [[stage_in]],
-                            texture2d<half, access::read> raster [[texture(0)]]) {
-  return raster.read(uint2(in.position.xy));
+                            texture2d<half, access::read> raster [[texture(0)]],
+                            constant uint2 &origin [[buffer(0)]]) {
+  return raster.read(uint2(in.position.xy) - origin);
 }
 
 // On-screen control geometry arrives already in normalized device

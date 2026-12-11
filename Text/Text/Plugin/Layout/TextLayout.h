@@ -20,6 +20,11 @@ NS_ASSUME_NONNULL_BEGIN
 // its lines, centred on `position`. CGRectNull for empty text.
 CGRect TextLayoutBox(NSString *text, CGSize frame, CGPoint position);
 
+// The area drawing the text can mark in frame space: its box grown by enough
+// for glyphs that overhang their typographic bounds and for anti-aliasing.
+// CGRectNull for empty text.
+CGRect TextLayoutDrawBounds(NSString *text, CGSize frame, CGPoint position);
+
 // Draws the text into `context`, whose current transform maps frame space to
 // the context's pixels.
 void TextLayoutDraw(NSString *text, CGSize frame, CGPoint position, CGContextRef context);

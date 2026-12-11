@@ -22,6 +22,12 @@ Verified: MagicMove builds its pipeline from the tile's IOSurface pixel format. 
 
 Unverified: Text clears every tile before drawing on the assumption that the host does not hand over a cleared texture. Confirm by drawing nothing into a tile and looking for garbage.
 
+## Render time shows up as lag behind the on-screen control
+
+While the canvas zooms, Motion redraws the on-screen control at the new zoom straight away but shows the generator's picture only once its render for that zoom finishes, so a slow render makes the picture trail the control and catch up when zooming stops. Each zoom step is a new render at a new scale, so nothing from the previous step can be reused unless the plugin caches it. Keep per-frame CPU work and uploads proportional to what the plugin draws, not to the frame.
+
+Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11), when it uploaded the whole frame each render (about 4.5 ms at 1080p and 19 ms at 4K). Drawing only the text's region cut that to about 0.6 ms; whether that removes the visible lag is still to be checked in Motion.
+
 ## Filters that move pixels need the full buffer
 
 A filter whose output pixel can come from anywhere in the input, such as a transform, must declare `kFxPropertyKey_NeedsFullBuffer` and `kFxPropertyKey_ChangesOutputSize`. Without the full buffer the host tiles the render in full-width horizontal bands and stops before covering a grown output, clipping moved content along a horizontal band edge. Answering `sourceTileRect:` per tile does not change which bands the host requests.

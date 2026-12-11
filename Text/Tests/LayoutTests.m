@@ -103,7 +103,8 @@ static void testFirstLineIsAtTheTop(void) {
 }
 
 // The on-screen control draws the layout's box, so every pixel the render
-// draws has to fall inside it, wherever the text is placed.
+// draws has to fall inside it, wherever the text is placed. The render only
+// draws inside the draw bounds, so none may fall outside those either.
 static void testBoxEnclosesTheDrawnText(void) {
   const CGPoint positions[] = {{0.5, 0.5}, {0.25, 0.8}, {0.9, 0.1}};
   for (size_t i = 0; i < 3; i++) {
@@ -111,9 +112,12 @@ static void testBoxEnclosesTheDrawnText(void) {
     Ink ink = InkBounds(pixels, 1920, 1080);
     // Frame space starts at the frame's bottom-left corner, as the buffer does.
     CGRect box = TextLayoutBox(@"Wrapped jig\nQy", Frame.size, positions[i]);
+    CGRect drawn = TextLayoutDrawBounds(@"Wrapped jig\nQy", Frame.size, positions[i]);
     assert(!ink.empty);
     assert(ink.left + 1 >= CGRectGetMinX(box) && ink.right <= CGRectGetMaxX(box) + 1);
     assert(ink.lowRow + 1 >= CGRectGetMinY(box) && ink.highRow <= CGRectGetMaxY(box) + 1);
+    assert(ink.left >= CGRectGetMinX(drawn) && ink.right < CGRectGetMaxX(drawn));
+    assert(ink.lowRow >= CGRectGetMinY(drawn) && ink.highRow < CGRectGetMaxY(drawn));
     free(pixels);
   }
 }
