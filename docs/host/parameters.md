@@ -12,6 +12,14 @@ Verified: the message is in Motion 7.0's binary (2026-12-11). The 1 to 9999 rang
 
 From the SDK: `FxParameterAPI.h`, `FxParameterRetrievalAPI_v6`.
 
+## Plugin parameters in FCPXML
+
+Final Cut Pro exports a plugin title's parameters as `<param>` elements on its `<title>`, keyed by a path that ends in the plugin's own parameter ID: `key="9999/103028/103069/2/1/4"` is Text's Size (ID 4). The middle numbers are object IDs inside the Motion template, so they are fixed by the template, not by FCP. Only parameters that differ from their defaults are written.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), Text published by hand as a title. Position, Size and Width were exported with their values. The Text string parameter (ID 1) was not exported, even after its value was changed in the inspector.
+
+Unverified: whether FCPXML import sets a plugin's string parameter, other parameter types, and keyframes. Check with a hand-written FCPXML that sets each one.
+
 ## Font menu values
 
 `-addFontMenuWithName:parameterID:fontName:parameterFlags:` takes a font name as its default, and `-getFontName:fromParameter:atTime:` returns "the family and typeface" as one string. The header does not say whether that is a PostScript name, a full name such as "Helvetica Neue Bold", or a family.
