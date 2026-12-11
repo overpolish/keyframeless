@@ -2,11 +2,14 @@
 
 ## Where code belongs
 
-- `Text/` owns the Text generator: its parameters, rendering and inspector.
+- `Text/` owns the Text generator: its parameters, layout, rendering of its content, inspector, and what its on-screen control's boxes are and what dragging them writes.
+- `ControlGeometry/` holds host-independent control geometry in plain C.
+- `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources and the pass that draws a CPU raster into an output texture.
+- `OnScreenControls/` holds the FxPlug side of on-screen controls: a base class each plugin's control subclasses, the drawing pass, shaders and look tokens.
 - `WrapperApplication/` owns the application every plugin ships inside and its uninstaller. Plugins supply only the `KFInstall` entries in their wrapper's Info.plist.
 - `Distribution/` and `scripts/build-pkg.sh` build the installer.
 
-A shared package earns its place when a second plugin needs the same code; until then, code stays in the plugin that uses it. Shared packages must build and test on their own.
+Infrastructure every plugin needs lives in shared packages from the start; behaviour, such as timing or what a parameter means, stays in its plugin until a second plugin needs the same thing. Shared packages build and test on their own and never contain a plugin's parameter identifiers. They ship shaders as source, which a plugin includes from one of its `.metal` files so they compile into its default library.
 
 ## Interface and wording
 

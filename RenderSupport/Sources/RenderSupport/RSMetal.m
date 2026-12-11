@@ -3,23 +3,27 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextMetal.h"
+#import "RSMetal.h"
 
-@implementation TextMetal {
+@implementation RSMetal {
   id<MTLLibrary> _library;
   NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *_pipelines;
 }
 
 + (instancetype)metalForRegistryID:(uint64_t)registryID {
-  static NSMutableDictionary<NSNumber *, TextMetal *> *devices;
+  static NSMutableDictionary<NSNumber *, RSMetal *> *devices;
   static dispatch_once_t once;
   dispatch_once(&once, ^{ devices = [NSMutableDictionary dictionary]; });
   @synchronized(devices) {
-    TextMetal *metal = devices[@(registryID)];
+    RSMetal *metal = devices[@(registryID)];
     if (metal) return metal;
     for (id<MTLDevice> device in MTLCopyAllDevices()) {
       if (device.registryID != registryID) continue;
-      metal = [[TextMetal alloc] initWithDevice:device];
+      // The package links statically into the plugin, so its class lives in
+      // the plugin's bundle, next to the plugin's default library
+      // (docs/host/rendering.md).
+      id<MTLLibrary> library = [device newDefaultLibraryWithBundle:[NSBundle bundleForClass:RSMetal.class] error:NULL];
+      metal = library ? [[RSMetal alloc] initWithDevice:device library:library] : nil;
       if (metal) devices[@(registryID)] = metal;
       return metal;
     }
@@ -27,14 +31,13 @@
   }
 }
 
-- (instancetype)initWithDevice:(id<MTLDevice>)device {
+- (instancetype)initWithDevice:(id<MTLDevice>)device library:(id<MTLLibrary>)library {
   if (!(self = [super init])) return nil;
   _device = device;
   _queue = [device newCommandQueue];
-  // The shaders compile into the service's own bundle (docs/host/rendering.md).
-  _library = [device newDefaultLibraryWithBundle:[NSBundle bundleForClass:TextMetal.class] error:NULL];
+  _library = library;
   _pipelines = [NSMutableDictionary dictionary];
-  return _queue && _library ? self : nil;
+  return _queue ? self : nil;
 }
 
 - (id<MTLRenderPipelineState>)pipelineWithVertex:(NSString *)vertex
@@ -44,9 +47,14 @@
   @synchronized(self) {
     id<MTLRenderPipelineState> pipeline = _pipelines[key];
     if (pipeline) return pipeline;
+    id<MTLFunction> vertexFunction = [_library newFunctionWithName:vertex];
+    id<MTLFunction> fragmentFunction = [_library newFunctionWithName:fragment];
+    // Metal accepts a pipeline with no fragment stage, which would draw
+    // nothing; a misspelt name has to fail instead.
+    if (!vertexFunction || !fragmentFunction) return nil;
     MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
-    descriptor.vertexFunction = [_library newFunctionWithName:vertex];
-    descriptor.fragmentFunction = [_library newFunctionWithName:fragment];
+    descriptor.vertexFunction = vertexFunction;
+    descriptor.fragmentFunction = fragmentFunction;
     descriptor.colorAttachments[0].pixelFormat = format;
     pipeline = [_device newRenderPipelineStateWithDescriptor:descriptor error:NULL];
     if (pipeline) _pipelines[key] = pipeline;

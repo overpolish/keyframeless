@@ -15,8 +15,9 @@ In the viewer a box with slightly rounded corners surrounds the text with a marg
   - `Core/TextPlugin.m` registers the parameters and carries their values to the render in the plugin state, because parameters cannot be read while rendering.
   - `Layout/TextLayout.m` decides where the text sits: its box in the frame's own pixels and the Core Text frame drawn in it. The render and the on-screen control both use it, so the box always matches what is drawn.
   - `Render/TextRaster.m` draws one output tile of that layout into an RGBA8 buffer, bottom row first like FxPlug's textures. Every tile draws the same frame-wide layout, so tiles join without seams.
-  - `Render/TextRenderer.m` uploads the buffer and copies it into the host's tile with `TextShaders.metal`, which works for any output pixel format. `Render/TextMetal.m` keeps the command queue, shader library and pipelines per GPU for both the render and the control.
-  - `OSC/TextOSC.m` is the on-screen control: the box styled for its state and drawn by one distance-field shader, hit testing, hover, and drags, which become Position writes with one undo group per drag tick. `OSC/TextOSC+Geometry.m` holds the host geometry it builds on: frame and canvas conversions, the parameters, and the box with its margin from the layout. `OSC/TextOSCTokens.h` holds the control's look by role: line and edge widths, corner radius, margin, and the line, edge and active colours.
+  - `Render/TextRenderer.m` works out the region of the tile the text can mark, draws it with `TextRaster`, and hands it to [RenderSupport](../RenderSupport/README.md)'s `RSDrawRaster`, which copies it into the host's tile in any pixel format.
+  - `Render/TextShaders.metal` only includes RenderSupport's and OnScreenControls' shaders, so they compile into this plugin's default library.
+  - `OSC/TextOSC.m` subclasses [OnScreenControls](../OnScreenControls/README.md)' `OSCControl`: it lists one box, the layout's box around the text, and turns a drag of it into Position writes. Drawing, hit testing, hover, cursors and undo are the package's.
 - `Text/Wrapper Application/` holds the wrapper application's Info.plist and its one-line `main()`; everything else comes from the [WrapperApplication](../WrapperApplication/README.md) package.
 
 Each folder is its own synchronized group in the Xcode project, bound to one target, so new files join the right target without exception lists. Host behaviour the code relies on is recorded in [docs/host](../docs/host/README.md).
@@ -25,12 +26,9 @@ Each folder is its own synchronized group in the Xcode project, bound to one tar
 
 ```sh
 Text/Tests/run.sh
-Text/Tests/run-shader.sh
 ```
 
-`run.sh` lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed.
-
-`run-shader.sh` compiles the plugin's shaders and draws the on-screen control's outline on the GPU: the dark edge is one band, no darker at the corners than along the sides; the line runs unbroken through square corners and round the arc of rounded ones; a box the host has turned keeps its line on its turned sides; and anti-aliased edges keep their colour with the coverage in alpha, because the host composites the control as straight alpha. The control's pointer handling needs the host and is checked there.
+Lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed. The control's drawing and pointer handling are tested in OnScreenControls; how they behave in the host is checked there.
 
 ## Checking it in Motion
 

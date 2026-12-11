@@ -4,12 +4,18 @@
       "name": "Mac",
       "includePath": [
         "${workspaceFolder}/Text/**",
-        "${workspaceFolder}/WrapperApplication/Sources/**"
+        "${workspaceFolder}/WrapperApplication/Sources/**",
+        "${workspaceFolder}/ControlGeometry/Sources/**",
+        "${workspaceFolder}/RenderSupport/Sources/**",
+        "${workspaceFolder}/OnScreenControls/Sources/**"
       ],
       "browse": {
         "path": [
           "${workspaceFolder}/Text",
-          "${workspaceFolder}/WrapperApplication/Sources"
+          "${workspaceFolder}/WrapperApplication/Sources",
+          "${workspaceFolder}/ControlGeometry/Sources",
+          "${workspaceFolder}/RenderSupport/Sources",
+          "${workspaceFolder}/OnScreenControls/Sources"
         ],
         "limitSymbolsToIncludedHeaders": true
       },

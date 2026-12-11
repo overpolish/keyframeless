@@ -16,6 +16,8 @@
 		D10000000000000000000026 /* PluginManager.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D10000000000000000000018 /* PluginManager.framework */; };
 		D10000000000000000000027 /* FxPlug.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D10000000000000000000019 /* FxPlug.framework */; };
 		D1000000000000000000002A /* WrapperApplication in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000065 /* WrapperApplication */; };
+		D1000000000000000000002B /* RenderSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000066 /* RenderSupport */; };
+		D1000000000000000000002C /* OnScreenControls in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000067 /* OnScreenControls */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -103,6 +105,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D1000000000000000000002B /* RenderSupport in Frameworks */,
+				D1000000000000000000002C /* OnScreenControls in Frameworks */,
 				D10000000000000000000026 /* PluginManager.framework in Frameworks */,
 				D10000000000000000000024 /* Foundation.framework in Frameworks */,
 				D10000000000000000000025 /* AppKit.framework in Frameworks */,
@@ -192,6 +196,8 @@
 			);
 			name = "XPC Service";
 			packageProductDependencies = (
+				D10000000000000000000066 /* RenderSupport */,
+				D10000000000000000000067 /* OnScreenControls */,
 			);
 			productName = "XPC Service";
 			productReference = D10000000000000000000013 /* Text XPC Service.pluginkit */;
@@ -225,6 +231,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */,
+				D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */,
+				D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D10000000000000000000003 /* Products */;
@@ -473,6 +481,7 @@
 				);
 				MACH_O_TYPE = mh_execute;
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
+				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../RenderSupport/Shaders $(SRCROOT)/../OnScreenControls/Shaders $(SRCROOT)/../OnScreenControls/Sources/OnScreenControls/include";
 				PRODUCT_BUNDLE_IDENTIFIER = com.keyframeless.Text.PlugIn;
 				PRODUCT_NAME = "Text $(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -498,6 +507,7 @@
 				);
 				MACH_O_TYPE = mh_execute;
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
+				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../RenderSupport/Shaders $(SRCROOT)/../OnScreenControls/Shaders $(SRCROOT)/../OnScreenControls/Sources/OnScreenControls/include";
 				OTHER_CODE_SIGN_FLAGS = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = com.keyframeless.Text.PlugIn;
 				PRODUCT_NAME = "Text $(TARGET_NAME)";
@@ -587,6 +597,14 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../WrapperApplication;
 		};
+		D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../RenderSupport;
+		};
+		D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../OnScreenControls;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -594,6 +612,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */;
 			productName = WrapperApplication;
+		};
+		D10000000000000000000066 /* RenderSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */;
+			productName = RenderSupport;
+		};
+		D10000000000000000000067 /* OnScreenControls */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */;
+			productName = OnScreenControls;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

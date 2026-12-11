@@ -13,12 +13,15 @@ sdkframeworks = '-F/Library/Developer/SDKs/FxPlug.sdk/Library/Frameworks'
 base = ['-fmodules', '-fobjc-arc', '-isysroot', str(sdk), '-F'+str(products), '-F/Library/Developer/Frameworks']
 modulemaps = derived/'Build/Intermediates.noindex/GeneratedModuleMaps'
 # Components that compile against FxPlug headers, and the packages each imports.
-fxplug = {'Text'}
+fxplug = {'Text', 'OnScreenControls'}
 dependencies = {
-    'Text': ['WrapperApplication'],
+    'Text': ['WrapperApplication', 'RenderSupport', 'OnScreenControls', 'ControlGeometry'],
+    'OnScreenControls': ['ControlGeometry', 'RenderSupport'],
 }
 blocks = []
-for component, path in [('Text', 'Text/Text'), ('WrapperApplication', 'WrapperApplication/Sources')]:
+for component, path in [('Text', 'Text/Text'), ('WrapperApplication', 'WrapperApplication/Sources'),
+                        ('ControlGeometry', 'ControlGeometry/Sources'), ('RenderSupport', 'RenderSupport/Sources'),
+                        ('OnScreenControls', 'OnScreenControls/Sources')]:
     flags = list(base)
     flags += ['-I'+str(p) for p in sorted({h.parent for h in (root/path).rglob('*.h')})]
     if component in fxplug: flags += [sdkframeworks]

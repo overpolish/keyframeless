@@ -1,9 +1,13 @@
 # Architecture
 
 - Keep each plugin and shared package focused on its stated job.
-- `Text` is an FxPlug generator that draws its own text. It owns its parameter identifiers, rendering, on-screen controls, inspector, and preference storage.
+- `Text` is an FxPlug generator that draws its own text. It owns its parameter identifiers, layout, rendering of its content, what its on-screen control's boxes are and what dragging them writes, its inspector, and its preference storage.
 - `WrapperApplication` owns the application each plugin ships inside: the installation model, the uninstaller and its window. Plugins declare what they install in the `KFInstall` dictionary of their wrapper's Info.plist and nothing else.
-- Extract a shared package only when a second plugin needs the same code, and keep it free of any plugin's parameter identifiers. Do not standardise behaviour across plugins in advance: each plugin designs its own timing, controls, and inspector until a shared shape has proven itself.
+- `ControlGeometry` owns host-independent control geometry in plain C: canvas to Metal mapping, covering quads, margins kept constant on screen. No FxPlug, AppKit or Metal.
+- `RenderSupport` owns Metal plumbing with no FxPlug types: per-GPU device, queue, library and pipelines (`RSMetal`), and drawing a CPU raster into an output texture (`RSDrawRaster`).
+- `OnScreenControls` owns the FxPlug side of on-screen controls: the `OSCControl` base class (host API access, frame and canvas conversion, drawing, hit testing, hover and drag states, cursors, undo per drag tick), the drawing pass, the shaders and the look tokens. A plugin subclasses `OSCControl` and supplies only its boxes and its parameter writes.
+- Shared infrastructure (host plumbing, on-screen controls, rendering support, the wrapper application and the installer) lives in packages from the start, designed for reuse and tested on its own. Packages never contain a plugin's parameter identifiers. Packages ship shaders as source that the plugin includes into its own default library.
+- Behaviour stays in its plugin: timing models, what a parameter means, inspector layout. Do not standardise behaviour across plugins in advance; move it to a package only once a second plugin shows the same shape.
 - Nothing is released yet, so parameter identifiers and encoded values may change without a compatibility path.
 
 # Roles and commits
@@ -38,7 +42,7 @@
 - Use tokens for type, colour, heights, icon sizes, spacing and radii. Name spacing by what it separates: inline between things read as one (an icon and its label), separate between neighbours that stand on their own, group between titled groups of rows, inset between a box's edge and its content. A role without a token gets one when it appears, instead of a raw number. A value only one feature needs, such as a column width, stays in that feature.
 - No ellipses in labels, buttons, menu items, or status and loading text; truncated content may still use one. Text buttons carry no icon. A row's description is optional, at most ten words, and does not repeat the label. Use switches for settings that apply immediately and checkboxes for selection.
 - A preview shows what the renderer draws. Do not add a second drawing path for previews: the extension's caption preview uses the Text engine.
-- On-screen controls take every size and colour from tokens named by role (`Text/Text/Plugin/OSC/TextOSCTokens.h`), in screen points and straight-alpha sRGB. A new role gets a token there, not a literal in drawing code; the tokens move to a shared package when a second plugin draws controls.
+- On-screen controls take every size and colour from tokens named by role (`OnScreenControls/Sources/OnScreenControls/include/OSCTokens.h`), in screen points and straight-alpha sRGB. A new role gets a token there, not a literal in drawing code.
 
 # Vocabulary
 

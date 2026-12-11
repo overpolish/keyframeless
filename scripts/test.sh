@@ -3,8 +3,10 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 "$root/WrapperApplication/Tests/run.sh"
+"$root/ControlGeometry/Tests/run.sh"
+"$root/RenderSupport/Tests/run.sh"
+"$root/OnScreenControls/Tests/run.sh"
 "$root/Text/Tests/run.sh"
-"$root/Text/Tests/run-shader.sh"
 # A committed Motion template publishes its plugin's controls in registration
 # order, so a parameter change that is not regenerated would ship an inspector
 # that no longer matches the code.
