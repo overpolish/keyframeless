@@ -27,7 +27,7 @@ static inline OSCHandle OSCTargetHandle(NSInteger target) {
 }
 
 // A handle where it lands on the canvas: a capsule along `axis`, and the
-// direction from its box's centre, which picks its resize cursor.
+// direction it moves on screen, which picks its resize cursor.
 typedef struct {
   NSInteger target;
   NSUInteger box;

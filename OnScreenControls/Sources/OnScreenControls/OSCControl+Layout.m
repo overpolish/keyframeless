@@ -51,7 +51,7 @@ static CGPoint Unit(CGPoint vector) {
   const CGPoint *c = layout->corners[b];
   CGPoint across = Offset(c[0], c[1]), up = Offset(c[0], c[3]);
   CGFloat width = hypot(across.x, across.y), height = hypot(up.x, up.y);
-  CGPoint centre = CGPointMake(c[0].x + (across.x + up.x) / 2, c[0].y + (across.y + up.y) / 2);
+  CGPoint acrossUnit = Unit(across), upUnit = Unit(up);
   CGFloat minimumSide = OSCSideHandleMinimumSide * scale;
   for (OSCHandle handle = OSCHandleBottomLeft; handle <= OSCHandleLeft; ++handle) {
     BOOL corner = OSCHandleIsCorner(handle), leftRight = handle == OSCHandleLeft || handle == OSCHandleRight;
@@ -64,9 +64,13 @@ static CGPoint Unit(CGPoint vector) {
     placed->target = OSCTarget(layout->boxes[b].part, handle);
     placed->box = b;
     placed->centre = CGPointMake(c[0].x + across.x * unit.x + up.x * unit.y, c[0].y + across.y * unit.x + up.y * unit.y);
-    placed->outward = Offset(centre, placed->centre);
+    // Which way the handle moves, from the box's own axes rather than from its
+    // centre: a wide box's corner lies nearly level with its centre, which
+    // picked a sideways cursor for a corner.
+    CGFloat sideways = 2 * unit.x - 1, upward = 2 * unit.y - 1;
+    placed->outward = CGPointMake(acrossUnit.x * sideways + upUnit.x * upward, acrossUnit.y * sideways + upUnit.y * upward);
     // A side's pill lies along its side.
-    placed->axis = corner ? CGPointMake(1, 0) : Unit(leftRight ? up : across);
+    placed->axis = corner ? CGPointMake(1, 0) : leftRight ? upUnit : acrossUnit;
     placed->length = (corner ? OSCCornerHandleDiameter : OSCSideHandleLength) * scale;
     placed->thickness = (corner ? OSCCornerHandleDiameter : OSCSideHandleThickness) * scale;
   }

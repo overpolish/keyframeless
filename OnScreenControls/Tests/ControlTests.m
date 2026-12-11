@@ -181,6 +181,12 @@ static void testHoverRedrawsOnlyOnChangeAndPicksTheCursor(void) {
   host.mirrored = YES;
   [control mouseMovedAtPositionX:0 positionY:0 activePart:topRight modifiers:0 forceUpdate:&force atTime:Now];
   assert([host.shownCursor isEqual:upLeft]);
+  // A wide box's corner lies nearly level with its centre, yet its cursor is
+  // still the diagonal one.
+  host.mirrored = NO;
+  control.rect = CGRectMake(10, 20, 80, 10);
+  [control mouseMovedAtPositionX:0 positionY:0 activePart:topRight modifiers:0 forceUpdate:&force atTime:Now];
+  assert([host.shownCursor isEqual:upRight]);
   [control mouseExitedAtPositionX:0 positionY:0 modifiers:0 forceUpdate:&force atTime:Now];
   assert(force && host.shownCursor == NSCursor.arrowCursor);
 }
