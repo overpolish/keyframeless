@@ -18,11 +18,11 @@ enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 
 // The line's colour while the pointer rests on the box or drags it: the
-// warning amber Screenwide uses in its dark appearance, oklch(84% 0.15 85),
-// as sRGB. A state change rather than an animation, because the host redraws
-// the control only on pointer events (docs/host/on-screen-controls.md).
+// Keyframeless orange of the icon, #FF5000, which marks what is being edited.
+// A state change rather than an animation, because the host redraws the
+// control only on pointer events (docs/host/on-screen-controls.md).
 static const simd_float4 TextOSCLineColour = {1, 1, 1, 1};
-static const simd_float4 TextOSCHoverLineColour = {0.969f, 0.760f, 0.263f, 1};
+static const simd_float4 TextOSCHoverLineColour = {1, 80 / 255.0f, 0, 1};
 
 @implementation TextOSC
 
