@@ -6,7 +6,6 @@
 #pragma once
 
 #import "TextOSC.h"
-#import "TextOSCHover.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -14,9 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 // threads, so it is atomic.
 @interface TextOSC ()
 @property(nonatomic, weak, readonly) id<PROAPIAccessing> apiManager;
-// Whether the pointer rests on the box and how far its band is shown; a drag
-// shows it in full.
-@property(atomic) TextOSCHover hover;
+// The pointer rests on the box, so its line takes the hover colour.
+@property(atomic) BOOL hovered;
 @property(atomic) BOOL dragging;
 @property(atomic) CGPoint pressPoint, pressPosition;
 @end

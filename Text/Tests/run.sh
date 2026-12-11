@@ -1,6 +1,5 @@
 #!/bin/sh
-# Lay text out and draw it for whole frames and for tiles, and step the
-# on-screen control's hover band, without a host or a GPU.
+# Lay text out and draw it for whole frames and for tiles, without a host or a GPU.
 set -eu
 plugin=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 sources="$plugin/Text/Plugin"
@@ -11,6 +10,3 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
   "$plugin/Tests/LayoutTests.m" "$sources/Layout/TextLayout.m" "$sources/Render/TextRaster.m" \
   -o "$test_tmp/LayoutTests"
 "$test_tmp/LayoutTests"
-xcrun clang -Wall -Wextra -Werror -fsanitize=address,undefined -I "$sources/OSC" \
-  "$plugin/Tests/HoverTests.c" -o "$test_tmp/HoverTests"
-"$test_tmp/HoverTests"

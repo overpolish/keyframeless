@@ -14,9 +14,7 @@
 typedef struct {
   simd_float2 corners[4];
   float lineWidth;
-  float haloWidth;  // The dark edge beyond the line on each side.
-  float hoverWidth; // The hover band beyond the line outwards; 0 when not hovered.
+  float haloWidth; // The dark edge beyond the line on each side.
   simd_float4 lineColour;
   simd_float4 haloColour;
-  simd_float4 hoverColour;
 } TextControlBox;

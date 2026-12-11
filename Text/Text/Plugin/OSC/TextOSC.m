@@ -8,7 +8,6 @@
 #import <simd/simd.h>
 
 #import "TextMetal.h"
-#import "TextOSCHover.h"
 #import "TextParameters.h"
 #import "TextShaderTypes.h"
 
@@ -18,18 +17,12 @@ enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 // each side keeps the box readable over any footage.
 static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 
-// The band a hovered box wears beyond its line, in screen points, in the
-// line's colour at the strength of the dark edge, which keeps it visible over
-// bright text and footage. Arriving grows it from its start width to its full
-// width as it fades in over the first third; leaving runs the same way back
-// (TextOSCHover.h). It stays through a drag, so pressing changes only the
-// cursor.
-static const CGFloat TextOSCHoverStartWidth = 3, TextOSCHoverWidth = 8;
-static const float TextOSCHoverAlpha = 0.45f;
-
-static double TextOSCNow(void) {
-  return NSProcessInfo.processInfo.systemUptime;
-}
+// The line's colour while the pointer rests on the box or drags it: the
+// warning amber Screenwide uses in its dark appearance, oklch(84% 0.15 85),
+// as sRGB. A state change rather than an animation, because the host redraws
+// the control only on pointer events (docs/host/on-screen-controls.md).
+static const simd_float4 TextOSCLineColour = {1, 1, 1, 1};
+static const simd_float4 TextOSCHoverLineColour = {0.969f, 0.760f, 0.263f, 1};
 
 @implementation TextOSC
 
@@ -79,11 +72,8 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   shape->lineWidth = TextOSCLineWidth * scale;
   shape->haloWidth = TextOSCHaloWidth * scale;
   shape->haloColour = (simd_float4){0, 0, 0, 0.45f};
-  shape->lineColour = (simd_float4){1, 1, 1, 1};
-  double level = self.dragging ? 1 : TextOSCHoverLevel(self.hover, TextOSCNow());
-  shape->hoverWidth =
-      level <= 0 ? 0 : (TextOSCHoverStartWidth + (TextOSCHoverWidth - TextOSCHoverStartWidth) * level) * scale;
-  shape->hoverColour = (simd_float4){1, 1, 1, TextOSCHoverAlpha * (float)fmin(1, level * 3)};
+  // Pressing keeps the hover colour, so a drag changes only the cursor.
+  shape->lineColour = self.hovered || self.dragging ? TextOSCHoverLineColour : TextOSCLineColour;
   return YES;
 }
 
@@ -106,7 +96,7 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   float quad[12];
   BOOL visible = [self shape:&shape atTime:time];
   if (visible)
-    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + MAX(shape.haloWidth, shape.hoverWidth) + 1, surface, quad);
+    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + shape.haloWidth + 1, surface, quad);
 
   id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   buffer.label = @"Text On-Screen Control";
@@ -140,17 +130,11 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
 }
 
 // The host draws only when a callback asks for it (docs/host/on-screen-controls.md),
-// so turning the hover on or off forces an update, and so does every pointer
-// event while the band is still on its way in or out.
+// so turning the hover on or off forces an update.
 - (void)updateHovered:(BOOL)hovered forceUpdate:(BOOL *)forceUpdate {
-  double now = TextOSCNow();
-  TextOSCHover hover = self.hover;
-  if (hover.on != hovered) {
-    hover = TextOSCHoverTurned(hover, hovered, now);
-    self.hover = hover;
-    *forceUpdate = YES;
-  }
-  if (!TextOSCHoverSettled(hover, now)) *forceUpdate = YES;
+  if (self.hovered == hovered) return;
+  self.hovered = hovered;
+  *forceUpdate = YES;
 }
 
 - (void)mouseDownAtPositionX:(double)x
@@ -205,8 +189,7 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   if (!self.dragging) return;
   self.dragging = NO;
   BOOL over = activePart == TextOSCPartBox;
-  // Released over the box, the band stays; elsewhere it leaves from full.
-  self.hover = over ? TextOSCHoverAt(YES, TextOSCNow()) : (TextOSCHover){1, TextOSCNow(), false};
+  self.hovered = over;
   [[self oscAPI] setCursor:over ? NSCursor.openHandCursor : NSCursor.arrowCursor];
   *forceUpdate = YES;
 }
@@ -227,11 +210,8 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
                      modifiers:(FxModifierKeys)modifiers
                    forceUpdate:(BOOL *)forceUpdate
                         atTime:(CMTime)time {
-  // Leaving the viewer ends the pointer events that would carry the band out,
-  // so it goes at once rather than stopping halfway.
   [[self oscAPI] setCursor:NSCursor.arrowCursor];
-  self.hover = TextOSCHoverAt(NO, TextOSCNow());
-  *forceUpdate = YES;
+  [self updateHovered:NO forceUpdate:forceUpdate];
 }
 
 #pragma mark - Keys

@@ -86,33 +86,15 @@ static void testLineReachesTheCorners(id<MTLDevice> device, id<MTLLibrary> libra
   free(pixels);
 }
 
-// Hovered, the box wears a band beyond its line in the colour it is given,
-// round the corners too; inside the box, over the text, nothing changes.
-// Without the hover there is no band.
-static void testHoverBandReachesOutwardsOnly(id<MTLDevice> device, id<MTLLibrary> library) {
-  TextControlBox box = Box();
-  box.hoverWidth = 8;
-  box.hoverColour = (simd_float4){1, 1, 1, 0.24f};
-  uint8_t *hovered = DrawBox(device, library, box);
-  const uint8_t *side = Pixel(hovered, 32, 9), *corner = Pixel(hovered, 10, 10);
-  assert(side[3] > 55 && side[3] < 67 && side[0] == 255); // 0.24 of 255, straight white
-  assert(abs((int)corner[3] - (int)side[3]) <= 1);
-  assert(Pixel(hovered, 32, 22)[3] == 0 && Pixel(hovered, 32, 2)[3] == 0);
-  free(hovered);
-
-  uint8_t *plain = DrawBox(device, library, Box());
-  assert(Pixel(plain, 32, 9)[3] == 0 && Pixel(plain, 10, 10)[3] == 0);
-  free(plain);
-}
-
-// The host composites the control as straight alpha, so a pixel the band's
-// anti-aliased edge only partly covers keeps the band's colour and carries
-// the coverage in its alpha alone. Premultiplied output was darkened a second
-// time by the host, which made the edge look aliased and the band faint.
+// The host composites the control as straight alpha, so a pixel the outline's
+// anti-aliased outer edge only partly covers keeps the edge's colour and
+// carries the coverage in its alpha alone. Premultiplied output was darkened
+// a second time by the host, which made edges look aliased and translucent
+// colours faint.
 static void testEdgesKeepTheirColourInStraightAlpha(id<MTLDevice> device, id<MTLLibrary> library) {
   TextControlBox box = Box();
-  box.hoverWidth = 7.6f;
-  box.hoverColour = (simd_float4){1, 1, 1, 0.5f};
+  box.haloWidth = 2.6f;
+  box.haloColour = (simd_float4){1, 1, 1, 0.5f};
   uint8_t *pixels = DrawBox(device, library, box);
   int partial = 0;
   for (int y = 0; y < 16; y++) {
@@ -137,7 +119,6 @@ int main(int argc, const char *argv[]) {
     assert(library);
     testCornersAreNoDarkerThanSides(device, library);
     testLineReachesTheCorners(device, library);
-    testHoverBandReachesOutwardsOnly(device, library);
     testEdgesKeepTheirColourInStraightAlpha(device, library);
   }
   puts("ControlShaderTests passed");

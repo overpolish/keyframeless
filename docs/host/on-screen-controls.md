@@ -40,9 +40,9 @@ Verified: MagicMove in Motion and Final Cut Pro on macOS 26.
 
 ## Redraws
 
-A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter. A parameter write adds an undo entry that no parameter type or flag avoids, so it cannot drive an animation. An animated control therefore advances only on pointer events: take its progress from the clock, so it lands correctly whichever events arrive, and expect it to pause when the pointer does.
+A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter. A parameter write adds an undo entry that no parameter type or flag avoids, so it cannot drive an animation either. A control cannot animate: give it states that change on pointer events instead, such as a colour on hover.
 
-Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` and `PluginHost/Sources/PluginHost/include/KFOSCPlayheadNudge.h` on the `magicmove-next` branch).
+Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` and `PluginHost/Sources/PluginHost/include/KFOSCPlayheadNudge.h` on the `magicmove-next` branch), and measured with Text in Motion 7.0 on macOS 27.2.1 (2026-12-11): with a clock-driven hover band, each draw followed a `mouseMoved` that set `forceUpdate` within 1 to 12 ms, and with the pointer held still the band stayed at 18% of its growth for two seconds with no draw at all. Moved slowly, the band never visibly grew.
 
 ## Diagnostics
 
