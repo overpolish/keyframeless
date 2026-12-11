@@ -5,6 +5,7 @@
 
 #import "TextPlugin.h"
 
+@import InspectorControls;
 @import PluginHost;
 
 #import "TextAlignmentRow.h"
@@ -46,7 +47,9 @@ static NSError *TextPluginError(NSString *description) {
     if (error) *error = TextPluginError(@"The host offers no parameter creation API.");
     return NO;
   }
-  return [creation addStringParameterWithName:@"Text"
+  // The Keyframeless mark heads the inspector.
+  return KFAddCustomView(creation, TextParameterHeader) &&
+         [creation addStringParameterWithName:@"Text"
                                   parameterID:TextParameterString
                                  defaultValue:@"Text"
                                parameterFlags:kFxParameterFlag_DEFAULT] &&
@@ -107,6 +110,10 @@ static NSError *TextPluginError(NSString *description) {
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {
+  if (parameterID == TextParameterHeader) {
+    NSString *path = [[NSBundle bundleForClass:self.class] pathForResource:@"inspector-logo" ofType:@"png"];
+    return [[ICInspectorHeader alloc] initWithLogo:path ? [[NSImage alloc] initWithContentsOfFile:path] : nil];
+  }
   if (parameterID != TextParameterFontRow && parameterID != TextParameterAlignmentRow) return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterAlignmentRow)
@@ -117,7 +124,8 @@ static NSError *TextPluginError(NSString *description) {
 // The rows' parameters hold no values of their own (KFAddCustomView), but the
 // host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
-  BOOL row = parameterID == TextParameterFontRow || parameterID == TextParameterAlignmentRow;
+  BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
+             parameterID == TextParameterAlignmentRow;
   return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 

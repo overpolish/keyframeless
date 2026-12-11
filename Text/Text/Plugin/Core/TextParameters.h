@@ -28,6 +28,7 @@ enum {
   TextParameterAnchor = 11,
   TextParameterLineSpacing = 12,
   TextParameterTracking = 13,
+  TextParameterHeader = 14,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

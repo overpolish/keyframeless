@@ -156,6 +156,7 @@
 	</sceneSettings>
 	<publishSettings>
 		<version>2</version>
+		<target object="103006" channel="./2/1/14" name=""/>
 		<target object="103006" channel="./2/1/1" name="Text"/>
 		<target object="103006" channel="./2/1/8" name=""/>
 		<target object="103006" channel="./2/1/4" name="Size"/>

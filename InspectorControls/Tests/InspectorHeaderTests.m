@@ -50,6 +50,23 @@ int main(void) {
     assert(menuCalls == 1);
     header.accessoryButtons = nil;
     assert(header.accessoryButtons.count == 0);
-    puts("InspectorControls header: logo geometry, controls and menu provider passed");
+
+    // A logo alone is branding: no gear that opens nothing, the mark centred.
+    ICInspectorHeader *branding = [[ICInspectorHeader alloc] initWithLogo:logo];
+    branding.frame = NSMakeRect(0, 0, 300, 48);
+    [branding layoutSubtreeIfNeeded];
+    assert(branding.settingsButton.hidden);
+    NSImageView *mark = nil;
+    for (NSView *view in branding.subviews)
+      if ([view isKindOfClass:[NSImageView class]]) mark = (NSImageView *)view;
+    near(NSMidX(mark.frame), 150);
+    near(NSMidY(mark.frame), 24);
+    branding.menuProvider = ^NSMenu *{
+      return nil;
+    };
+    [branding layoutSubtreeIfNeeded];
+    assert(!branding.settingsButton.hidden);
+    near(NSMinX(mark.frame), 21);
+    puts("InspectorControls header: logo geometry, controls, menu provider and branding alone passed");
   }
 }

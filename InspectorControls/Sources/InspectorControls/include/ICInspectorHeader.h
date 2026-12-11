@@ -4,7 +4,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Inspector header with a logo and optional trailing controls.
+/// Inspector header with a logo and optional trailing controls. Without a
+/// menu the settings button is hidden, and without any controls the logo is
+/// centred, so the header is branding alone.
 @interface ICInspectorHeader : NSView
 - (instancetype)initWithLogo:(nullable NSImage *)logo;
 - (instancetype)initWithLogo:(nullable NSImage *)logo

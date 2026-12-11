@@ -69,7 +69,7 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 ## Header
 
-`ICInspectorHeader` accepts a logo, accessory buttons, and a `menuProvider` block for the settings cog. The plugin supplies the menu, button states, actions, and undo handling. Keep logo resources in the plugin bundle and use a weak reference to the header in the menu callback.
+`ICInspectorHeader` accepts a logo, accessory buttons, and a `menuProvider` block for the settings cog. Without a menu the cog is hidden, and with no controls at all the logo is centred, so the header is branding alone, as Text uses it. The plugin supplies the menu, button states, actions, and undo handling. Keep logo resources in the plugin bundle and use a weak reference to the header in the menu callback.
 
 ## Build and test
 

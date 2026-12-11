@@ -20,6 +20,7 @@
 		D1000000000000000000002C /* OnScreenControls in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000067 /* OnScreenControls */; };
 		D1000000000000000000002D /* InspectorControls in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006C /* InspectorControls */; };
 		D1000000000000000000002E /* PluginHost in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006D /* PluginHost */; };
+		D1000000000000000000002F /* inspector-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000001A /* inspector-logo.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +51,7 @@
 		D10000000000000000000012 /* Text.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Text.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D10000000000000000000013 /* Text XPC Service.pluginkit */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Text XPC Service.pluginkit"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D10000000000000000000014 /* keyframeless.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = keyframeless.icon; path = ../Assets/keyframeless.icon; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000001A /* inspector-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "inspector-logo.png"; path = "../Assets/inspector-logo.png"; sourceTree = SOURCE_ROOT; };
 		D10000000000000000000015 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		D10000000000000000000016 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		D10000000000000000000017 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
@@ -125,6 +127,7 @@
 			isa = PBXGroup;
 			children = (
 				D10000000000000000000014 /* keyframeless.icon */,
+				D1000000000000000000001A /* inspector-logo.png */,
 				D10000000000000000000005 /* Text/Plugin */,
 				D10000000000000000000008 /* Text/Wrapper Application */,
 				D10000000000000000000004 /* Frameworks */,
@@ -267,6 +270,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D10000000000000000000021 /* keyframeless.icon in Resources */,
+				D1000000000000000000002F /* inspector-logo.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

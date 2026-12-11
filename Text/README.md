@@ -4,6 +4,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 
 ## Parameters and controls
 
+- A header with the monochrome Keyframeless mark heads the inspector.
 - **Text**: the string. Line breaks start new lines, and lines wrap to Width.
 - **Font**: two pop-ups, the family and then its face (Regular, Bold, Italic and so on), each item drawn in its own face. The face is stored by PostScript name in a hidden Font Name parameter, which FCPXML can set; the host's font menu is not used because it crashes FCPXML import and export in FCP 13.0. A face not installed on the Mac stays named, marked missing, and draws in the system font.
 - **Size**: the type size in pixels of the full-resolution frame, like Motion's own text, so a reduced-resolution preview shows the same picture. 100 by default.

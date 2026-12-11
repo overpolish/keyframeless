@@ -18,7 +18,7 @@ done
 modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.modulemap
   -I $host/include -fmodule-map-file=$test_tmp/PluginHost.modulemap
   -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap"
-inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m
+inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m"
 text_rows="$sources/Inspector/TextFontRow.m $sources/Inspector/TextAlignmentRow.m"

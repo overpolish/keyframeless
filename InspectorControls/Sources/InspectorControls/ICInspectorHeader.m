@@ -40,10 +40,18 @@ static const CGFloat kHeaderSpacing = 8.0;
                                             target:self
                                             action:@selector(settingsClicked:)];
   [self configureButton:self.settingsButton label:@"Settings"];
+  // A gear that opens nothing would only mislead.
+  self.settingsButton.hidden = menuProvider == nil;
 
   [self addSubview:self.settingsButton];
   [self rebuildAccessories];
   return self;
+}
+
+- (void)setMenuProvider:(NSMenu *(^)(void))menuProvider {
+  _menuProvider = [menuProvider copy];
+  self.settingsButton.hidden = menuProvider == nil;
+  self.needsLayout = YES;
 }
 
 - (void)setAccessoryButtons:(NSArray<NSButton *> *)buttons {
@@ -74,7 +82,11 @@ static const CGFloat kHeaderSpacing = 8.0;
 - (void)layout {
   [super layout];
   CGFloat center=NSMidY(self.bounds);
-  _logoView.frame=NSMakeRect(ICInspectorLabelInset,center-14,28,28);
+  // With no controls the header is only branding, and the mark sits centred
+  // as Keyframeless's inspector banner always placed it.
+  BOOL controls=self.menuProvider != nil || self.accessoryButtons.count > 0;
+  CGFloat logoX=controls ? ICInspectorLabelInset : round(NSMidX(self.bounds)-14);
+  _logoView.frame=NSMakeRect(logoX,center-14,28,28);
   CGFloat right=NSWidth(self.bounds)-ICInspectorLabelInset;
   self.settingsButton.frame=NSMakeRect(right-kHeaderControlSize,center-kHeaderControlSize/2,kHeaderControlSize,kHeaderControlSize);
   for(NSButton *button in self.accessoryButtons.reverseObjectEnumerator) {
