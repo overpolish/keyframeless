@@ -16,7 +16,20 @@ static NSError *TextRenderError(NSString *description) {
                          userInfo:@{NSLocalizedDescriptionKey : description}];
 }
 
-BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, NSError **error) {
+// The frame's size at full resolution. The pixel transform maps the frame's
+// full-resolution units to the pixels of a render that may be reduced, so its
+// scale along each axis turns the rendered size back into frame size.
+static CGSize TextFrameSize(FxImageTile *destination, CGSize image) {
+  FxMatrix44 *transform = destination.pixelTransform;
+  FxPoint2D origin = [transform transform2DPoint:(FxPoint2D){0, 0}];
+  FxPoint2D right = [transform transform2DPoint:(FxPoint2D){1, 0}];
+  FxPoint2D up = [transform transform2DPoint:(FxPoint2D){0, 1}];
+  CGFloat scaleX = hypot(right.x - origin.x, right.y - origin.y), scaleY = hypot(up.x - origin.x, up.y - origin.y);
+  if (!transform || !(scaleX > 0) || !(scaleY > 0)) return image;
+  return CGSizeMake(image.width / scaleX, image.height / scaleY);
+}
+
+BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error) {
   RSMetal *metal = [RSMetal metalForRegistryID:destination.deviceRegistryID];
   id<MTLTexture> output = metal ? [destination metalTextureForDevice:metal.device] : nil;
   if (!output) {
@@ -30,9 +43,13 @@ BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, 
   FxRect image = destination.imagePixelBounds, tile = destination.tilePixelBounds;
   CGRect tileRect = CGRectMake(tile.left, tile.bottom, output.width, output.height);
   CGRect imageRect = CGRectMake(image.left, image.bottom, image.right - image.left, image.top - image.bottom);
-  CGRect region = TextLayoutDrawBounds(text, imageRect.size, position);
-  if (!CGRectIsNull(region))
-    region = CGRectIntersection(CGRectIntegral(CGRectOffset(region, imageRect.origin.x, imageRect.origin.y)), tileRect);
+  CGSize frame = TextFrameSize(destination, imageRect.size);
+  CGRect region = TextLayoutDrawBounds(state.text, state.style, frame, state.position);
+  if (!CGRectIsNull(region)) {
+    CGAffineTransform toPixels = CGAffineTransformMakeTranslation(imageRect.origin.x, imageRect.origin.y);
+    toPixels = CGAffineTransformScale(toPixels, imageRect.size.width / frame.width, imageRect.size.height / frame.height);
+    region = CGRectIntersection(CGRectIntegral(CGRectApplyAffineTransform(region, toPixels)), tileRect);
+  }
 
   NSMutableData *pixels = nil;
   RSRaster raster = {NULL, 0, 0, 0};
@@ -42,7 +59,8 @@ BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, 
     raster.height = (NSUInteger)CGRectGetHeight(region);
     raster.bytesPerRow = raster.width * 4;
     pixels = [NSMutableData dataWithLength:raster.bytesPerRow * raster.height];
-    if (!TextRasterizeTile(text, position, imageRect, region, pixels.mutableBytes, raster.bytesPerRow)) {
+    if (!TextRasterizeTile(state.text, state.style, state.position, frame, imageRect, region, pixels.mutableBytes,
+                           raster.bytesPerRow)) {
       if (error) *error = TextRenderError(@"The text could not be laid out for this tile.");
       return NO;
     }

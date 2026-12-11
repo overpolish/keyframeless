@@ -5,17 +5,12 @@
 
 #import "TextLayout.h"
 
-#import <CoreText/CoreText.h>
-
-// Type size as a share of the frame height, so the text keeps its place in
-// the picture when the host renders a reduced-resolution preview.
-static const CGFloat TextSizeOfFrameHeight = 0.1;
-
 // The framesetter for the text as styled, and the box it lays out in. Returns
-// NULL for empty text or a degenerate frame.
-static CTFramesetterRef TextFramesetter(NSString *text, CGSize frame, CGPoint position, CGRect *box) {
-  if (!text.length || frame.width <= 0 || frame.height <= 0) return NULL;
-  CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, frame.height * TextSizeOfFrameHeight, NULL);
+// NULL for empty text or a degenerate frame or size.
+static CTFramesetterRef TextFramesetter(NSString *text, TextStyle *style, CGSize frame, CGPoint position,
+                                        CGRect *box) {
+  if (!text.length || frame.width <= 0 || frame.height <= 0 || !(style.size > 0)) return NULL;
+  CTFontRef font = [style createFont];
   CTTextAlignment alignment = kCTTextAlignmentCenter;
   CTParagraphStyleSetting setting = {kCTParagraphStyleSpecifierAlignment, sizeof(alignment), &alignment};
   CTParagraphStyleRef paragraph = CTParagraphStyleCreate(&setting, 1);
@@ -41,9 +36,9 @@ static CTFramesetterRef TextFramesetter(NSString *text, CGSize frame, CGPoint po
   return framesetter;
 }
 
-CGRect TextLayoutBox(NSString *text, CGSize frame, CGPoint position) {
+CGRect TextLayoutBox(NSString *text, TextStyle *style, CGSize frame, CGPoint position) {
   CGRect box = CGRectNull;
-  CTFramesetterRef framesetter = TextFramesetter(text, frame, position, &box);
+  CTFramesetterRef framesetter = TextFramesetter(text, style, frame, position, &box);
   if (framesetter) CFRelease(framesetter);
   return box;
 }
@@ -52,16 +47,16 @@ CGRect TextLayoutBox(NSString *text, CGSize frame, CGPoint position) {
 // and accents that reach past the typographic box, and for anti-aliasing.
 static const CGFloat TextOverhangOfTypeSize = 0.25;
 
-CGRect TextLayoutDrawBounds(NSString *text, CGSize frame, CGPoint position) {
-  CGRect box = TextLayoutBox(text, frame, position);
+CGRect TextLayoutDrawBounds(NSString *text, TextStyle *style, CGSize frame, CGPoint position) {
+  CGRect box = TextLayoutBox(text, style, frame, position);
   if (CGRectIsNull(box)) return box;
-  CGFloat overhang = frame.height * TextSizeOfFrameHeight * TextOverhangOfTypeSize;
+  CGFloat overhang = style.size * TextOverhangOfTypeSize;
   return CGRectInset(box, -overhang, -overhang);
 }
 
-void TextLayoutDraw(NSString *text, CGSize frame, CGPoint position, CGContextRef context) {
+void TextLayoutDraw(NSString *text, TextStyle *style, CGSize frame, CGPoint position, CGContextRef context) {
   CGRect box = CGRectNull;
-  CTFramesetterRef framesetter = TextFramesetter(text, frame, position, &box);
+  CTFramesetterRef framesetter = TextFramesetter(text, style, frame, position, &box);
   if (!framesetter) return;
   CGPathRef path = CGPathCreateWithRect(box, NULL);
   CTFrameRef layout = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);

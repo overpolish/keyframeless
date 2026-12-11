@@ -1,0 +1,29 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#pragma once
+
+#import <CoreText/CoreText.h>
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+// How the text looks, independent of where it sits. Sizes are in frame pixels
+// at full resolution, the units Motion's own text uses.
+@interface TextStyle : NSObject
+- (instancetype)initWithFontName:(NSString *)fontName size:(CGFloat)size;
+@property(nonatomic, readonly, copy) NSString *fontName;
+@property(nonatomic, readonly) CGFloat size;
+// The face for `fontName` at `size`, or the system font when no installed face
+// answers to the name.
+- (CTFontRef)createFont CF_RETURNS_RETAINED;
+@end
+
+// The installed face called `name`, matched as a PostScript name, a full name
+// such as "Helvetica Neue Bold", or a family such as "Helvetica Neue". NULL
+// when nothing matches, rather than Core Text's silent substitute.
+CTFontRef _Nullable TextFontNamed(NSString *name, CGFloat size) CF_RETURNS_RETAINED;
+
+NS_ASSUME_NONNULL_END

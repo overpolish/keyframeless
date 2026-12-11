@@ -18,6 +18,12 @@ Read the output texture's `pixelFormat` and build the render pipeline for it rat
 
 Verified: MagicMove builds its pipeline from the tile's IOSurface pixel format. Which formats each host picks in which project settings has not been recorded.
 
+## Render resolution
+
+A tile's `pixelTransform` maps "idealized, 100% scale, square pixel image units" to the tile's pixels, so its scale along each axis is the render's resolution relative to the full frame. Text divides the rendered image size by that scale to get the full-resolution frame and lays out in it, so a size in pixels looks the same at any preview resolution.
+
+From the SDK: `FxImageTile.h`. Unverified: that Motion 7.0 and FCP 13.0 put the reduced preview resolution into this transform for a generator, and how non-square pixels show up in it. Check by lowering the canvas's render resolution and confirming the text keeps its size relative to the frame.
+
 ## Output tile contents
 
 Unverified: Text clears every tile before drawing on the assumption that the host does not hand over a cleared texture. Confirm by drawing nothing into a tile and looking for garbage.

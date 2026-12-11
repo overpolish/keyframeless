@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 #import "TextLayout.h"
 #import "TextRaster.h"
+#import "TextState.h"
 
 #import <assert.h>
 #import <stdio.h>
@@ -14,12 +15,24 @@ typedef struct {
 
 static const CGPoint Centre = {0.5, 0.5};
 
-static uint8_t *RasterizeAt(NSString *text, CGPoint position, CGRect image, CGRect tile) {
+// A frame that does not start at the origin, so tile offsets are exercised.
+static const CGRect Frame = {{-960, -540}, {1920, 1080}};
+
+static TextStyle *MakeStyle(NSString *font, CGFloat size) {
+  return [[TextStyle alloc] initWithFontName:font size:size];
+}
+
+// Draws `text` for a frame of Frame's full-resolution size rendered as `image`.
+static uint8_t *RasterizeStyled(NSString *text, TextStyle *style, CGPoint position, CGRect image, CGRect tile) {
   size_t bytesPerRow = (size_t)CGRectGetWidth(tile) * 4;
   uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
   memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
-  assert(TextRasterizeTile(text, position, image, tile, pixels, bytesPerRow));
+  assert(TextRasterizeTile(text, style, position, Frame.size, image, tile, pixels, bytesPerRow));
   return pixels;
+}
+
+static uint8_t *RasterizeAt(NSString *text, CGPoint position, CGRect image, CGRect tile) {
+  return RasterizeStyled(text, MakeStyle(@"Helvetica Neue", 108), position, image, tile);
 }
 
 static uint8_t *Rasterize(NSString *text, CGRect image, CGRect tile) {
@@ -40,9 +53,6 @@ static Ink InkBounds(const uint8_t *pixels, size_t width, size_t height) {
   return ink;
 }
 
-// A frame that does not start at the origin, so tile offsets are exercised.
-static const CGRect Frame = {{-960, -540}, {1920, 1080}};
-
 static void testTextIsCentred(void) {
   uint8_t *pixels = Rasterize(@"Text", Frame, Frame);
   Ink ink = InkBounds(pixels, 1920, 1080);
@@ -50,7 +60,7 @@ static void testTextIsCentred(void) {
   double centreX = (ink.left + ink.right) / 2.0, centreY = (ink.lowRow + ink.highRow) / 2.0;
   assert(centreX > 940 && centreX < 980);
   assert(centreY > 520 && centreY < 560);
-  // Roughly a tenth of the frame tall: the cap height of a 108 pixel face.
+  // The cap height of a 108 pixel face.
   assert(ink.highRow - ink.lowRow > 50 && ink.highRow - ink.lowRow < 110);
   free(pixels);
 }
@@ -77,6 +87,7 @@ static void testTypeScalesWithPreviewResolution(void) {
   uint8_t *full = Rasterize(@"Text", Frame, Frame);
   CGRect half = CGRectMake(-480, -270, 960, 540);
   uint8_t *reduced = Rasterize(@"Text", half, half);
+  // Frame size stays full resolution: only the image shrinks.
   Ink a = InkBounds(full, 1920, 1080), b = InkBounds(reduced, 960, 540);
   double ratio = (double)(b.right - b.left) / (double)(a.right - a.left);
   assert(ratio > 0.47 && ratio < 0.53);
@@ -111,8 +122,8 @@ static void testBoxEnclosesTheDrawnText(void) {
     uint8_t *pixels = RasterizeAt(@"Wrapped jig\nQy", positions[i], Frame, Frame);
     Ink ink = InkBounds(pixels, 1920, 1080);
     // Frame space starts at the frame's bottom-left corner, as the buffer does.
-    CGRect box = TextLayoutBox(@"Wrapped jig\nQy", Frame.size, positions[i]);
-    CGRect drawn = TextLayoutDrawBounds(@"Wrapped jig\nQy", Frame.size, positions[i]);
+    CGRect box = TextLayoutBox(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, positions[i]);
+    CGRect drawn = TextLayoutDrawBounds(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, positions[i]);
     assert(!ink.empty);
     assert(ink.left + 1 >= CGRectGetMinX(box) && ink.right <= CGRectGetMaxX(box) + 1);
     assert(ink.lowRow + 1 >= CGRectGetMinY(box) && ink.highRow <= CGRectGetMaxY(box) + 1);
@@ -123,9 +134,62 @@ static void testBoxEnclosesTheDrawnText(void) {
 }
 
 static void testBoxIsCentredOnThePosition(void) {
-  CGRect box = TextLayoutBox(@"Text", Frame.size, CGPointMake(0.25, 0.75));
+  TextStyle *style = MakeStyle(@"Helvetica Neue", 108);
+  CGRect box = TextLayoutBox(@"Text", style, Frame.size, CGPointMake(0.25, 0.75));
   assert(fabs(CGRectGetMidX(box) - 480) <= 1 && fabs(CGRectGetMidY(box) - 810) <= 1);
-  assert(CGRectIsNull(TextLayoutBox(@"", Frame.size, Centre)));
+  assert(CGRectIsNull(TextLayoutBox(@"", style, Frame.size, Centre)));
+  assert(CGRectIsNull(TextLayoutBox(@"Text", MakeStyle(@"Helvetica Neue", 0), Frame.size, Centre)));
+}
+
+// The font menu's value may be a family, a full name or a PostScript name, and
+// a font missing from this Mac must not come back as Core Text's substitute.
+static void testFontsAreFoundByAnyName(void) {
+  NSArray<NSString *> *names = @[ @"Helvetica Neue", @"Helvetica Neue Bold", @"HelveticaNeue-Bold", @"helvetica neue" ];
+  NSArray<NSString *> *faces = @[ @"HelveticaNeue", @"HelveticaNeue-Bold", @"HelveticaNeue-Bold", @"HelveticaNeue" ];
+  for (NSUInteger i = 0; i < names.count; i++) {
+    CTFontRef font = TextFontNamed(names[i], 20);
+    assert(font);
+    NSString *postScript = CFBridgingRelease(CTFontCopyPostScriptName(font));
+    assert([postScript isEqualToString:faces[i]] && CTFontGetSize(font) == 20);
+    CFRelease(font);
+  }
+  assert(!TextFontNamed(@"No Such Font Anywhere", 20));
+  assert(!TextFontNamed(@"", 20));
+  // A style naming a missing font still draws, in the system font.
+  uint8_t *pixels = RasterizeStyled(@"Text", MakeStyle(@"No Such Font Anywhere", 108), Centre, Frame, Frame);
+  assert(!InkBounds(pixels, 1920, 1080).empty);
+  free(pixels);
+}
+
+// Size is the type size in frame pixels, so doubling it doubles the ink, and
+// the font decides the shapes.
+static void testStyleSetsSizeAndShape(void) {
+  uint8_t *small = RasterizeStyled(@"Text", MakeStyle(@"Helvetica Neue", 100), Centre, Frame, Frame);
+  uint8_t *large = RasterizeStyled(@"Text", MakeStyle(@"Helvetica Neue", 200), Centre, Frame, Frame);
+  Ink a = InkBounds(small, 1920, 1080), b = InkBounds(large, 1920, 1080);
+  double ratio = (double)(b.highRow - b.lowRow) / (double)(a.highRow - a.lowRow);
+  assert(ratio > 1.9 && ratio < 2.1);
+  free(small);
+  free(large);
+  CGRect sans = TextLayoutBox(@"iiii", MakeStyle(@"Helvetica Neue", 100), Frame.size, Centre);
+  CGRect mono = TextLayoutBox(@"iiii", MakeStyle(@"Courier", 100), Frame.size, Centre);
+  assert(CGRectGetWidth(mono) > CGRectGetWidth(sans) * 1.5);
+}
+
+// The render reads the text state from data the plugin wrote at another time,
+// so every field has to survive the trip, and anything else is refused.
+static void testStateSurvivesTheTripToTheRender(void) {
+  TextState *state = [[TextState alloc] initWithText:@"Two\nlines" style:MakeStyle(@"Courier", 72.5)
+                                            position:CGPointMake(0.25, 0.8)];
+  TextState *copy = [TextState stateWithData:state.data];
+  assert([copy.text isEqualToString:@"Two\nlines"] && [copy.style.fontName isEqualToString:@"Courier"]);
+  assert(copy.style.size == 72.5 && copy.position.x == 0.25 && copy.position.y == 0.8);
+  assert(![TextState stateWithData:[@"Text" dataUsingEncoding:NSUTF8StringEncoding]]);
+  NSData *partial = [NSPropertyListSerialization dataWithPropertyList:@{@"text" : @"Text"}
+                                                               format:NSPropertyListBinaryFormat_v1_0
+                                                              options:0
+                                                                error:NULL];
+  assert(![TextState stateWithData:partial]);
 }
 
 int main(void) {
@@ -137,6 +201,9 @@ int main(void) {
     testEmptyTextClearsTheTile();
     testBoxEnclosesTheDrawnText();
     testBoxIsCentredOnThePosition();
+    testFontsAreFoundByAnyName();
+    testStyleSetsSizeAndShape();
+    testStateSurvivesTheTripToTheRender();
   }
   puts("LayoutTests passed");
   return 0;

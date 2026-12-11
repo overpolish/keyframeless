@@ -7,6 +7,7 @@
 
 #import "TextParameters.h"
 #import "TextRenderer.h"
+#import "TextState.h"
 
 static NSError *TextPluginError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -42,6 +43,19 @@ static NSError *TextPluginError(NSString *description) {
                                   parameterID:TextParameterString
                                  defaultValue:@"Text"
                                parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addFontMenuWithName:@"Font"
+                           parameterID:TextParameterFont
+                              fontName:@"Helvetica Neue"
+                        parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addFloatSliderWithName:@"Size"
+                              parameterID:TextParameterSize
+                             defaultValue:100
+                             parameterMin:1
+                             parameterMax:2000
+                                sliderMin:8
+                                sliderMax:400
+                                    delta:1
+                           parameterFlags:kFxParameterFlag_DEFAULT] &&
          [creation addPointParameterWithName:@"Position"
                                  parameterID:TextParameterPosition
                                     defaultX:0.5
@@ -49,27 +63,17 @@ static NSError *TextPluginError(NSString *description) {
                               parameterFlags:kFxParameterFlag_DEFAULT];
 }
 
-// The render runs where parameters cannot be read, so the state carries the
-// position, then the string as UTF-8.
-typedef struct {
-  double x, y;
-} TextStatePosition;
-
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel
               error:(NSError **)error {
-  id<FxParameterRetrievalAPI_v6> retrieval = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-  NSString *text = nil;
-  TextStatePosition position = {0.5, 0.5};
-  if (!retrieval || ![retrieval getStringParameterValue:&text fromParameter:TextParameterString] ||
-      ![retrieval getXValue:&position.x YValue:&position.y fromParameter:TextParameterPosition atTime:renderTime]) {
+  TextState *state = [TextState stateFromAPIManager:_apiManager atTime:renderTime];
+  NSData *data = state.data;
+  if (!data) {
     if (error) *error = TextPluginError(@"The text parameters could not be read.");
     return NO;
   }
-  NSMutableData *state = [NSMutableData dataWithBytes:&position length:sizeof(position)];
-  [state appendData:[text ?: @"" dataUsingEncoding:NSUTF8StringEncoding]];
-  *pluginState = state;
+  *pluginState = data;
   return YES;
 }
 
@@ -102,14 +106,12 @@ typedef struct {
                    pluginState:(NSData *)pluginState
                         atTime:(CMTime)renderTime
                          error:(NSError **)outError {
-  TextStatePosition position = {0.5, 0.5};
-  NSString *text = @"";
-  if (pluginState.length >= sizeof(position)) {
-    [pluginState getBytes:&position length:sizeof(position)];
-    NSData *utf8 = [pluginState subdataWithRange:NSMakeRange(sizeof(position), pluginState.length - sizeof(position))];
-    text = [[NSString alloc] initWithData:utf8 encoding:NSUTF8StringEncoding] ?: @"";
+  TextState *state = [TextState stateWithData:pluginState];
+  if (!state) {
+    if (outError) *outError = TextPluginError(@"The render received no readable text state.");
+    return NO;
   }
-  return TextRenderTile(text, CGPointMake(position.x, position.y), destinationImage, outError);
+  return TextRenderTile(state, destinationImage, outError);
 }
 
 @end

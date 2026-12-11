@@ -7,6 +7,7 @@
 
 #import "TextLayout.h"
 #import "TextParameters.h"
+#import "TextState.h"
 
 enum { TextOSCPartText = 1 };
 
@@ -15,33 +16,20 @@ enum { TextOSCPartText = 1 };
   CGPoint _pressPosition;
 }
 
-- (BOOL)readText:(NSString **)text position:(CGPoint *)position atTime:(CMTime)time {
-  id<FxParameterRetrievalAPI_v6> get = [self.apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-  double x = 0.5, y = 0.5;
-  if (!get || ![get getStringParameterValue:text fromParameter:TextParameterString] ||
-      ![get getXValue:&x YValue:&y fromParameter:TextParameterPosition atTime:time])
-    return NO;
-  *position = CGPointMake(x, y);
-  return YES;
-}
-
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
-  NSString *text = nil;
-  CGPoint position;
-  CGSize frame = [self frameSize];
-  if (!capacity || ![self readText:&text position:&position atTime:time]) return 0;
-  CGRect box = TextLayoutBox(text ?: @"", frame, position);
+  TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
+  if (!capacity || !state) return 0;
+  CGRect box = TextLayoutBox(state.text, state.style, [self frameSize], state.position);
   if (CGRectIsNull(box)) return 0;
   boxes[0] = (OSCBox){box, TextOSCPartText};
   return 1;
 }
 
 - (BOOL)beginDragOfPart:(NSInteger)part atTime:(CMTime)time {
-  NSString *text = nil;
-  CGPoint position;
-  if (part != TextOSCPartText || ![self readText:&text position:&position atTime:time]) return NO;
+  TextState *state = part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
+  if (!state) return NO;
   @synchronized(self) {
-    _pressPosition = position;
+    _pressPosition = state.position;
   }
   return YES;
 }

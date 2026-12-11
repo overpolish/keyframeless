@@ -7,10 +7,10 @@
 
 #import "TextLayout.h"
 
-BOOL TextRasterizeTile(NSString *text, CGPoint position, CGRect image, CGRect tile, void *pixels,
-                       size_t bytesPerRow) {
+BOOL TextRasterizeTile(NSString *text, TextStyle *style, CGPoint position, CGSize frame, CGRect image, CGRect tile,
+                       void *pixels, size_t bytesPerRow) {
   size_t width = (size_t)CGRectGetWidth(tile), height = (size_t)CGRectGetHeight(tile);
-  if (!width || !height || bytesPerRow < width * 4) return NO;
+  if (!width || !height || bytesPerRow < width * 4 || frame.width <= 0 || frame.height <= 0) return NO;
   memset(pixels, 0, bytesPerRow * height);
   if (!text.length) return YES;
 
@@ -24,9 +24,11 @@ BOOL TextRasterizeTile(NSString *text, CGPoint position, CGRect image, CGRect ti
   // first stored row the bottom one while glyphs stay upright in pixel space.
   CGContextTranslateCTM(context, 0, height);
   CGContextScaleCTM(context, 1, -1);
-  // Frame space starts at the image's bottom-left corner.
+  // Frame space starts at the image's bottom-left corner and reaches its
+  // top-right one whatever resolution the host renders at.
   CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(tile), CGRectGetMinY(image) - CGRectGetMinY(tile));
-  TextLayoutDraw(text, image.size, position, context);
+  CGContextScaleCTM(context, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
+  TextLayoutDraw(text, style, frame, position, context);
   CGContextRelease(context);
   return YES;
 }

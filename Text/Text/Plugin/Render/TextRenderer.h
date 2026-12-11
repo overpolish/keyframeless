@@ -7,11 +7,13 @@
 
 #import <FxPlug/FxPlugSDK.h>
 
+#import "TextState.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
-// Draws `text`, centred on `position` (see TextLayout.h), into one output tile
-// on the GPU the host chose for it. Safe to call from the host's render
-// threads at the same time.
-BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, NSError **error);
+// Draws the text the state describes into one output tile on the GPU the host
+// chose for it, at whatever resolution the host renders. Safe to call from the
+// host's render threads at the same time.
+BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error);
 
 NS_ASSUME_NONNULL_END
