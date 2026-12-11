@@ -18,7 +18,17 @@ Final Cut Pro exports a plugin title's parameters as `<param>` elements on its `
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), Text published by hand as a title. Position, Size and Width were exported with their values. The Text string parameter (ID 1) was not exported, even after its value was changed in the inspector.
 
-Unverified: whether FCPXML import sets a plugin's string parameter, other parameter types, and keyframes. Check with a hand-written FCPXML that sets each one.
+Import, tested with one hand-written FCPXML per parameter type on the same template (FCP 13.0, macOS 27.2.1, 2026-12-11):
+
+| Parameter | `<param>` written | Result |
+|---|---|---|
+| String (Text, ID 1) | `value="Set by FCPXML"` | Verified: imports and the title draws it, although FCP never exports it |
+| Font menu (Font, ID 3) | `value="Courier"` | Verified: FCP crashes in `-[FFXMLImporter(ParameterImport) setChannel:valueString:auxValueString:…]` at `OZChannel::setInitialValue(double, bool)`, reading a null channel, every time |
+| Float, colour, keyframed float | Size, Color, Size keyframes | Imported without crashing; whether each title shows its value was not recorded |
+
+So a plugin's text can travel into FCP by FCPXML but not back out, and a font menu cannot be set this way in this form. A file that crashes the importer crashes FCP, so test new forms in a project with nothing unsaved.
+
+Unverified: whether the font menu imports in the form FCP itself exports it. Check by changing a title's font in FCP and exporting.
 
 ## Font menu values
 
