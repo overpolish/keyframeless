@@ -10,6 +10,13 @@
 - `RenderSupport` owns reusable Metal resources and rendering operations. Keep it free of FxPlug, plugin parameter IDs, and timing-engine dependencies.
 - MagicMove is unreleased and carries no saved-document compatibility requirement: parameter identifiers and encoded values may change. Every value is a keyframed custom parameter.
 
+# Roles and commits
+
+- The maintainer decides product direction and architecture and tests in Motion and FCP. Agents implement, verify, commit, and report what to check in the host.
+- Commit finished work once its checks pass, one logical change per commit. The subject is the whole message: `type(scope): summary`, Conventional Commits types, lowercase scope and summary, imperative mood, no trailing period. The scope names the plugin or package (`text`, `magicmove`, `poselanes`, `osc`, `distribution`).
+- No commit body, trailers, co-author lines, or tool attribution.
+- Do not push, rewrite pushed history, or discard uncommitted work unless asked.
+
 # Implementation and verification
 
 - Before implementing a control, layout, or interaction, inspect the plugin and shared packages for an equivalent. Reuse working behavior and host-specific details instead of guessing from appearance.
@@ -18,12 +25,35 @@
 - For behavior that depends on Motion or FCP, specify what to check in the host and record the results. Automated mocks cannot verify host behavior.
 - When changing build paths or dependencies, verify with fresh derived data and set `MM_DERIVED_DATA` to that directory for plugin tests.
 
+# Interface
+
+- Inspector rows sit inside Final Cut Pro's inspector and match its look: build them from `InspectorControls`, whose tokens reproduce the host's geometry, and do not restyle them. Windows the product owns, such as the workflow extension, follow the rest of this section.
+- Keep the window's system material visible. Text and fills are translucent so the material shows through; do not paint opaque backgrounds over it.
+- Colour is monochrome and each role is chosen by meaning. The primary colour fills the one action a window exists for, anything on, checked or chosen, progress, and the playhead. A quieter grey marks a choice made in place, such as a chosen tile, with its text unchanged. The brand amber (`ICInspectorTokens.brandAmber`) marks what is being edited, such as the selection on the picture or the keypose under edit, and is never used for text. Status colours appear only when they mean that status; colours that only tell things apart take hue names.
+- The material follows what is drawn: a control you press, and its state, is raised; a mark or measure drawn on content or a track is flat; a field you type into is sunken.
+- Menus, pop-up lists, popovers and tooltips open in native menus or panels, never as views drawn inside the window.
+- Use tokens for type, colour, heights, icon sizes, spacing and radii. Name spacing by what it separates: inline between things read as one (an icon and its label), separate between neighbours that stand on their own, group between titled groups of rows, inset between a box's edge and its content. A role without a token gets one when it appears, instead of a raw number. A value only one feature needs, such as a column width, stays in that feature.
+- No ellipses in labels, buttons, menu items, or status and loading text; truncated content may still use one. Text buttons carry no icon. A row's description is optional, at most ten words, and does not repeat the label. Use switches for settings that apply immediately and checkboxes for selection.
+- A preview shows what the renderer draws. Do not add a second drawing path for previews: the extension's caption preview uses the Text engine.
+
+# Vocabulary
+
+- Use one word per concept in identifiers, comments, tests, and user-visible copy.
+- **Keyframe** is Final Cut Pro's native keyframe. **Keypose** is a keyframe that also owns the timing of the move arriving at it: its duration and easing.
+- **Motion template** is the `.moti` file Final Cut Pro needs to show a plugin in its browsers. Always write it in full, never as "template" alone.
+
+# Models
+
+- A model is usable when the licence on its weights permits it. Go by the licence the authors attach to the weights; do not trace the licences of their training data.
+- Weights with no licence of their own take the licence of the repository that publishes them. Weights published with no licence anywhere are not usable.
+
 # Workspace and archive
 
 - Use the root `Keyframeless.xcworkspace` for plugin development. Keep shared assets in `Assets/` and repository tooling in `scripts/`.
 - `Legacy/` contains archived projects, libraries, assets, services, tooling, and documentation. Its workspace and scripts apply to the archived projects only.
 - Plugins and shared packages must build and test without `Legacy/`. Do not add build or runtime dependencies on archived libraries.
 - Consult archived implementations for proven algorithms, interactions, and performance characteristics. When porting code, preserve its licensing and attribution and adapt it to the package that will use it.
+- Screenwide (`~/coding/screenwide`) is a design reference for text editing, captions, animation presets, and interface conventions. Do not copy, link, or port its code: Keyframeless implements its own.
 
 # Documentation and comments
 
