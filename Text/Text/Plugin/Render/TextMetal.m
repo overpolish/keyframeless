@@ -39,22 +39,15 @@
 
 - (id<MTLRenderPipelineState>)pipelineWithVertex:(NSString *)vertex
                                         fragment:(NSString *)fragment
-                                          format:(MTLPixelFormat)format
-                                         blended:(BOOL)blended {
-  NSString *key = [NSString stringWithFormat:@"%@ %@ %lu %d", vertex, fragment, (unsigned long)format, blended];
+                                          format:(MTLPixelFormat)format {
+  NSString *key = [NSString stringWithFormat:@"%@ %@ %lu", vertex, fragment, (unsigned long)format];
   @synchronized(self) {
     id<MTLRenderPipelineState> pipeline = _pipelines[key];
     if (pipeline) return pipeline;
     MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
     descriptor.vertexFunction = [_library newFunctionWithName:vertex];
     descriptor.fragmentFunction = [_library newFunctionWithName:fragment];
-    MTLRenderPipelineColorAttachmentDescriptor *colour = descriptor.colorAttachments[0];
-    colour.pixelFormat = format;
-    if (blended) {
-      colour.blendingEnabled = YES;
-      colour.sourceRGBBlendFactor = colour.sourceAlphaBlendFactor = MTLBlendFactorOne;
-      colour.destinationRGBBlendFactor = colour.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-    }
+    descriptor.colorAttachments[0].pixelFormat = format;
     pipeline = [_device newRenderPipelineStateWithDescriptor:descriptor error:NULL];
     if (pipeline) _pipelines[key] = pipeline;
     return pipeline;

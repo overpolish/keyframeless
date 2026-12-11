@@ -22,8 +22,7 @@ BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, 
   id<MTLDevice> device = metal.device;
   id<MTLTexture> output = device ? [destination metalTextureForDevice:device] : nil;
   id<MTLRenderPipelineState> pipeline =
-      output ? [metal pipelineWithVertex:@"textVertex" fragment:@"textFragment" format:output.pixelFormat blended:NO]
-             : nil;
+      output ? [metal pipelineWithVertex:@"textVertex" fragment:@"textFragment" format:output.pixelFormat] : nil;
   if (!pipeline) {
     if (error) *error = TextRenderError(@"The output tile has no usable Metal device.");
     return NO;

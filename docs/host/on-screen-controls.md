@@ -12,7 +12,13 @@ A control that answers `drawingCoordinates` with `kFxDrawingCoordinates_CANVAS` 
 
 Verified: MagicMove's box, handles and rings tracked the image in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1 with this mapping (`RSOSCMetalPoint` in `RenderSupport` on the `magicmove-next` branch). Line widths given in screen points need `backingScaleFactor` to become surface pixels; from the SDK, `FxOnScreenControlAPI_v3`.
 
-Unverified: that `[[position]]` equals canvas position. Text's box outline is drawn that way, so the outline sitting exactly on the text in Motion confirms it.
+Verified for `[[position]]`: Text draws its box outline from distances measured from `[[position]]`, and the outline sat on its box in Motion 7.0 on macOS 27.2.1 (2026-12-11).
+
+## The control's pixels are straight alpha
+
+The host composites the control's image as straight (unpremultiplied) alpha: it multiplies each pixel's colour by its alpha itself. Write the full colour with the coverage in alpha alone. Premultiplied output is darkened a second time, so a translucent band at alpha 0.45 shows at 0.45 × 0.45 ≈ 0.2, and an anti-aliased edge pixel at half coverage drops to a quarter, which makes edges look aliased.
+
+Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11). With premultiplied output, a white band at alpha 0.45 measured 52/255 over black in a screenshot, which is 0.45², and its anti-aliased edge showed as hard steps. MagicMove wrote premultiplied colour too, so its translucent fills and edges were dimmer than intended.
 
 ## Object space is the frame normalized
 
@@ -34,9 +40,9 @@ Verified: MagicMove in Motion and Final Cut Pro on macOS 26.
 
 ## Redraws
 
-A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter.
+A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter. A parameter write adds an undo entry that no parameter type or flag avoids, so it cannot drive an animation. An animated control therefore advances only on pointer events: take its progress from the clock, so it lands correctly whichever events arrive, and expect it to pause when the pointer does.
 
-Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` on the `magicmove-next` branch).
+Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` and `PluginHost/Sources/PluginHost/include/KFOSCPlayheadNudge.h` on the `magicmove-next` branch).
 
 ## Diagnostics
 

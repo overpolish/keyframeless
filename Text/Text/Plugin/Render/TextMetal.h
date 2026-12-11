@@ -16,12 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable instancetype)metalForRegistryID:(uint64_t)registryID;
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic, readonly) id<MTLCommandQueue> queue;
-// A pipeline from the plugin's own shaders. `blended` composites
-// premultiplied colour over what is already in the target.
+// A pipeline from the plugin's own shaders, writing its fragments as they
+// are: each pass draws once over a cleared target, so nothing blends.
 - (nullable id<MTLRenderPipelineState>)pipelineWithVertex:(NSString *)vertex
                                                  fragment:(NSString *)fragment
-                                                   format:(MTLPixelFormat)format
-                                                  blended:(BOOL)blended;
+                                                   format:(MTLPixelFormat)format;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -95,7 +95,7 @@ static void testHoverBandReachesOutwardsOnly(id<MTLDevice> device, id<MTLLibrary
   box.hoverColour = (simd_float4){1, 1, 1, 0.24f};
   uint8_t *hovered = DrawBox(device, library, box);
   const uint8_t *side = Pixel(hovered, 32, 9), *corner = Pixel(hovered, 10, 10);
-  assert(side[3] > 55 && side[3] < 67 && side[0] == side[3]); // 0.24 of 255, premultiplied white
+  assert(side[3] > 55 && side[3] < 67 && side[0] == 255); // 0.24 of 255, straight white
   assert(abs((int)corner[3] - (int)side[3]) <= 1);
   assert(Pixel(hovered, 32, 22)[3] == 0 && Pixel(hovered, 32, 2)[3] == 0);
   free(hovered);
@@ -103,6 +103,26 @@ static void testHoverBandReachesOutwardsOnly(id<MTLDevice> device, id<MTLLibrary
   uint8_t *plain = DrawBox(device, library, Box());
   assert(Pixel(plain, 32, 9)[3] == 0 && Pixel(plain, 10, 10)[3] == 0);
   free(plain);
+}
+
+// The host composites the control as straight alpha, so a pixel the band's
+// anti-aliased edge only partly covers keeps the band's colour and carries
+// the coverage in its alpha alone. Premultiplied output was darkened a second
+// time by the host, which made the edge look aliased and the band faint.
+static void testEdgesKeepTheirColourInStraightAlpha(id<MTLDevice> device, id<MTLLibrary> library) {
+  TextControlBox box = Box();
+  box.hoverWidth = 7.6f;
+  box.hoverColour = (simd_float4){1, 1, 1, 0.5f};
+  uint8_t *pixels = DrawBox(device, library, box);
+  int partial = 0;
+  for (int y = 0; y < 16; y++) {
+    const uint8_t *p = Pixel(pixels, 32, y);
+    if (p[3] == 0 || p[3] >= 127) continue;
+    assert(p[0] == 255 && p[1] == 255 && p[2] == 255);
+    partial++;
+  }
+  assert(partial > 0);
+  free(pixels);
 }
 
 int main(int argc, const char *argv[]) {
@@ -118,6 +138,7 @@ int main(int argc, const char *argv[]) {
     testCornersAreNoDarkerThanSides(device, library);
     testLineReachesTheCorners(device, library);
     testHoverBandReachesOutwardsOnly(device, library);
+    testEdgesKeepTheirColourInStraightAlpha(device, library);
   }
   puts("ControlShaderTests passed");
   return 0;

@@ -74,9 +74,11 @@ fragment half4 textControlBox(TextVertexOut in [[stage_in]], constant TextContro
                  ? clamp(outward - core + 0.5, 0.0, 1.0) * clamp(core + box.hoverWidth - outward + 0.5, 0.0, 1.0)
                  : 0.0;
 
-  // The stroke over the hover band, returned premultiplied.
+  // The stroke over the hover band. The host composites the control's pixels
+  // as straight alpha (docs/host/on-screen-controls.md), so the colour is
+  // returned unpremultiplied.
   float alpha = stroke.a + hover.a * (1.0 - stroke.a);
   if (alpha <= 0.0) discard_fragment();
-  float3 colour = stroke.rgb * stroke.a + hover.rgb * hover.a * (1.0 - stroke.a);
+  float3 colour = (stroke.rgb * stroke.a + hover.rgb * hover.a * (1.0 - stroke.a)) / alpha;
   return half4(half3(colour), half(alpha));
 }
