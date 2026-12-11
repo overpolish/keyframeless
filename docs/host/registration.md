@@ -36,3 +36,5 @@ Final Cut Pro names a title clip "<first line> - <template name>" from the first
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11). A Basic Title showed as "asdasdasd - Basic Title" and followed typing, exporting its text as a `<text>` element, while a Text title stayed "Text". In the disassembly of `-[FFMotionEffect updateDisplayName]` in `PlugIns/MediaProviders/MotionEffect.fxp`, the method checks `isTitle` and `hasText`, compares the current name with the template name and its " - " suffix, walks the scene with `OZScene::begin_t<TXTextInput>`, takes `TXTextLayout::getFirstLine`, and calls `setDisplayName:` with the joined string.
 
+An FCPXML `<title name="…">` sets the clip name on import, and the name survives a round trip: a Text title imported as "Generated title" exported with `name="Generated title"`. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11). This is how captions get names the Timeline Index can search.
+
