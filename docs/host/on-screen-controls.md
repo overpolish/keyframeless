@@ -62,6 +62,6 @@ From the SDK: `FxOnScreenControl.h`. Unverified: that Motion 7.0 and FCP 13.0 re
 
 ## Cursors
 
-`FxOnScreenControlAPI` `setCursor:` takes any `NSCursor`; OnScreenControls sets an open or closed hand over a box and a frame-resize cursor over a handle, chosen from where the handle points on the canvas.
+`FxOnScreenControlAPI` `setCursor:` takes any `NSCursor`; OnScreenControls sets an open or closed hand over a box and a frame-resize cursor over a handle, chosen from the box's own axes on the canvas. Choosing from the direction between the box's centre and the handle gave a wide box's corners a sideways cursor, because a corner of a wide box lies nearly level with its centre.
 
-Unverified: that Motion 7.0 and FCP 13.0 show the macOS 15 frame-resize cursors as given. Check by hovering each handle on Text.
+Verified: Motion 7.0 on macOS 27.2.1 (2026-12-11) shows the macOS 15 frame-resize cursors as given, diagonal on corners and sideways on side pills, on a wide text box. Unverified: FCP 13.0, and a rotated layer.
