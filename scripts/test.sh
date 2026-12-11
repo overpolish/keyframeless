@@ -6,6 +6,8 @@ root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 "$root/ControlGeometry/Tests/run.sh"
 "$root/RenderSupport/Tests/run.sh"
 "$root/OnScreenControls/Tests/run.sh"
+"$root/InspectorControls/Tests/run.sh"
+"$root/PluginHost/Tests/run.sh"
 "$root/Text/Tests/run.sh"
 # A committed Motion template publishes its plugin's controls in registration
 # order, so a parameter change that is not regenerated would ship an inspector

@@ -6,6 +6,8 @@
 - `ControlGeometry` owns host-independent control geometry in plain C: canvas to Metal mapping, covering quads, margins kept constant on screen. No FxPlug, AppKit or Metal.
 - `RenderSupport` owns Metal plumbing with no FxPlug types: per-GPU device, queue, library and pipelines (`RSMetal`), and filling a CPU coverage mask into an output texture in a colour (`RSDrawMask`).
 - `OnScreenControls` owns the FxPlug side of on-screen controls: the `OSCControl` base class (host API access, frame and canvas conversion, drawing, handles, hit testing, hover and drag states, cursors, undo per drag tick), the drawing pass, the shaders and the look tokens. A plugin subclasses `OSCControl` and supplies only its boxes, the handles each shows, and its parameter writes.
+- `InspectorControls` owns reusable AppKit inspector controls, layout and tokens, including `ICFontRow`. Keep it free of FxPlug, plugin parameter IDs and persistence; plugins read and write values.
+- `PluginHost` owns the FxPlug side of custom inspector views: host actions and undo groups for view reads and writes (`KFHostEdit`), the inspector refresh clock, and custom view and hidden value registration. Keep it free of plugin parameter IDs.
 - Shared infrastructure (host plumbing, on-screen controls, rendering support, the wrapper application and the installer) lives in packages from the start, designed for reuse and tested on its own. Packages never contain a plugin's parameter identifiers. Packages ship shaders as source that the plugin includes into its own default library.
 - Behaviour stays in its plugin: timing models, what a parameter means, inspector layout. Do not standardise behaviour across plugins in advance; move it to a package only once a second plugin shows the same shape.
 - Nothing is released yet, so parameter identifiers and encoded values may change without a compatibility path.
@@ -61,7 +63,7 @@
 - `Legacy/` contains archived projects, libraries, assets, services, tooling, and documentation. Its workspace and scripts apply to the archived projects only.
 - Plugins and shared packages must build and test without `Legacy/`. Do not add build or runtime dependencies on archived libraries.
 - Consult archived implementations for proven algorithms, interactions, and performance characteristics. When porting code, preserve its licensing and attribution and adapt it to the package that will use it.
-- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. Consult them for FxPlug host behaviour and workarounds the same way as `Legacy/`, but do not restore them wholesale.
+- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. InspectorControls came across whole and PluginHost in part; consult the rest for FxPlug host behaviour and workarounds the same way as `Legacy/`, and bring pieces across only when a plugin needs them.
 - Screenwide (`~/coding/screenwide`) is a design reference for text editing, captions, animation presets, and interface conventions. Do not copy, link, or port its code: Keyframeless implements its own.
 
 # Documentation and comments

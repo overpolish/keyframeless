@@ -1,0 +1,21 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+#import "KFParameters.h"
+
+BOOL KFAddCustomView(id<FxParameterCreationAPI_v5> api, UInt32 parameterID) {
+  return [api addCustomParameterWithName:@""
+                             parameterID:parameterID
+                            defaultValue:@0
+                          parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH |
+                                         kFxParameterFlag_NOT_ANIMATABLE | kFxParameterFlag_DONT_SAVE];
+}
+
+BOOL KFAddHiddenString(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID,
+                       NSString *defaultValue) {
+  return [api addStringParameterWithName:name
+                             parameterID:parameterID
+                            defaultValue:defaultValue
+                          parameterFlags:kFxParameterFlag_HIDDEN];
+}

@@ -34,7 +34,7 @@ So a plugin's text can travel into FCP by FCPXML but not back out, and a plugin 
 
 `-addFontMenuWithName:parameterID:fontName:parameterFlags:` takes a font name as its default, and `-getFontName:fromParameter:atTime:` returns "the family and typeface" as one string. The header does not say whether that is a PostScript name, a full name such as "Helvetica Neue Bold", or a family.
 
-From the SDK: `FxParameterAPI.h`. Text matches the value against all three forms (`Text/Text/Plugin/Layout/TextStyle.m`) and falls back to the system font when nothing installed matches.
+From the SDK: `FxParameterAPI.h`. Text no longer uses a font menu (see above); it stores a PostScript name, and still accepts all three forms when it looks a face up (`Text/Text/Plugin/Layout/TextStyle.m`), falling back to the system font when nothing installed matches.
 
 Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), faces picked in the menu draw in that face through this matching, and "Helvetica Neue" is accepted as the default. Unverified: which of the three forms the host returns, and FCP 13.0.
 

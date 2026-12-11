@@ -14,7 +14,7 @@
   NSString *text = nil, *font = nil;
   double size = 0, width = 0, x = 0.5, y = 0.5, red = 1, green = 1, blue = 1, alpha = 1;
   if (!get || ![get getStringParameterValue:&text fromParameter:TextParameterString] ||
-      ![get getFontName:&font fromParameter:TextParameterFont atTime:time] ||
+      ![get getStringParameterValue:&font fromParameter:TextParameterFontName] ||
       ![get getFloatValue:&size fromParameter:TextParameterSize atTime:time] ||
       ![get getRedValue:&red greenValue:&green blueValue:&blue alphaValue:&alpha fromParameter:TextParameterColour
                  atTime:time] ||

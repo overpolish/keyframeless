@@ -7,7 +7,9 @@
         "${workspaceFolder}/WrapperApplication/Sources/**",
         "${workspaceFolder}/ControlGeometry/Sources/**",
         "${workspaceFolder}/RenderSupport/Sources/**",
-        "${workspaceFolder}/OnScreenControls/Sources/**"
+        "${workspaceFolder}/OnScreenControls/Sources/**",
+        "${workspaceFolder}/InspectorControls/Sources/**",
+        "${workspaceFolder}/PluginHost/Sources/**"
       ],
       "browse": {
         "path": [
@@ -15,7 +17,9 @@
           "${workspaceFolder}/WrapperApplication/Sources",
           "${workspaceFolder}/ControlGeometry/Sources",
           "${workspaceFolder}/RenderSupport/Sources",
-          "${workspaceFolder}/OnScreenControls/Sources"
+          "${workspaceFolder}/OnScreenControls/Sources",
+          "${workspaceFolder}/InspectorControls/Sources",
+          "${workspaceFolder}/PluginHost/Sources"
         ],
         "limitSymbolsToIncludedHeaders": true
       },

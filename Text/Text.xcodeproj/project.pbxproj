@@ -18,6 +18,8 @@
 		D1000000000000000000002A /* WrapperApplication in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000065 /* WrapperApplication */; };
 		D1000000000000000000002B /* RenderSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000066 /* RenderSupport */; };
 		D1000000000000000000002C /* OnScreenControls in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000067 /* OnScreenControls */; };
+		D1000000000000000000002D /* InspectorControls in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006C /* InspectorControls */; };
+		D1000000000000000000002E /* PluginHost in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006D /* PluginHost */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -107,6 +109,8 @@
 			files = (
 				D1000000000000000000002B /* RenderSupport in Frameworks */,
 				D1000000000000000000002C /* OnScreenControls in Frameworks */,
+				D1000000000000000000002D /* InspectorControls in Frameworks */,
+				D1000000000000000000002E /* PluginHost in Frameworks */,
 				D10000000000000000000026 /* PluginManager.framework in Frameworks */,
 				D10000000000000000000024 /* Foundation.framework in Frameworks */,
 				D10000000000000000000025 /* AppKit.framework in Frameworks */,
@@ -198,6 +202,8 @@
 			packageProductDependencies = (
 				D10000000000000000000066 /* RenderSupport */,
 				D10000000000000000000067 /* OnScreenControls */,
+				D1000000000000000000006C /* InspectorControls */,
+				D1000000000000000000006D /* PluginHost */,
 			);
 			productName = "XPC Service";
 			productReference = D10000000000000000000013 /* Text XPC Service.pluginkit */;
@@ -233,6 +239,8 @@
 				D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */,
 				D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */,
 				D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */,
+				D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */,
+				D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D10000000000000000000003 /* Products */;
@@ -605,6 +613,14 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../OnScreenControls;
 		};
+		D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../InspectorControls;
+		};
+		D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../PluginHost;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -622,6 +638,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */;
 			productName = OnScreenControls;
+		};
+		D1000000000000000000006C /* InspectorControls */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */;
+			productName = InspectorControls;
+		};
+		D1000000000000000000006D /* PluginHost */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */;
+			productName = PluginHost;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

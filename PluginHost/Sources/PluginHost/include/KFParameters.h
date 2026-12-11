@@ -1,0 +1,23 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+#pragma once
+#import <FxPlug/FxPlugSDK.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+// Registration shapes for parameters a plugin edits through its own inspector
+// views rather than the host's controls.
+
+// A full-width custom view with no value of its own, such as a row that edits
+// other parameters. Not saved, so it never reaches a document or FCPXML.
+BOOL KFAddCustomView(id<FxParameterCreationAPI_v5> api, UInt32 parameterID);
+
+// A string with no control of its own, saved with the document and edited
+// through a custom view. String parameters are the type FCPXML can set without
+// crashing the host (docs/host/parameters.md).
+BOOL KFAddHiddenString(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID,
+                       NSString *defaultValue);
+
+NS_ASSUME_NONNULL_END

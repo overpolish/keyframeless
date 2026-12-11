@@ -1,0 +1,17 @@
+# PluginHost
+
+The FxPlug side of a plugin's own inspector views, with no knowledge of any plugin's parameters. It holds what every custom view needs from the host and the registration shapes for the parameters behind them. Host behaviour it relies on is recorded in [inspector](../docs/host/inspector.md).
+
+- `KFHostAction` runs a view's reads and writes inside a host action: `KFInHostAction` with the host's current time, and `KFHostEdit` with the writes in one named undo group. Both close everything they open, even when the body throws, and do nothing when the host offers no action API or no numeric time.
+- `KFInspectorClock` refreshes every registered view of a plugin instance from one host action every 0.1 s, because the host does not report parameter changes made elsewhere, such as Undo. Registrations are weak, and the timer runs only while views are registered.
+- `KFParameters` registers a full-width custom view that saves nothing (`KFAddCustomView`) and a hidden string that a custom view edits (`KFAddHiddenString`), the pair Text uses for its font.
+
+Views themselves come from [InspectorControls](../InspectorControls/README.md); PluginHost binds nothing to AppKit controls. The package imports the FxPlug SDK's headers but never links FxPlug; the plugin carries the framework.
+
+## Tests
+
+```sh
+PluginHost/Tests/run.sh
+```
+
+Runs against `Tests/TestHost.m`, a host double with the action and undo APIs. `HostTests.m` covers the action and undo nesting, closing on a throwing body, a host without an action or undo API or without a numeric time, and the flags each registration uses. `ClockTests.m` covers one action per tick for every view, the timer stopping when idle, weak registrations and a host without an action API.

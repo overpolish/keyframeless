@@ -6,6 +6,8 @@ Motion graphics plugins for Final Cut Pro and Motion.
 
 - [Text](Text/README.md): a generator that draws its own text, the base for Keyframeless titles and captions.
 - [OnScreenControls](OnScreenControls/README.md): the base class, drawing and look every plugin's viewer controls share.
+- [InspectorControls](InspectorControls/README.md): AppKit rows and controls styled for the FCP and Motion inspectors, including the font picker.
+- [PluginHost](PluginHost/README.md): host actions, the refresh clock and parameter shapes for a plugin's own inspector views.
 - [ControlGeometry](ControlGeometry/README.md): host-independent geometry for those controls.
 - [RenderSupport](RenderSupport/README.md): per-GPU Metal resources and filling a CPU-drawn mask into an output texture.
 - [WrapperApplication](WrapperApplication/README.md): the application each plugin ships inside, which is also its uninstaller.

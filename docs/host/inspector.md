@@ -1,0 +1,33 @@
+# Inspector
+
+How a plugin's own views behave in the Final Cut Pro and Motion inspectors.
+
+## Custom views
+
+A parameter registered with `kFxParameterFlag_CUSTOM_UI` gets its inspector view from the plugin's `-createViewForParameterID:` (`FxCustomParameterViewHost_v2`). With `kFxParameterFlag_USE_FULL_VIEW_WIDTH` the view spans the whole row, so it draws its own label in the inspector's label column. The host still decodes the parameter's value through `-classesForCustomParameterID:`, even when the view never stores one.
+
+From the SDK: `FxCustomParameterViewHost.h`, `FxTypes.h`. Verified: MagicMove's rows and panels in FCP 12.3 and Motion 6.3 on macOS 26.5.1, through `KFAddCustomUIParameter` and `KFAddCustomUIPanel` in `PluginHost` on the `magicmove-next` branch.
+
+## Reads and writes need a host action
+
+A custom view runs outside any host callback, so it must open an action with `FxCustomParameterActionAPI_v4` `-startAction:` before reading or writing a parameter, close it with `-endAction:`, and take the time from `-currentTime` inside it. Writes inside an undo group made in the same action are one step in the host's Undo.
+
+From the SDK: `FxCustomParameterActionAPI`. Verified: MagicMove in FCP and Motion on macOS 26; `KFInHostAction` and `KFHostEdit` in `PluginHost` follow the same pattern.
+
+## Views have to poll
+
+The host does not tell a view when a parameter it shows changes elsewhere, through Undo, another selection or the playhead. A view reads its values on a timer inside a host action; `KFInspectorClock` refreshes every view of an instance from one action every 0.1 s, and only while views are on screen. Opening an action inside AppKit's menu tracking loop is avoided by running the timer in the default run loop mode.
+
+Verified: MagicMove in FCP and Motion on macOS 26 (`KFInspectorClock` on the `magicmove-next` branch).
+
+## Pop-up menus can write from their action
+
+A pop-up button's action is delivered once its menu has closed, so writing the parameter straight from the action works; MagicMove's timing editor did so from `ICPopUpButton`. A context menu item is delivered during tracking and has to defer its host work to the main run loop instead.
+
+Verified: MagicMove's timing editor in FCP and Motion on macOS 26.
+
+## Hidden strings edited by a custom view
+
+Text stores its font as a hidden string parameter (`kFxParameterFlag_HIDDEN`) edited through a custom view that saves nothing (`kFxParameterFlag_DONT_SAVE`), because a font menu crashes FCPXML in FCP 13.0 (parameters.md).
+
+Unverified: that FCP 13.0 exports FCPXML with a custom font picked this way, that FCPXML import sets the hidden string, and that a template published without the hidden parameter still saves its value. Check by picking a font, exporting, and importing a hand-written FCPXML that sets `Font Name` (ID 7).

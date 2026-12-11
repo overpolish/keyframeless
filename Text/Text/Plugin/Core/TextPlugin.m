@@ -5,6 +5,9 @@
 
 #import "TextPlugin.h"
 
+@import PluginHost;
+
+#import "TextFontRow.h"
 #import "TextParameters.h"
 #import "TextRenderer.h"
 #import "TextState.h"
@@ -17,6 +20,9 @@ static NSError *TextPluginError(NSString *description) {
 
 @implementation TextPlugin {
   __weak id<PROAPIAccessing> _apiManager;
+  // Created with the first custom view; one per instance, so every view of
+  // this title refreshes from one host action per tick.
+  KFInspectorClock *_inspectorClock;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager {
@@ -43,10 +49,8 @@ static NSError *TextPluginError(NSString *description) {
                                   parameterID:TextParameterString
                                  defaultValue:@"Text"
                                parameterFlags:kFxParameterFlag_DEFAULT] &&
-         [creation addFontMenuWithName:@"Font"
-                           parameterID:TextParameterFont
-                              fontName:@"Helvetica Neue"
-                        parameterFlags:kFxParameterFlag_DEFAULT] &&
+         KFAddCustomView(creation, TextParameterFontRow) &&
+         KFAddHiddenString(creation, @"Font Name", TextParameterFontName, TextDefaultFontName) &&
          [creation addFloatSliderWithName:@"Size"
                               parameterID:TextParameterSize
                              defaultValue:100
@@ -77,6 +81,18 @@ static NSError *TextPluginError(NSString *description) {
                                     defaultX:0.5
                                     defaultY:0.5
                               parameterFlags:kFxParameterFlag_DEFAULT];
+}
+
+- (NSView *)createViewForParameterID:(UInt32)parameterID {
+  if (parameterID != TextParameterFontRow) return nil;
+  if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
+  return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
+}
+
+// The font row's parameter holds no value of its own (KFAddCustomView), but
+// the host decodes every custom parameter through this table.
+- (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
+  return parameterID == TextParameterFontRow ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState

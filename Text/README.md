@@ -5,7 +5,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 ## Parameters and controls
 
 - **Text**: the string. Line breaks start new lines, and lines wrap to Width.
-- **Font**: the host's font menu. A font not installed on the Mac falls back to the system font.
+- **Font**: two pop-ups, the family and then its face (Regular, Bold, Italic and so on), each item drawn in its own face. The face is stored by PostScript name in a hidden Font Name parameter, which FCPXML can set; the host's font menu is not used because it crashes FCPXML import and export in FCP 13.0. A face not installed on the Mac stays named, marked missing, and draws in the system font.
 - **Size**: the type size in pixels of the full-resolution frame, like Motion's own text, so a reduced-resolution preview shows the same picture. 100 by default.
 - **Width**: the text box's width in pixels of the full-resolution frame, which lines wrap to and centre in. 0, the default, fits the box to the longest line and wraps only at the frame's width.
 - **Color**: the fill, with alpha for opacity. White by default.
@@ -23,7 +23,8 @@ A drag writes only the parameters it changes, each in its own undo step per poin
 
 - `Text/Plugin/` is the XPC service PlugInKit registers. `Info.plist` declares the generator (`FxGenerator`) and its on-screen control (`FxOnScreenControl`) in the Keyframeless group.
   - `Core/TextPlugin.m` registers the parameters. `Core/TextState.m` reads them for one time, for the render and the on-screen control alike, and carries them to the render in the plugin state, because parameters cannot be read while rendering.
-  - `Layout/TextStyle.m` holds the font and size and finds the installed face for the font menu's value.
+  - `Layout/TextStyle.m` holds the font, size and colour, and finds the installed face for a stored font name.
+  - `Inspector/TextFontRow.m` binds [InspectorControls](../InspectorControls/README.md)' font row to Font Name through [PluginHost](../PluginHost/README.md): it refreshes on the inspector clock and writes a pick in one undo step.
   - `Layout/TextLayout.m` decides where the text sits: its box in the frame's own pixels and the Core Text frame drawn in it. The render and the on-screen control both use it, so the box always matches what is drawn.
   - `Render/TextRaster.m` draws the coverage of one output tile of that layout into a one-byte mask, bottom row first like FxPlug's textures. Every tile draws the same frame-wide layout, so tiles join without seams.
   - `Render/TextRenderer.m` works out the region of the tile the text can mark, draws it with `TextRaster`, and hands it to [RenderSupport](../RenderSupport/README.md)'s `RSDrawMask`, which fills it into the host's tile in the text's colour, in any pixel format.
@@ -40,7 +41,7 @@ Each folder is its own synchronized group in the Xcode project, bound to one tar
 Text/Tests/run.sh
 ```
 
-`LayoutTests.m` lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed, and a set Width is the box's width with the lines wrapped inside it. `DragTests.m` checks the drags: the body moves the text, a corner scales about the opposite corner and only along its diagonal, Option scales about the centre with a set Width scaling too, sides set Width keeping the opposite side, and every drag stays within the parameters' ranges. The control's drawing and pointer handling are tested in OnScreenControls; how they behave in the host is checked there.
+`LayoutTests.m` lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed, and a set Width is the box's width with the lines wrapped inside it. `DragTests.m` checks the drags: the body moves the text, a corner scales about the opposite corner and only along its diagonal, Option scales about the centre with a set Width scaling too, sides set Width keeping the opposite side, and every drag stays within the parameters' ranges. `FontRowTests.m` checks the Font row against a host double: it shows the stored face, writes a pick once in one host action and one undo step named Change Font, and goes back to the stored face when the host refuses the write. The control's drawing and pointer handling are tested in OnScreenControls; how they behave in the host is checked there.
 
 ## Checking it in Motion
 
@@ -50,7 +51,8 @@ Build the **Text** scheme, register the build with `pluginkit -a` (see the [root
 2. Hovering inside the box turns it orange and shows an open hand; dragging moves the text and the box together, and Edit > Undo puts it back.
 3. With Position keyframed, dragging at another time sets a keyframe there.
 4. Editing the Text field, including a line break, resizes the box to the new text.
-5. Picking another font in the Font menu, including a bold or italic face, redraws the text in it and the box fits the new shapes. Dragging Size scales the text and box together, and Size keyframes.
-6. Picking a colour changes the text's fill and matches a Motion rectangle given the same colour, including in a wide-gamut HDR project. Lowering the colour's opacity fades the text without darkening its edges, and Color keyframes.
-7. Dragging a corner scales the text with the opposite corner still and a diagonal resize cursor; with Option it scales about the centre. Dragging a side pill reflows the lines and sets Width, with the opposite side still. Edit > Undo steps back through the drag, and on a rotated layer the cursors point along the turned box.
-8. Zooming the canvas, lowering the render resolution, or moving and rotating the layer with Motion's own transform keeps the box on the text, and the text keeps its size relative to the frame.
+5. The Font row lines up with the rows around it. Picking a family keeps the weight and slant where the family has them; picking a face redraws the text and its box, and Edit > Undo goes back.
+6. Dragging Size scales the text and box together, and Size keyframes.
+7. Picking a colour changes the text's fill and matches a Motion rectangle given the same colour, including in a wide-gamut HDR project. Lowering the colour's opacity fades the text without darkening its edges, and Color keyframes.
+8. Dragging a corner scales the text with the opposite corner still and a diagonal resize cursor; with Option it scales about the centre. Dragging a side pill reflows the lines and sets Width, with the opposite side still. Edit > Undo steps back through the drag, and on a rotated layer the cursors point along the turned box.
+9. Zooming the canvas, lowering the render resolution, or moving and rotating the layer with Motion's own transform keeps the box on the text, and the text keeps its size relative to the frame.
