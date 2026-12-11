@@ -23,11 +23,15 @@ static TextStyle *MakeStyle(NSString *font, CGFloat size) {
 }
 
 // Draws `text` for a frame of Frame's full-resolution size rendered as `image`.
+static TextPlacement At(CGPoint position) {
+  return (TextPlacement){position, 0};
+}
+
 static uint8_t *RasterizeStyled(NSString *text, TextStyle *style, CGPoint position, CGRect image, CGRect tile) {
   size_t bytesPerRow = (size_t)CGRectGetWidth(tile);
   uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
   memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
-  assert(TextRasterizeTile(text, style, position, Frame.size, image, tile, pixels, bytesPerRow));
+  assert(TextRasterizeTile(text, style, At(position), Frame.size, image, tile, pixels, bytesPerRow));
   return pixels;
 }
 
@@ -122,8 +126,8 @@ static void testBoxEnclosesTheDrawnText(void) {
     uint8_t *pixels = RasterizeAt(@"Wrapped jig\nQy", positions[i], Frame, Frame);
     Ink ink = InkBounds(pixels, 1920, 1080);
     // Frame space starts at the frame's bottom-left corner, as the buffer does.
-    CGRect box = TextLayoutBox(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, positions[i]);
-    CGRect drawn = TextLayoutDrawBounds(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, positions[i]);
+    CGRect box = TextLayoutBox(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, At(positions[i]));
+    CGRect drawn = TextLayoutDrawBounds(@"Wrapped jig\nQy", MakeStyle(@"Helvetica Neue", 108), Frame.size, At(positions[i]));
     assert(!ink.empty);
     assert(ink.left + 1 >= CGRectGetMinX(box) && ink.right <= CGRectGetMaxX(box) + 1);
     assert(ink.lowRow + 1 >= CGRectGetMinY(box) && ink.highRow <= CGRectGetMaxY(box) + 1);
@@ -135,10 +139,10 @@ static void testBoxEnclosesTheDrawnText(void) {
 
 static void testBoxIsCentredOnThePosition(void) {
   TextStyle *style = MakeStyle(@"Helvetica Neue", 108);
-  CGRect box = TextLayoutBox(@"Text", style, Frame.size, CGPointMake(0.25, 0.75));
+  CGRect box = TextLayoutBox(@"Text", style, Frame.size, At(CGPointMake(0.25, 0.75)));
   assert(fabs(CGRectGetMidX(box) - 480) <= 1 && fabs(CGRectGetMidY(box) - 810) <= 1);
-  assert(CGRectIsNull(TextLayoutBox(@"", style, Frame.size, Centre)));
-  assert(CGRectIsNull(TextLayoutBox(@"Text", MakeStyle(@"Helvetica Neue", 0), Frame.size, Centre)));
+  assert(CGRectIsNull(TextLayoutBox(@"", style, Frame.size, At(Centre))));
+  assert(CGRectIsNull(TextLayoutBox(@"Text", MakeStyle(@"Helvetica Neue", 0), Frame.size, At(Centre))));
 }
 
 // The font menu's value may be a family, a full name or a PostScript name, and
@@ -171,8 +175,8 @@ static void testStyleSetsSizeAndShape(void) {
   assert(ratio > 1.9 && ratio < 2.1);
   free(small);
   free(large);
-  CGRect sans = TextLayoutBox(@"iiii", MakeStyle(@"Helvetica Neue", 100), Frame.size, Centre);
-  CGRect mono = TextLayoutBox(@"iiii", MakeStyle(@"Courier", 100), Frame.size, Centre);
+  CGRect sans = TextLayoutBox(@"iiii", MakeStyle(@"Helvetica Neue", 100), Frame.size, At(Centre));
+  CGRect mono = TextLayoutBox(@"iiii", MakeStyle(@"Courier", 100), Frame.size, At(Centre));
   assert(CGRectGetWidth(mono) > CGRectGetWidth(sans) * 1.5);
 }
 
@@ -180,10 +184,13 @@ static void testStyleSetsSizeAndShape(void) {
 // so every field has to survive the trip, and anything else is refused.
 static void testStateSurvivesTheTripToTheRender(void) {
   TextStyle *style = [[TextStyle alloc] initWithFontName:@"Courier" size:72.5 colour:(TextColour){0.2, 0.4, 0.6, 0.8}];
-  TextState *state = [[TextState alloc] initWithText:@"Two\nlines" style:style position:CGPointMake(0.25, 0.8)];
+  TextState *state = [[TextState alloc] initWithText:@"Two\nlines"
+                                               style:style
+                                           placement:(TextPlacement){{0.25, 0.8}, 640}];
   TextState *copy = [TextState stateWithData:state.data];
   assert([copy.text isEqualToString:@"Two\nlines"] && [copy.style.fontName isEqualToString:@"Courier"]);
-  assert(copy.style.size == 72.5 && copy.position.x == 0.25 && copy.position.y == 0.8);
+  TextPlacement placement = copy.placement;
+  assert(copy.style.size == 72.5 && placement.position.x == 0.25 && placement.position.y == 0.8 && placement.width == 640);
   TextColour colour = copy.style.colour;
   assert(colour.red == 0.2 && colour.green == 0.4 && colour.blue == 0.6 && colour.alpha == 0.8);
   assert(![TextState stateWithData:[@"Text" dataUsingEncoding:NSUTF8StringEncoding]]);
@@ -192,6 +199,28 @@ static void testStateSurvivesTheTripToTheRender(void) {
                                                               options:0
                                                                 error:NULL];
   assert(![TextState stateWithData:partial]);
+}
+
+// A set width is the box's width, and lines wrap to it, so narrowing it
+// stacks more lines; without one the box fits the longest line.
+static void testWidthWrapsTheLines(void) {
+  TextStyle *style = MakeStyle(@"Helvetica Neue", 100);
+  NSString *text = @"Three short words";
+  CGRect fitted = TextLayoutBox(text, style, Frame.size, At(Centre));
+  CGRect wide = TextLayoutBox(text, style, Frame.size, (TextPlacement){Centre, 1500});
+  CGRect narrow = TextLayoutBox(text, style, Frame.size, (TextPlacement){Centre, 400});
+  assert(CGRectGetWidth(wide) == 1500 && CGRectGetWidth(narrow) == 400);
+  assert(CGRectGetHeight(wide) == CGRectGetHeight(fitted) && CGRectGetHeight(narrow) > 2 * CGRectGetHeight(fitted));
+  assert(fabs(CGRectGetMidX(narrow) - 960) < 1 && fabs(CGRectGetMidY(narrow) - 540) < 1);
+  // The drawing wraps with the box: the ink of the narrow box stays inside it.
+  TextPlacement placement = {Centre, 400};
+  size_t bytesPerRow = 1920;
+  uint8_t *pixels = malloc(bytesPerRow * 1080);
+  assert(TextRasterizeTile(text, style, placement, Frame.size, Frame, Frame, pixels, bytesPerRow));
+  Ink ink = InkBounds(pixels, 1920, 1080);
+  assert(ink.left + 1 >= CGRectGetMinX(narrow) && ink.right <= CGRectGetMaxX(narrow) + 1);
+  assert(ink.lowRow + 1 >= CGRectGetMinY(narrow) && ink.highRow <= CGRectGetMaxY(narrow) + 1);
+  free(pixels);
 }
 
 int main(void) {
@@ -206,6 +235,7 @@ int main(void) {
     testFontsAreFoundByAnyName();
     testStyleSetsSizeAndShape();
     testStateSurvivesTheTripToTheRender();
+    testWidthWrapsTheLines();
   }
   puts("LayoutTests passed");
   return 0;

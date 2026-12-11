@@ -7,7 +7,7 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
-#import "TextStyle.h"
+#import "TextLayout.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -19,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 // reduced resolution, and `tile` the part of it the mask covers. Every tile of
 // a frame draws the same layout, so tiles join without seams. The mask is
 // cleared first, so empty text yields an empty tile.
-BOOL TextRasterizeTile(NSString *text, TextStyle *style, CGPoint position, CGSize frame, CGRect image, CGRect tile,
-                       uint8_t *coverage, size_t bytesPerRow);
+BOOL TextRasterizeTile(NSString *text, TextStyle *style, TextPlacement placement, CGSize frame, CGRect image,
+                       CGRect tile, uint8_t *coverage, size_t bytesPerRow);
 
 NS_ASSUME_NONNULL_END

@@ -50,10 +50,19 @@ static NSError *TextPluginError(NSString *description) {
          [creation addFloatSliderWithName:@"Size"
                               parameterID:TextParameterSize
                              defaultValue:100
-                             parameterMin:1
-                             parameterMax:2000
+                             parameterMin:TextSizeMinimum
+                             parameterMax:TextSizeMaximum
                                 sliderMin:8
                                 sliderMax:400
+                                    delta:1
+                           parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addFloatSliderWithName:@"Width"
+                              parameterID:TextParameterWidth
+                             defaultValue:0
+                             parameterMin:0
+                             parameterMax:TextWidthMaximum
+                                sliderMin:0
+                                sliderMax:3840
                                     delta:1
                            parameterFlags:kFxParameterFlag_DEFAULT] &&
          [creation addColorParameterWithName:@"Color"

@@ -44,7 +44,7 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
   CGRect tileRect = CGRectMake(tile.left, tile.bottom, output.width, output.height);
   CGRect imageRect = CGRectMake(image.left, image.bottom, image.right - image.left, image.top - image.bottom);
   CGSize frame = TextFrameSize(destination, imageRect.size);
-  CGRect region = TextLayoutDrawBounds(state.text, state.style, frame, state.position);
+  CGRect region = TextLayoutDrawBounds(state.text, state.style, frame, state.placement);
   if (!CGRectIsNull(region)) {
     CGAffineTransform toPixels = CGAffineTransformMakeTranslation(imageRect.origin.x, imageRect.origin.y);
     toPixels = CGAffineTransformScale(toPixels, imageRect.size.width / frame.width, imageRect.size.height / frame.height);
@@ -59,7 +59,7 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
     mask.height = (NSUInteger)CGRectGetHeight(region);
     mask.bytesPerRow = mask.width;
     coverage = [NSMutableData dataWithLength:mask.bytesPerRow * mask.height];
-    if (!TextRasterizeTile(state.text, state.style, state.position, frame, imageRect, region, coverage.mutableBytes,
+    if (!TextRasterizeTile(state.text, state.style, state.placement, frame, imageRect, region, coverage.mutableBytes,
                            mask.bytesPerRow)) {
       if (error) *error = TextRenderError(@"The text could not be laid out for this tile.");
       return NO;

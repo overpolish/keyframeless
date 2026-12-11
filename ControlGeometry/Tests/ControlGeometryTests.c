@@ -62,12 +62,38 @@ static void testDegenerateRectsAreLeftAlone(void) {
   assert(CGRectIsNull(ControlRectWithScreenMargin(CGRectNull, (CGPoint){0, 0}, (CGPoint){1, 0}, (CGPoint){0, 1}, 6)));
 }
 
+// A disc measures from its centre; a pill measures from its straight sides
+// across it and from its round ends along it, turned with its axis.
+static void testCapsuleDistance(void) {
+  CGPoint x = {1, 0}, y = {0, 1};
+  assert(near(ControlCapsuleDistance((CGPoint){13, 10}, (CGPoint){10, 10}, x, 8, 8), -1));
+  assert(near(ControlCapsuleDistance((CGPoint){10, 16}, (CGPoint){10, 10}, x, 8, 8), 2));
+  // A 12 by 6 pill lying along y: 3 across to its side, 6 along to its end.
+  assert(near(ControlCapsuleDistance((CGPoint){14, 10}, (CGPoint){10, 10}, y, 12, 6), 1));
+  assert(near(ControlCapsuleDistance((CGPoint){10, 17}, (CGPoint){10, 10}, y, 12, 6), 1));
+  assert(ControlCapsuleDistance((CGPoint){10, 15.5}, (CGPoint){10, 10}, y, 12, 6) < 0);
+  assert(ControlCapsuleDistance((CGPoint){15.5, 10}, (CGPoint){10, 10}, y, 12, 6) > 0);
+}
+
+static void testCompassPoints(void) {
+  assert(ControlCompassPoint((CGPoint){1, 0}) == 0);
+  assert(ControlCompassPoint((CGPoint){1, 1}) == 1);
+  assert(ControlCompassPoint((CGPoint){0, 2}) == 2);
+  assert(ControlCompassPoint((CGPoint){-1, 0.1}) == 4);
+  assert(ControlCompassPoint((CGPoint){-1, -0.1}) == 4);
+  assert(ControlCompassPoint((CGPoint){0, -1}) == 6);
+  assert(ControlCompassPoint((CGPoint){1, -0.9}) == 7);
+  assert(ControlCompassPoint((CGPoint){0, 0}) == 0);
+}
+
 int main(void) {
   testCanvasMapsOntoTheTexture();
   testCoveringQuadReachesPastEveryCorner();
   testMarginScalesWithTheCanvas();
   testMarginFollowsAnUnevenTurnedLayer();
   testDegenerateRectsAreLeftAlone();
+  testCapsuleDistance();
+  testCompassPoints();
   puts("ControlGeometryTests passed");
   return 0;
 }

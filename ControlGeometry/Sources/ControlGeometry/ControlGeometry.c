@@ -35,3 +35,18 @@ CGRect ControlRectWithScreenMargin(CGRect rect, CGPoint origin, CGPoint right, C
   if (!(across > 0) || !(up > 0)) return rect;
   return CGRectInset(rect, -margin / across, -margin / up);
 }
+
+CGFloat ControlCapsuleDistance(CGPoint point, CGPoint centre, CGPoint axis, CGFloat length, CGFloat thickness) {
+  CGFloat dx = point.x - centre.x, dy = point.y - centre.y;
+  CGFloat along = dx * axis.x + dy * axis.y, across = -dx * axis.y + dy * axis.x;
+  // The straight part between the round ends; zero for a disc.
+  CGFloat half = fmax(length - thickness, 0) * 0.5;
+  along -= fmin(fmax(along, -half), half);
+  return hypot(along, across) - thickness * 0.5;
+}
+
+int ControlCompassPoint(CGPoint direction) {
+  if (direction.x == 0 && direction.y == 0) return 0;
+  double turns = atan2(direction.y, direction.x) / (2 * M_PI);
+  return ((int)lround(turns * 8) % 8 + 8) % 8;
+}

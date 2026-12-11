@@ -53,3 +53,15 @@ Verified: MagicMove in Motion on macOS 26.
 ## Point parameters and the host's own handles
 
 Unverified: whether Motion and Final Cut Pro draw their own crosshair for a point parameter when the plugin also supplies a control. Check by adding Text in each host and looking for a second handle at the text's centre.
+
+## Modifier keys during a drag
+
+Every pointer callback carries the modifier keys held at that moment as `FxModifierKeys`, so a control can switch mode mid-drag, as Option switches a Text resize to scaling from the centre.
+
+From the SDK: `FxOnScreenControl.h`. Unverified: that Motion 7.0 and FCP 13.0 report Option in `mouseDragged` when it is pressed or released after the drag began. Check by pressing Option partway through a corner drag on Text.
+
+## Cursors
+
+`FxOnScreenControlAPI` `setCursor:` takes any `NSCursor`; OnScreenControls sets an open or closed hand over a box and a frame-resize cursor over a handle, chosen from where the handle points on the canvas.
+
+Unverified: that Motion 7.0 and FCP 13.0 show the macOS 15 frame-resize cursors as given. Check by hovering each handle on Text.

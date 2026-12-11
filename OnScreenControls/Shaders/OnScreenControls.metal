@@ -57,3 +57,22 @@ fragment half4 OSCBoxFragment(OSCVertexOut in [[stage_in]], constant OSCBoxShape
   float3 colour = (box.lineColour.rgb * line + box.edgeColour.rgb * box.edgeColour.a * (1.0 - line)) / max(alpha, 1e-6);
   return half4(half3(colour), half(alpha * coverage));
 }
+
+// A handle: a capsule filled in its colour with a dark edge outside, from one
+// quad over it. The capsule is measured in its own axis, so a pill lies along
+// its side however the host turns the layer.
+fragment half4 OSCHandleFragment(OSCVertexOut in [[stage_in]], constant OSCHandleShape &handle [[buffer(0)]]) {
+  float2 offset = in.position.xy - handle.centre;
+  float2 local = float2(dot(offset, handle.axis), dot(offset, float2(-handle.axis.y, handle.axis.x)));
+  float straight = max(handle.length - handle.thickness, 0.0) * 0.5;
+  local.x -= clamp(local.x, -straight, straight);
+  float distance = length(local) - handle.thickness * 0.5;
+  float coverage = clamp(handle.edgeWidth - distance + 0.5, 0.0, 1.0);
+  if (coverage <= 0.0) discard_fragment();
+  // Fill over the edge, returned unpremultiplied like the box outline.
+  float fill = clamp(0.5 - distance, 0.0, 1.0) * handle.fillColour.a;
+  float alpha = fill + handle.edgeColour.a * (1.0 - fill);
+  float3 colour =
+      (handle.fillColour.rgb * fill + handle.edgeColour.rgb * handle.edgeColour.a * (1.0 - fill)) / max(alpha, 1e-6);
+  return half4(half3(colour), half(alpha * coverage));
+}

@@ -6,7 +6,7 @@
 #import <stdlib.h>
 #import <string.h>
 
-#import "OSCBoxDrawing.h"
+#import "OSCDrawing.h"
 #import "RSMetal.h"
 
 static const int TargetSize = 64;
@@ -31,12 +31,17 @@ static uint8_t *ReadBack(id<MTLTexture> texture) {
   return pixels;
 }
 
-// Draws box outlines through the control's own pass and reads them back,
-// first row first, which is canvas y = 0 as in the host.
-static uint8_t *DrawBoxes(const OSCBoxShape *boxes, NSUInteger count) {
+// Draws box outlines and handles through the control's own pass and reads
+// them back, first row first, which is canvas y = 0 as in the host.
+static uint8_t *Draw(const OSCBoxShape *boxes, NSUInteger boxCount, const OSCHandleShape *handles,
+                     NSUInteger handleCount) {
   id<MTLTexture> texture = Target();
-  assert(OSCDrawBoxes(Metal, texture, boxes, count));
+  assert(OSCDrawControls(Metal, texture, boxes, boxCount, handles, handleCount));
   return ReadBack(texture);
+}
+
+static uint8_t *DrawBoxes(const OSCBoxShape *boxes, NSUInteger count) {
+  return Draw(boxes, count, NULL, 0);
 }
 
 static uint8_t *DrawBox(OSCBoxShape box) {
@@ -148,17 +153,67 @@ static void testBoxesDrawTogetherAndNoneClears(void) {
   memset(stale, 0x77, TargetSize * TargetSize * 4);
   [texture replaceRegion:MTLRegionMake2D(0, 0, TargetSize, TargetSize) mipmapLevel:0 withBytes:stale bytesPerRow:TargetSize * 4];
   free(stale);
-  assert(OSCDrawBoxes(Metal, texture, NULL, 0));
+  assert(OSCDrawControls(Metal, texture, NULL, 0, NULL, 0));
   uint8_t *cleared = ReadBack(texture);
   for (int i = 0; i < TargetSize * TargetSize * 4; i++) assert(!cleared[i]);
   free(cleared);
+}
+
+static OSCHandleShape HandleShape(simd_float2 centre, simd_float2 axis, float length, float thickness) {
+  return (OSCHandleShape){
+      .centre = centre,
+      .axis = axis,
+      .length = length,
+      .thickness = thickness,
+      .edgeWidth = 2,
+      .fillColour = {1, 1, 1, 1},
+      .edgeColour = {0, 0, 0, 0.45f},
+  };
+}
+
+static BOOL IsWhite(const uint8_t *p) {
+  return p[0] == 255 && p[1] == 255 && p[2] == 255 && p[3] == 255;
+}
+
+// A corner disc is filled to its radius, ringed by the dark edge in straight
+// alpha, and clear beyond.
+static void testDiscsAreFilledAndRinged(void) {
+  OSCHandleShape disc = HandleShape((simd_float2){32.5, 32.5}, (simd_float2){1, 0}, 8, 8);
+  uint8_t *pixels = Draw(NULL, 0, &disc, 1);
+  assert(IsWhite(Pixel(pixels, 32, 32)) && IsWhite(Pixel(pixels, 35, 32)) && IsWhite(Pixel(pixels, 32, 29)));
+  const uint8_t *edge = Pixel(pixels, 37, 32);
+  assert(!edge[0] && !edge[1] && !edge[2] && edge[3] > 100 && edge[3] < 130);
+  assert(!Pixel(pixels, 40, 32)[3] && !Pixel(pixels, 32, 40)[3]);
+  free(pixels);
+}
+
+// A side pill lies along its axis: long that way, thin across.
+static void testPillsLieAlongTheirAxis(void) {
+  OSCHandleShape pill = HandleShape((simd_float2){32.5, 32.5}, (simd_float2){0, 1}, 12, 6);
+  uint8_t *pixels = Draw(NULL, 0, &pill, 1);
+  assert(IsWhite(Pixel(pixels, 32, 37)) && IsWhite(Pixel(pixels, 32, 27)));
+  assert(!IsWhite(Pixel(pixels, 37, 32)) && Pixel(pixels, 37, 32)[3] > 0 && !Pixel(pixels, 37, 32)[0]);
+  assert(!Pixel(pixels, 40, 32)[3] && Pixel(pixels, 32, 40)[3] < 255);
+  free(pixels);
+}
+
+// Handles draw over the box's line, so a corner disc covers the corner.
+static void testHandlesSitOnTopOfTheLine(void) {
+  OSCBoxShape box = Box();
+  OSCHandleShape disc = HandleShape((simd_float2){16, 16}, (simd_float2){1, 0}, 8, 8);
+  disc.fillColour = (simd_float4){1, 80 / 255.0f, 0, 1};
+  uint8_t *pixels = Draw(&box, 1, &disc, 1);
+  const uint8_t *corner = Pixel(pixels, 16, 16);
+  assert(corner[0] == 255 && corner[1] == 80 && corner[2] == 0 && corner[3] == 255);
+  assert(IsWhite(Pixel(pixels, 32, 16)));
+  free(pixels);
 }
 
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (!device) {
-      puts("BoxShaderTests skipped: no Metal device");
+      puts("ShaderTests skipped: no Metal device");
       return 0;
     }
     assert(argc == 2);
@@ -171,7 +226,10 @@ int main(int argc, const char *argv[]) {
     testTurnedBoxKeepsItsSides();
     testEdgesKeepTheirColourInStraightAlpha();
     testBoxesDrawTogetherAndNoneClears();
+    testDiscsAreFilledAndRinged();
+    testPillsLieAlongTheirAxis();
+    testHandlesSitOnTopOfTheLine();
   }
-  puts("BoxShaderTests passed");
+  puts("ShaderTests passed");
   return 0;
 }

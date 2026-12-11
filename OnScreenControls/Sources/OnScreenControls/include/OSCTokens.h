@@ -14,7 +14,8 @@
 // composites a control (docs/host/on-screen-controls.md).
 
 // The line around content: thin and light, with a dark edge beyond it on each
-// side so it reads over any footage, and slightly rounded corners.
+// side so it reads over any footage, and slightly rounded corners. A box with
+// corner handles keeps square corners, so each disc sits on a true corner.
 static const CGFloat OSCLineWidth = 1;
 static const CGFloat OSCEdgeWidth = 1;
 static const CGFloat OSCCornerRadius = 4;
@@ -27,6 +28,16 @@ static const CGFloat OSCMargin = 6;
 
 static const simd_float4 OSCLineColour = {1, 1, 1, 1};
 static const simd_float4 OSCEdgeColour = {0, 0, 0, 0.45f};
+
+// Handles: discs on corners and pills lying along sides, filled in the line
+// colour with the same dark edge. The pointer catches a handle this far
+// outside its shape. A side too short on screen to hold its pill clear of the
+// corner discs shows none, so the corners stay easy to grab.
+static const CGFloat OSCCornerHandleDiameter = 8;
+static const CGFloat OSCSideHandleLength = 12;
+static const CGFloat OSCSideHandleThickness = 6;
+static const CGFloat OSCHandleHitReach = 4;
+static const CGFloat OSCSideHandleMinimumSide = OSCSideHandleLength + 2 * OSCCornerHandleDiameter + 8;
 
 // What is being edited: under the pointer or being dragged. The Keyframeless
 // orange of the icon, #FF5000. Controls change state rather than animate,

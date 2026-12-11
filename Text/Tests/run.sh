@@ -13,3 +13,11 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
   "$sources/Render/TextRaster.m" "$sources/Core/TextState.m" \
   -o "$test_tmp/LayoutTests"
 "$test_tmp/LayoutTests"
+
+# The on-screen control's drags, as geometry: no host needed.
+xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -I "$sources/Core" -I "$sources/Layout" -I "$sources/OSC" -I "$plugin/../OnScreenControls/Sources/OnScreenControls/include" \
+  -framework Foundation -framework CoreText -framework CoreGraphics \
+  "$plugin/Tests/DragTests.m" "$sources/OSC/TextDrag.m" "$sources/Layout/TextLayout.m" "$sources/Layout/TextStyle.m" \
+  -o "$test_tmp/DragTests"
+"$test_tmp/DragTests"

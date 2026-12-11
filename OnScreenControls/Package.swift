@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 import PackageDescription
 
 // FxPlug ships as an SDK outside the toolchain, so its headers come from their
@@ -7,7 +7,7 @@ import PackageDescription
 // them from its own .metal source so they compile into its default library.
 let package = Package(
     name: "OnScreenControls",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v15)],
     products: [.library(name: "OnScreenControls", type: .static, targets: ["OnScreenControls"])],
     dependencies: [.package(path: "../ControlGeometry"), .package(path: "../RenderSupport")],
     targets: [.target(

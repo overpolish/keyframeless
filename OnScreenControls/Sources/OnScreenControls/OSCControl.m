@@ -3,17 +3,17 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "OSCControl.h"
+#import "OSCControl_Private.h"
 
-#import "ControlGeometry.h"
-#import "OSCBoxDrawing.h"
+#import "OSCDrawing.h"
 #import "OSCTokens.h"
 #import "RSMetal.h"
 
-// Control callbacks arrive on several threads, so the state is atomic.
+// Control callbacks arrive on several threads, so the state is atomic. Targets
+// are part and handle together (OSCTarget).
 @interface OSCControl ()
-@property(atomic) NSInteger hoveredPart;
-@property(atomic) NSInteger draggedPart;
+@property(atomic) NSInteger hoveredTarget;
+@property(atomic) NSInteger draggedTarget;
 @property(atomic) CGPoint pressPoint;
 @end
 
@@ -34,16 +34,16 @@
   return 0;
 }
 
-- (BOOL)beginDragOfPart:(NSInteger)part atTime:(CMTime)time {
+- (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
   return NO;
 }
 
-- (BOOL)dragPart:(NSInteger)part by:(CGPoint)delta frame:(CGSize)frame atTime:(CMTime)time {
+- (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time {
   return NO;
 }
 
-- (NSString *)undoNameForPart:(NSInteger)part {
-  return @"Move";
+- (NSString *)undoNameForDrag:(OSCDrag)drag {
+  return drag.handle == OSCHandleBody ? @"Move" : @"Resize";
 }
 
 #pragma mark - Host geometry
@@ -85,24 +85,6 @@
   return [[self oscAPI] backingScaleFactor] ?: 1;
 }
 
-// The subclass's boxes at `time` with the margin added on screen, so it looks
-// the same at any zoom or layer scale.
-- (NSUInteger)framedBoxes:(OSCBox *)boxes atTime:(CMTime)time frame:(CGSize *)frame {
-  *frame = [self frameSize];
-  if (frame->width <= 0 || frame->height <= 0) return 0;
-  NSUInteger count = MIN([self boxes:boxes capacity:OSCMaximumBoxes atTime:time], (NSUInteger)OSCMaximumBoxes);
-  CGFloat margin = OSCMargin * [self screenScale];
-  for (NSUInteger i = 0; i < count; ++i) {
-    CGRect rect = boxes[i].rect;
-    if (CGRectIsNull(rect) || CGRectIsEmpty(rect)) continue;
-    CGPoint origin = [self canvasFromFrame:rect.origin frame:*frame];
-    CGPoint right = [self canvasFromFrame:CGPointMake(CGRectGetMaxX(rect), CGRectGetMinY(rect)) frame:*frame];
-    CGPoint top = [self canvasFromFrame:CGPointMake(CGRectGetMinX(rect), CGRectGetMaxY(rect)) frame:*frame];
-    boxes[i].rect = ControlRectWithScreenMargin(rect, origin, right, top, margin);
-  }
-  return count;
-}
-
 #pragma mark - Drawing
 
 - (void)drawOSCWithWidth:(NSInteger)width
@@ -113,61 +95,63 @@
   RSMetal *metal = [RSMetal metalForRegistryID:destinationImage.deviceRegistryID];
   id<MTLTexture> texture = metal ? [destinationImage metalTextureForDevice:metal.device] : nil;
   if (!texture) return;
-  OSCBox boxes[OSCMaximumBoxes];
-  CGSize frame;
-  NSUInteger count = [self framedBoxes:boxes atTime:time frame:&frame];
-  OSCBoxShape shapes[OSCMaximumBoxes];
-  NSUInteger drawn = 0;
+  OSCLayout layout;
+  [self layout:&layout atTime:time];
   float scale = (float)[self screenScale];
   // Pressing keeps the active colour, so a drag changes only the cursor.
-  NSInteger active = self.draggedPart ?: self.hoveredPart;
-  for (NSUInteger i = 0; i < count; ++i) {
-    CGRect rect = boxes[i].rect;
-    if (CGRectIsNull(rect) || CGRectIsEmpty(rect)) continue;
-    OSCBoxShape *shape = &shapes[drawn++];
-    CGPoint corners[4] = {{CGRectGetMinX(rect), CGRectGetMinY(rect)}, {CGRectGetMaxX(rect), CGRectGetMinY(rect)},
-                          {CGRectGetMaxX(rect), CGRectGetMaxY(rect)}, {CGRectGetMinX(rect), CGRectGetMaxY(rect)}};
-    for (int c = 0; c < 4; ++c) {
-      CGPoint canvas = [self canvasFromFrame:corners[c] frame:frame];
-      shape->corners[c] = (simd_float2){(float)canvas.x, (float)canvas.y};
-    }
+  NSInteger active = self.draggedTarget ?: self.hoveredTarget;
+  OSCBoxShape boxes[OSCMaximumBoxes];
+  for (NSUInteger b = 0; b < layout.boxCount; ++b) {
+    OSCBoxShape *shape = &boxes[b];
+    for (int c = 0; c < 4; ++c)
+      shape->corners[c] = (simd_float2){(float)layout.corners[b][c].x, (float)layout.corners[b][c].y};
     shape->lineWidth = OSCLineWidth * scale;
     shape->edgeWidth = OSCEdgeWidth * scale;
-    shape->cornerRadius = OSCCornerRadius * scale;
+    shape->cornerRadius = layout.boxes[b].handles & OSCHandlesCorners ? 0 : OSCCornerRadius * scale;
     shape->edgeColour = OSCEdgeColour;
-    shape->lineColour = boxes[i].part == active ? OSCActiveColour : OSCLineColour;
+    BOOL body = active == OSCTarget(layout.boxes[b].part, OSCHandleBody);
+    shape->lineColour = body ? OSCActiveColour : OSCLineColour;
   }
-  OSCDrawBoxes(metal, texture, shapes, drawn);
+  OSCHandleShape handles[OSCMaximumHandles];
+  for (NSUInteger h = 0; h < layout.handleCount; ++h) {
+    const OSCPlacedHandle *placed = &layout.handles[h];
+    handles[h] = (OSCHandleShape){
+        .centre = {(float)placed->centre.x, (float)placed->centre.y},
+        .axis = {(float)placed->axis.x, (float)placed->axis.y},
+        .length = (float)placed->length,
+        .thickness = (float)placed->thickness,
+        .edgeWidth = OSCEdgeWidth * scale,
+        .fillColour = placed->target == active ? OSCActiveColour : OSCLineColour,
+        .edgeColour = OSCEdgeColour,
+    };
+  }
+  OSCDrawControls(metal, texture, boxes, layout.boxCount, handles, layout.handleCount);
 }
 
 #pragma mark - Pointer
-
-// The topmost box under the pointer, the last one listed.
-- (NSInteger)partAtCanvasX:(double)x y:(double)y atTime:(CMTime)time {
-  OSCBox boxes[OSCMaximumBoxes];
-  CGSize frame;
-  NSUInteger count = [self framedBoxes:boxes atTime:time frame:&frame];
-  if (!count) return OSCPartNone;
-  CGPoint point = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
-  for (NSUInteger i = count; i-- > 0;)
-    if (!CGRectIsNull(boxes[i].rect) && CGRectContainsPoint(boxes[i].rect, point)) return boxes[i].part;
-  return OSCPartNone;
-}
 
 - (void)hitTestOSCAtMousePositionX:(double)x
                     mousePositionY:(double)y
                         activePart:(NSInteger *)activePart
                             atTime:(CMTime)time {
-  *activePart = [self partAtCanvasX:x y:y atTime:time];
+  *activePart = [self targetAtCanvas:CGPointMake(x, y) atTime:time];
 }
 
 // The host draws only when a callback asks for it (docs/host/on-screen-controls.md),
-// so a change of hovered part forces an update and nothing else does.
-- (void)hoverPart:(NSInteger)part forceUpdate:(BOOL *)forceUpdate {
-  [[self oscAPI] setCursor:part != OSCPartNone ? NSCursor.openHandCursor : NSCursor.arrowCursor];
-  if (self.hoveredPart == part) return;
-  self.hoveredPart = part;
+// so a change of hovered target forces an update and nothing else does.
+- (void)hoverTarget:(NSInteger)target forceUpdate:(BOOL *)forceUpdate atTime:(CMTime)time {
+  [[self oscAPI] setCursor:[self cursorForTarget:target pressed:NO atTime:time]];
+  if (self.hoveredTarget == target) return;
+  self.hoveredTarget = target;
   *forceUpdate = YES;
+}
+
+- (OSCDrag)dragOfTarget:(NSInteger)target
+               atCanvas:(CGPoint)canvas
+                  frame:(CGSize)frame
+              modifiers:(FxModifierKeys)modifiers {
+  CGPoint point = [self frameFromCanvas:canvas frame:frame];
+  return (OSCDrag){OSCTargetPart(target), OSCTargetHandle(target), self.pressPoint, point, frame, modifiers};
 }
 
 - (void)mouseDownAtPositionX:(double)x
@@ -177,12 +161,13 @@
                  forceUpdate:(BOOL *)forceUpdate
                       atTime:(CMTime)time {
   CGSize frame = [self frameSize];
-  if (activePart == OSCPartNone || frame.width <= 0 || frame.height <= 0 ||
-      ![self beginDragOfPart:activePart atTime:time])
-    return;
+  if (activePart == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
   self.pressPoint = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
-  self.draggedPart = activePart;
-  [[self oscAPI] setCursor:NSCursor.closedHandCursor];
+  if (![self beginDrag:[self dragOfTarget:activePart atCanvas:CGPointMake(x, y) frame:frame modifiers:modifiers]
+                atTime:time])
+    return;
+  self.draggedTarget = activePart;
+  [[self oscAPI] setCursor:[self cursorForTarget:activePart pressed:YES atTime:time]];
   *forceUpdate = YES;
 }
 
@@ -195,15 +180,15 @@
                       modifiers:(FxModifierKeys)modifiers
                     forceUpdate:(BOOL *)forceUpdate
                          atTime:(CMTime)time {
-  NSInteger part = self.draggedPart;
+  NSInteger target = self.draggedTarget;
   CGSize frame = [self frameSize];
-  if (part == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
-  CGPoint point = [self frameFromCanvas:CGPointMake(x, y) frame:frame], press = self.pressPoint;
+  if (target == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
+  OSCDrag drag = [self dragOfTarget:target atCanvas:CGPointMake(x, y) frame:frame modifiers:modifiers];
   id<FxUndoAPI> undo = [self.apiManager apiForProtocol:@protocol(FxUndoAPI)];
-  BOOL grouped = [undo startUndoGroup:[self undoNameForPart:part]];
+  BOOL grouped = [undo startUndoGroup:[self undoNameForDrag:drag]];
   BOOL wrote = NO;
   @try {
-    wrote = [self dragPart:part by:CGPointMake(point.x - press.x, point.y - press.y) frame:frame atTime:time];
+    wrote = [self continueDrag:drag atTime:time];
   } @finally {
     if (grouped) [undo endUndoGroup];
   }
@@ -216,10 +201,10 @@
                  modifiers:(FxModifierKeys)modifiers
                forceUpdate:(BOOL *)forceUpdate
                     atTime:(CMTime)time {
-  if (self.draggedPart == OSCPartNone) return;
-  self.draggedPart = OSCPartNone;
-  self.hoveredPart = activePart;
-  [[self oscAPI] setCursor:activePart != OSCPartNone ? NSCursor.openHandCursor : NSCursor.arrowCursor];
+  if (self.draggedTarget == OSCPartNone) return;
+  self.draggedTarget = OSCPartNone;
+  self.hoveredTarget = activePart;
+  [[self oscAPI] setCursor:[self cursorForTarget:activePart pressed:NO atTime:time]];
   *forceUpdate = YES;
 }
 
@@ -229,7 +214,7 @@
                     modifiers:(FxModifierKeys)modifiers
                   forceUpdate:(BOOL *)forceUpdate
                        atTime:(CMTime)time {
-  [self hoverPart:activePart forceUpdate:forceUpdate];
+  [self hoverTarget:activePart forceUpdate:forceUpdate atTime:time];
 }
 
 - (void)mouseExitedAtPositionX:(double)x
@@ -237,7 +222,7 @@
                      modifiers:(FxModifierKeys)modifiers
                    forceUpdate:(BOOL *)forceUpdate
                         atTime:(CMTime)time {
-  [self hoverPart:OSCPartNone forceUpdate:forceUpdate];
+  [self hoverTarget:OSCPartNone forceUpdate:forceUpdate atTime:time];
 }
 
 #pragma mark - Keys

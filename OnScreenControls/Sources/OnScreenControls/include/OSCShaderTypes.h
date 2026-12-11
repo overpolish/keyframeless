@@ -19,3 +19,17 @@ typedef struct {
   simd_float4 lineColour;
   simd_float4 edgeColour;
 } OSCBoxShape;
+
+// A handle as the control's shader draws it: a capsule `length` long along
+// the unit vector `axis` and `thickness` across, centred on `centre`, all in
+// canvas pixels. A disc has `length` equal to `thickness`. Colours are
+// straight alpha.
+typedef struct {
+  simd_float2 centre;
+  simd_float2 axis;
+  float length;
+  float thickness;
+  float edgeWidth; // The dark edge outside the fill.
+  simd_float4 fillColour;
+  simd_float4 edgeColour;
+} OSCHandleShape;

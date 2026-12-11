@@ -34,6 +34,16 @@ void ControlCoveringQuad(const CGPoint corners[4], CGFloat reach, CGSize surface
 // nothing is returned unchanged.
 CGRect ControlRectWithScreenMargin(CGRect rect, CGPoint origin, CGPoint right, CGPoint top, CGFloat margin);
 
+// Signed distance from `point` to a capsule centred on `centre`: a stadium
+// `length` long end to end along the unit vector `axis` and `thickness`
+// across, with round ends. Negative inside. With `length` equal to
+// `thickness` it is a disc.
+CGFloat ControlCapsuleDistance(CGPoint point, CGPoint centre, CGPoint axis, CGFloat length, CGFloat thickness);
+
+// Which of eight compass directions `direction` points nearest: 0 is +x, and
+// they run anticlockwise, so 2 is +y, 4 is -x and 6 is -y. A zero vector is 0.
+int ControlCompassPoint(CGPoint direction);
+
 #ifdef __cplusplus
 }
 #endif

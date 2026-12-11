@@ -7,7 +7,7 @@
 
 #import <FxPlug/FxPlugSDK.h>
 
-#import "TextStyle.h"
+#import "TextLayout.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -18,10 +18,10 @@ NS_ASSUME_NONNULL_BEGIN
 // Reads the parameters at `time`; nil when the host cannot supply them.
 + (nullable instancetype)stateFromAPIManager:(id<PROAPIAccessing>)apiManager atTime:(CMTime)time;
 + (nullable instancetype)stateWithData:(NSData *)data;
-- (instancetype)initWithText:(NSString *)text style:(TextStyle *)style position:(CGPoint)position;
+- (instancetype)initWithText:(NSString *)text style:(TextStyle *)style placement:(TextPlacement)placement;
 @property(nonatomic, readonly, copy) NSString *text;
 @property(nonatomic, readonly) TextStyle *style;
-@property(nonatomic, readonly) CGPoint position;
+@property(nonatomic, readonly) TextPlacement placement;
 @property(nonatomic, readonly) NSData *data;
 @end
 
