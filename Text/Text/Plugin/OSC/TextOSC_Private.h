@@ -6,6 +6,7 @@
 #pragma once
 
 #import "TextOSC.h"
+#import "TextOSCHover.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -13,10 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 // threads, so it is atomic.
 @interface TextOSC ()
 @property(nonatomic, weak, readonly) id<PROAPIAccessing> apiManager;
-// The pointer rests over the box, so it wears the hover band, which a drag
-// keeps. `hoverStarted` is the system uptime the band began growing at.
-@property(atomic) BOOL hovered;
-@property(atomic) NSTimeInterval hoverStarted;
+// Whether the pointer rests on the box and how far its band is shown; a drag
+// shows it in full.
+@property(atomic) TextOSCHover hover;
 @property(atomic) BOOL dragging;
 @property(atomic) CGPoint pressPoint, pressPosition;
 @end
