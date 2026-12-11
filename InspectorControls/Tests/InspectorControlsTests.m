@@ -402,10 +402,10 @@ int main(void) {
     ICTestEditorField *styled = [ICTestEditorField valueField];
     styled.testEditor = [NSTextView new];
     [styled styleFieldEditor];
-    assertRGB(styled.testEditor.insertionPointColor, 0x5B/255.0, 0x5C/255.0,
-              0xE9/255.0, 1, 1e-6);
+    assertRGB(styled.testEditor.insertionPointColor, 0x5B/255.0, 0x5B/255.0,
+              0xEA/255.0, 1, 1e-6);
     assertRGB(styled.testEditor.selectedTextAttributes[NSBackgroundColorAttributeName],
-              0x5B/255.0, 0x5C/255.0, 0xE9/255.0, 0.3, 1e-6);
+              0x5B/255.0, 0x5B/255.0, 0xEA/255.0, 0.3, 1e-6);
 
     [row removeFromSuperview];
     row = nil;

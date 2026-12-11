@@ -3,6 +3,7 @@
 #import "InspectorTokens.h"
 
 #import <assert.h>
+#import <math.h>
 #import <stdio.h>
 
 static ICChoiceRow *AlignmentRow(void) {
@@ -29,8 +30,29 @@ static void testGroupsShowTheirOptions(void) {
   assert([[row.groups[0] toolTipForSegment:2] isEqualToString:@"Right"]);
   assert([[row.groups[1] imageForSegment:1].accessibilityDescription isEqualToString:@"Bottom"]);
   assert([row selectedIndexInGroup:0] == -1 && [row selectedIndexInGroup:5] == -1);
-  for (NSSegmentedControl *group in row.groups)
-    assert([group.selectedSegmentBezelColor isEqual:ICInspectorTokens.accentMatchingHost]);
+}
+
+// A chosen icon shows in the host's accent as drawn in a dark inspector: the
+// bezel colour makes up for AppKit lightening it, which a change in macOS
+// could undo.
+static void testChoiceDrawsInTheHostAccent(void) {
+  ICChoiceRow *row = AlignmentRow();
+  [row selectIndex:0 inGroup:0];
+  NSSegmentedControl *control = row.groups[0];
+  NSView *host = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(control.frame) + 10, NSHeight(control.frame) + 10)];
+  host.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+  [host addSubview:control];
+  control.frameOrigin = NSMakePoint(5, 5);
+  NSBitmapImageRep *drawn = [host bitmapImageRepForCachingDisplayInRect:host.bounds];
+  [host cacheDisplayInRect:host.bounds toBitmapImageRep:drawn];
+  drawn = [drawn bitmapImageRepByConvertingToColorSpace:NSColorSpace.sRGBColorSpace
+                                        renderingIntent:NSColorRenderingIntentDefault];
+  // Inside the first segment's bezel, clear of its icon.
+  NSColor *bezel = [drawn colorAtX:(NSInteger)(8 * drawn.pixelsWide / NSWidth(host.bounds)) y:drawn.pixelsHigh / 2];
+  NSColor *accent = ICInspectorTokens.accentMatchingHost;
+  assert(fabs(bezel.redComponent - accent.redComponent) * 255 <= 2);
+  assert(fabs(bezel.greenComponent - accent.greenComponent) * 255 <= 2);
+  assert(fabs(bezel.blueComponent - accent.blueComponent) * 255 <= 2);
 }
 
 // A pick reports its group and index; showing a choice from the host does
@@ -74,6 +96,7 @@ int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
     testGroupsShowTheirOptions();
+    testChoiceDrawsInTheHostAccent();
     testPicksReportAndRefreshesDoNot();
     testEnabledState();
     testLayoutKeepsToTheValueColumn();

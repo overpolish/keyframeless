@@ -16,8 +16,13 @@
 + (NSColor *)disabledTextColor { return [NSColor colorWithSRGBRed:82.0/255 green:82.0/255 blue:82.0/255 alpha:1]; }
 + (NSColor *)valueColor { return [NSColor colorWithWhite:0.839 alpha:1]; }
 + (NSColor *)accentMatchingHost {
-  // Ported from NSColor+KKColors: Motion and FCP use the same accent.
-  return [NSColor colorWithSRGBRed:0x5B/255.0 green:0x5C/255.0 blue:0xE9/255.0 alpha:1];
+  // Motion and FCP use the same accent; measured from FCP 13.0's inspector.
+  return [NSColor colorWithSRGBRed:0x5B/255.0 green:0x5B/255.0 blue:0xEA/255.0 alpha:1];
+}
++ (NSColor *)selectedSegmentBezelColor {
+  // AppKit lightens a selected segment's bezel when it draws it, so this is
+  // the colour that comes out as accentMatchingHost in a dark inspector.
+  return [NSColor colorWithSRGBRed:0x55/255.0 green:0x57/255.0 blue:0xEA/255.0 alpha:1];
 }
 // Kept beside the host accent so the two identity colours are read together.
 + (NSColor *)brandAmber {

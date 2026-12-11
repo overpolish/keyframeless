@@ -34,3 +34,9 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) exports FCPXML with a font picke
 
 Text's alignment and anchor are hidden whole numbers (`kFxParameterFlag_HIDDEN` int sliders) edited the same way. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11); a hand-written FCPXML setting Alignment (ID 10) and Anchor (ID 11) to 2, with Line Spacing and Tracking, imported as right-aligned, bottom-anchored text.
 
+## The host's accent
+
+Final Cut Pro marks a chosen control in its own accent, `#5B5BEA` in sRGB, whatever accent the user picked for macOS. A plugin's view that should match it sets that colour itself (`ICInspectorTokens.accentMatchingHost`). AppKit lightens a selected `NSSegmentedControl` segment's bezel as it draws it: `#5B5CE9` came out as `#6061EA` offscreen in dark appearance and was seen as `#5F60EA` in FCP, so the segment's bezel colour is `#5557EA`, which draws as `#5A5BEA` (`selectedSegmentBezelColor`).
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), FCP's accent and the alignment row's chosen segment read with a colour picker by the maintainer; the lightening and the compensating colour measured by rendering the control offscreen (`ChoiceRowTests.m`).
+
