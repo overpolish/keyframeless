@@ -5,25 +5,13 @@
 
 #import "TextPlugin.h"
 
-#import <Metal/Metal.h>
+#import "TextParameters.h"
+#import "TextRenderer.h"
 
-// The host names the GPU for each tile by registry ID, and creating a command
-// queue per frame is wasteful, so one queue is kept per device.
-static id<MTLCommandQueue> TextCommandQueue(uint64_t registryID) {
-  static NSMutableDictionary<NSNumber *, id<MTLCommandQueue>> *queues;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ queues = [NSMutableDictionary dictionary]; });
-  @synchronized(queues) {
-    id<MTLCommandQueue> queue = queues[@(registryID)];
-    if (queue) return queue;
-    for (id<MTLDevice> device in MTLCopyAllDevices()) {
-      if (device.registryID != registryID) continue;
-      queue = [device newCommandQueue];
-      if (queue) queues[@(registryID)] = queue;
-      return queue;
-    }
-    return nil;
-  }
+static NSError *TextPluginError(NSString *description) {
+  return [NSError errorWithDomain:FxPlugErrorDomain
+                             code:kFxError_APIUnavailable
+                         userInfo:@{NSLocalizedDescriptionKey : description}];
 }
 
 @implementation TextPlugin {
@@ -45,14 +33,30 @@ static id<MTLCommandQueue> TextCommandQueue(uint64_t registryID) {
 }
 
 - (BOOL)addParametersWithError:(NSError **)error {
-  return YES;
+  id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
+  if (!creation) {
+    if (error) *error = TextPluginError(@"The host offers no parameter creation API.");
+    return NO;
+  }
+  return [creation addStringParameterWithName:@"Text"
+                                  parameterID:TextParameterString
+                                 defaultValue:@"Text"
+                               parameterFlags:kFxParameterFlag_DEFAULT];
 }
 
+// The render runs where parameters cannot be read, so the state carries the
+// string as UTF-8.
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel
               error:(NSError **)error {
-  *pluginState = [NSData data];
+  id<FxParameterRetrievalAPI_v6> retrieval = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+  NSString *text = nil;
+  if (!retrieval || ![retrieval getStringParameterValue:&text fromParameter:TextParameterString]) {
+    if (error) *error = TextPluginError(@"The text parameter could not be read.");
+    return NO;
+  }
+  *pluginState = [text ?: @"" dataUsingEncoding:NSUTF8StringEncoding];
   return YES;
 }
 
@@ -80,33 +84,13 @@ static id<MTLCommandQueue> TextCommandQueue(uint64_t registryID) {
   return YES;
 }
 
-// The host hands over a tile whose previous contents are undefined, so even
-// an empty frame has to be cleared to transparent.
 - (BOOL)renderDestinationImage:(FxImageTile *)destinationImage
                   sourceImages:(NSArray<FxImageTile *> *)sourceImages
                    pluginState:(NSData *)pluginState
                         atTime:(CMTime)renderTime
                          error:(NSError **)outError {
-  id<MTLCommandQueue> queue = TextCommandQueue(destinationImage.deviceRegistryID);
-  id<MTLTexture> output = [destinationImage metalTextureForDevice:queue.device];
-  id<MTLCommandBuffer> buffer = [queue commandBuffer];
-  if (!output || !buffer) {
-    if (outError)
-      *outError = [NSError errorWithDomain:FxPlugErrorDomain
-                                      code:kFxError_InvalidParameter
-                                  userInfo:@{NSLocalizedDescriptionKey : @"No Metal device for the output tile."}];
-    return NO;
-  }
-  buffer.label = @"Text Render";
-  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
-  pass.colorAttachments[0].texture = output;
-  pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-  pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-  pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0);
-  [[buffer renderCommandEncoderWithDescriptor:pass] endEncoding];
-  [buffer commit];
-  [buffer waitUntilCompleted];
-  return buffer.status == MTLCommandBufferStatusCompleted;
+  NSString *text = pluginState ? [[NSString alloc] initWithData:pluginState encoding:NSUTF8StringEncoding] : @"";
+  return TextRenderTile(text ?: @"", destinationImage, outError);
 }
 
 @end

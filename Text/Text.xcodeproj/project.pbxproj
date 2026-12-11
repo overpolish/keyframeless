@@ -54,36 +54,37 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		D10000000000000000000006 /* Exceptions for "Text" folder in "Wrapper Application" target */ = {
+		D10000000000000000000006 /* Exceptions for "Text/Wrapper Application" folder in "Wrapper Application" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				"/Localized: Plugin/InfoPlist.strings",
-				Plugin/Core/main.m,
-				Plugin/Core/TextPlugin.m,
-				Plugin/Info.plist,
-				"Wrapper Application/Info.plist",
+				Info.plist,
 			);
 			target = D10000000000000000000010 /* Wrapper Application */;
 		};
-		D10000000000000000000007 /* Exceptions for "Text" folder in "XPC Service" target */ = {
+		D10000000000000000000007 /* Exceptions for "Text/Plugin" folder in "XPC Service" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Plugin/Info.plist,
-				"Wrapper Application/Info.plist",
-				"Wrapper Application/main.m",
+				Info.plist,
 			);
 			target = D10000000000000000000011 /* XPC Service */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		D10000000000000000000005 /* Text */ = {
+		D10000000000000000000005 /* Text/Plugin */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				D10000000000000000000006 /* Exceptions for "Text" folder in "Wrapper Application" target */,
-				D10000000000000000000007 /* Exceptions for "Text" folder in "XPC Service" target */,
+				D10000000000000000000007 /* Exceptions for "Text/Plugin" folder in "XPC Service" target */,
 			);
-			path = Text;
+			path = Text/Plugin;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000008 /* Text/Wrapper Application */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D10000000000000000000006 /* Exceptions for "Text/Wrapper Application" folder in "Wrapper Application" target */,
+			);
+			path = "Text/Wrapper Application";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -116,7 +117,8 @@
 			isa = PBXGroup;
 			children = (
 				D10000000000000000000014 /* keyframeless.icon */,
-				D10000000000000000000005 /* Text */,
+				D10000000000000000000005 /* Text/Plugin */,
+				D10000000000000000000008 /* Text/Wrapper Application */,
 				D10000000000000000000004 /* Frameworks */,
 				D10000000000000000000003 /* Products */,
 			);
@@ -161,7 +163,7 @@
 				D10000000000000000000031 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				D10000000000000000000005 /* Text */,
+				D10000000000000000000008 /* Text/Wrapper Application */,
 			);
 			name = "Wrapper Application";
 			packageProductDependencies = (
@@ -186,7 +188,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				D10000000000000000000005 /* Text */,
+				D10000000000000000000005 /* Text/Plugin */,
 			);
 			name = "XPC Service";
 			packageProductDependencies = (

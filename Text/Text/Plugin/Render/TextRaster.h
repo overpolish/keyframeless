@@ -1,0 +1,21 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#pragma once
+
+#import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+// Draws `text` for one output tile into a premultiplied RGBA8 buffer whose
+// first row is the tile's top edge, which is the row order Metal textures use.
+// `image` and `tile` are in the host's pixel space, y up, where `image` is the
+// whole frame and `tile` the part of it the buffer covers. Every tile of a
+// frame draws the same layout, so tiles join without seams. The buffer is
+// cleared first, so empty text yields a transparent tile.
+BOOL TextRasterizeTile(NSString *text, CGRect image, CGRect tile, void *pixels, size_t bytesPerRow);
+
+NS_ASSUME_NONNULL_END
