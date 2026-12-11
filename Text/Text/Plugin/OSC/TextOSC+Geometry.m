@@ -6,13 +6,8 @@
 #import "TextOSC_Private.h"
 
 #import "TextLayout.h"
+#import "TextOSCTokens.h"
 #import "TextParameters.h"
-
-// Space between the text and the box, in screen points. The host shows the
-// picture a render behind the control while the canvas zooms
-// (docs/host/rendering.md), so a box that hugs the glyphs lets an edge such
-// as a T's bar cross the line until the render catches up.
-static const CGFloat TextOSCPadding = 6;
 
 @implementation TextOSC (Geometry)
 
@@ -78,8 +73,8 @@ static const CGFloat TextOSCPadding = 6;
   CGFloat across = hypot(right.x - origin.x, right.y - origin.y) / CGRectGetWidth(box);
   CGFloat up = hypot(top.x - origin.x, top.y - origin.y) / CGRectGetHeight(box);
   if (across <= 0 || up <= 0) return box;
-  CGFloat padding = TextOSCPadding * ([[self oscAPI] backingScaleFactor] ?: 1);
-  return CGRectInset(box, -padding / across, -padding / up);
+  CGFloat margin = TextOSCMargin * ([[self oscAPI] backingScaleFactor] ?: 1);
+  return CGRectInset(box, -margin / across, -margin / up);
 }
 
 @end

@@ -57,14 +57,14 @@ fragment half4 textControlBox(TextVertexOut in [[stage_in]], constant TextContro
   float radius = min(box.cornerRadius, min(extent.x, extent.y));
   float distance = abs(roundedBoxDistance(local, extent, radius));
   float core = box.lineWidth * 0.5;
-  float edge = clamp(core + box.haloWidth - distance + 0.5, 0.0, 1.0);
-  if (edge <= 0.0) discard_fragment();
+  float coverage = clamp(core + box.edgeWidth - distance + 0.5, 0.0, 1.0);
+  if (coverage <= 0.0) discard_fragment();
   // The line over its dark edge, the whole faded by the edge's coverage. The
   // host composites the control's pixels as straight alpha
   // (docs/host/on-screen-controls.md), so the colour is returned
   // unpremultiplied.
   float line = clamp(core - distance + 0.5, 0.0, 1.0) * box.lineColour.a;
-  float alpha = line + box.haloColour.a * (1.0 - line);
-  float3 colour = (box.lineColour.rgb * line + box.haloColour.rgb * box.haloColour.a * (1.0 - line)) / max(alpha, 1e-6);
-  return half4(half3(colour), half(alpha * edge));
+  float alpha = line + box.edgeColour.a * (1.0 - line);
+  float3 colour = (box.lineColour.rgb * line + box.edgeColour.rgb * box.edgeColour.a * (1.0 - line)) / max(alpha, 1e-6);
+  return half4(half3(colour), half(alpha * coverage));
 }

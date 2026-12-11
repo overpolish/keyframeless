@@ -57,13 +57,13 @@ static TextControlBox Box(void) {
   return (TextControlBox){
       .corners = {{16, 16}, {48, 16}, {48, 48}, {16, 48}},
       .lineWidth = 2,
-      .haloWidth = 2,
+      .edgeWidth = 2,
       .lineColour = {1, 1, 1, 1},
-      .haloColour = {0, 0, 0, 0.45f},
+      .edgeColour = {0, 0, 0, 0.45f},
   };
 }
 
-// The halo is one band: a pixel off a corner is no darker than one off the
+// The dark edge is one band: a pixel off a corner is no darker than one off the
 // middle of a side. Overlapping translucent strokes doubled it at the corners.
 static void testCornersAreNoDarkerThanSides(id<MTLDevice> device, id<MTLLibrary> library) {
   uint8_t *pixels = DrawBox(device, library, Box());
@@ -124,8 +124,8 @@ static void testTurnedBoxKeepsItsSides(id<MTLDevice> device, id<MTLLibrary> libr
 // colours faint.
 static void testEdgesKeepTheirColourInStraightAlpha(id<MTLDevice> device, id<MTLLibrary> library) {
   TextControlBox box = Box();
-  box.haloWidth = 2.6f;
-  box.haloColour = (simd_float4){1, 1, 1, 0.5f};
+  box.edgeWidth = 2.6f;
+  box.edgeColour = (simd_float4){1, 1, 1, 0.5f};
   uint8_t *pixels = DrawBox(device, library, box);
   int partial = 0;
   for (int y = 0; y < 16; y++) {

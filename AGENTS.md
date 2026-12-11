@@ -38,6 +38,7 @@
 - Use tokens for type, colour, heights, icon sizes, spacing and radii. Name spacing by what it separates: inline between things read as one (an icon and its label), separate between neighbours that stand on their own, group between titled groups of rows, inset between a box's edge and its content. A role without a token gets one when it appears, instead of a raw number. A value only one feature needs, such as a column width, stays in that feature.
 - No ellipses in labels, buttons, menu items, or status and loading text; truncated content may still use one. Text buttons carry no icon. A row's description is optional, at most ten words, and does not repeat the label. Use switches for settings that apply immediately and checkboxes for selection.
 - A preview shows what the renderer draws. Do not add a second drawing path for previews: the extension's caption preview uses the Text engine.
+- On-screen controls take every size and colour from tokens named by role (`Text/Text/Plugin/OSC/TextOSCTokens.h`), in screen points and straight-alpha sRGB. A new role gets a token there, not a literal in drawing code; the tokens move to a shared package when a second plugin draws controls.
 
 # Vocabulary
 

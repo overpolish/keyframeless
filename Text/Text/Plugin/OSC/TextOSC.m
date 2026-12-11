@@ -5,25 +5,12 @@
 
 #import "TextOSC_Private.h"
 
-#import <simd/simd.h>
-
 #import "TextMetal.h"
+#import "TextOSCTokens.h"
 #import "TextParameters.h"
 #import "TextShaderTypes.h"
 
 enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
-
-// Outline widths in screen points: a light line with a dark halo beyond it on
-// each side keeps the box readable over any footage. The corners are slightly
-// rounded.
-static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1, TextOSCCornerRadius = 4;
-
-// The line's colour while the pointer rests on the box or drags it: the
-// Keyframeless orange of the icon, #FF5000, which marks what is being edited.
-// A state change rather than an animation, because the host redraws the
-// control only on pointer events (docs/host/on-screen-controls.md).
-static const simd_float4 TextOSCLineColour = {1, 1, 1, 1};
-static const simd_float4 TextOSCHoverLineColour = {1, 80 / 255.0f, 0, 1};
 
 @implementation TextOSC
 
@@ -71,11 +58,11 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   }
   float scale = (float)([[self oscAPI] backingScaleFactor] ?: 1);
   shape->lineWidth = TextOSCLineWidth * scale;
-  shape->haloWidth = TextOSCHaloWidth * scale;
+  shape->edgeWidth = TextOSCEdgeWidth * scale;
   shape->cornerRadius = TextOSCCornerRadius * scale;
-  shape->haloColour = (simd_float4){0, 0, 0, 0.45f};
-  // Pressing keeps the hover colour, so a drag changes only the cursor.
-  shape->lineColour = self.hovered || self.dragging ? TextOSCHoverLineColour : TextOSCLineColour;
+  shape->edgeColour = TextOSCEdgeColour;
+  // Pressing keeps the active colour, so a drag changes only the cursor.
+  shape->lineColour = self.hovered || self.dragging ? TextOSCActiveColour : TextOSCLineColour;
   return YES;
 }
 
@@ -98,7 +85,7 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   float quad[12];
   BOOL visible = [self shape:&shape atTime:time];
   if (visible)
-    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + shape.haloWidth + 1, surface, quad);
+    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + shape.edgeWidth + 1, surface, quad);
 
   id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   buffer.label = @"Text On-Screen Control";
