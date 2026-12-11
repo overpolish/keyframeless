@@ -8,9 +8,11 @@ Verified: MagicMove in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1.
 
 ## Canvas space is the drawing surface's pixels
 
-A control that answers `drawingCoordinates` with `kFxDrawingCoordinates_CANVAS` receives pointer positions in canvas space, and draws into `destinationImage`. Canvas coordinates are the pixels of that image's surface, not the `width` and `height` the draw call passes, so lay geometry out on the texture's (or IOSurface's) size. Canvas y increases upwards, and the texture's first row is its bottom, so canvas y = 0 is normalized device y = +1 in a Metal pass: `ndc = (2x / width - 1, 1 - 2y / height)`.
+A control that answers `drawingCoordinates` with `kFxDrawingCoordinates_CANVAS` receives pointer positions in canvas space, and draws into `destinationImage`. Canvas coordinates are the pixels of that image's surface, not the `width` and `height` the draw call passes, so lay geometry out on the texture's (or IOSurface's) size. Canvas y increases upwards, and the texture's first row is its bottom, so canvas y = 0 is normalized device y = +1 in a Metal pass: `ndc = (2x / width - 1, 1 - 2y / height)`. It follows that a fragment shader's `[[position]]` is the fragment's canvas position, which lets a control measure distances to its geometry in the shader.
 
 Verified: MagicMove's box, handles and rings tracked the image in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1 with this mapping (`RSOSCMetalPoint` in `RenderSupport` on the `magicmove-next` branch). Line widths given in screen points need `backingScaleFactor` to become surface pixels; from the SDK, `FxOnScreenControlAPI_v3`.
+
+Unverified: that `[[position]]` equals canvas position. Text's box outline is drawn that way, so the outline sitting exactly on the text in Motion confirms it.
 
 ## Object space is the frame normalized
 

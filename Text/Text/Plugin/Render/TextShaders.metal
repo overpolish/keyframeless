@@ -6,6 +6,8 @@
 #include <metal_stdlib>
 using namespace metal;
 
+#include "TextShaderTypes.h"
+
 struct TextVertexOut {
   float4 position [[position]];
 };
@@ -24,12 +26,31 @@ fragment half4 textFragment(TextVertexOut in [[stage_in]],
 }
 
 // On-screen control geometry arrives already in normalized device
-// coordinates, one solid colour per draw.
+// coordinates.
 vertex TextVertexOut textControlVertex(uint vertexID [[vertex_id]],
                                        constant float2 *positions [[buffer(0)]]) {
   return {float4(positions[vertexID], 0.0, 1.0)};
 }
 
-fragment half4 textControlFragment(constant float4 &colour [[buffer(0)]]) {
-  return half4(colour);
+static float distanceToSegment(float2 p, float2 a, float2 b) {
+  float2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+  return length(p - (a + ab * t));
+}
+
+// The whole outline from one quad over the box: each pixel measures its
+// distance to the nearest side, so the line and its halo are one band with
+// no seams or doubled corners where pieces of it would overlap. The texture's
+// first row is the canvas's bottom (docs/host/on-screen-controls.md), so a
+// fragment's position is its canvas position.
+fragment half4 textControlBox(TextVertexOut in [[stage_in]], constant TextControlBox &box [[buffer(0)]]) {
+  float2 p = in.position.xy;
+  float distance = INFINITY;
+  for (int i = 0; i < 4; ++i) distance = min(distance, distanceToSegment(p, box.corners[i], box.corners[(i + 1) % 4]));
+  float core = box.lineWidth * 0.5;
+  float coverage = clamp(core + box.haloWidth - distance + 0.5, 0.0, 1.0);
+  if (coverage <= 0.0) discard_fragment();
+  float4 colour = mix(box.haloColour, box.lineColour, clamp(core - distance + 0.5, 0.0, 1.0));
+  colour.a *= coverage;
+  return half4(half3(colour.rgb * colour.a), half(colour.a));
 }

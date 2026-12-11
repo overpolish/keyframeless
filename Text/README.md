@@ -25,9 +25,12 @@ Each folder is its own synchronized group in the Xcode project, bound to one tar
 
 ```sh
 Text/Tests/run.sh
+Text/Tests/run-shader.sh
 ```
 
-Lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed. The Metal passes and the control's pointer handling need the host and are checked there.
+`run.sh` lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed.
+
+`run-shader.sh` compiles the plugin's shaders and draws the on-screen control's outline on the GPU: the halo is one band, no darker at the corners than along the sides, and the line runs unbroken through the corners. The control's pointer handling needs the host and is checked there.
 
 ## Checking it in Motion
 

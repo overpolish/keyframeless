@@ -10,12 +10,13 @@
 #import "TextLayout.h"
 #import "TextMetal.h"
 #import "TextParameters.h"
+#import "TextShaderTypes.h"
 
 enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 
-// Outline widths in screen points; a dark halo under a light line keeps the
-// box readable over any footage.
-static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 3;
+// Outline widths in screen points: a light line with a dark halo beyond it on
+// each side keeps the box readable over any footage.
+static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 
 @interface TextOSC ()
 @property(atomic) BOOL dragging;
@@ -95,21 +96,22 @@ static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 3;
 
 #pragma mark - Drawing
 
-static void TextOSCAppendLine(NSMutableData *vertices, CGPoint a, CGPoint b, CGFloat width, CGSize surface) {
-  CGFloat dx = b.x - a.x, dy = b.y - a.y, length = hypot(dx, dy);
-  if (length <= 0) return;
-  // Extend each end by half the width so the corners close.
-  CGFloat ux = dx / length * width / 2, uy = dy / length * width / 2;
-  CGPoint corners[4] = {
-      {a.x - ux - uy, a.y - uy + ux}, {a.x - ux + uy, a.y - uy - ux},
-      {b.x + ux - uy, b.y + uy + ux}, {b.x + ux + uy, b.y + uy - ux}};
-  const int order[6] = {0, 1, 2, 2, 1, 3};
+// One quad, in normalized device coordinates, covering `corners` and
+// `reach` pixels around them for the shader's anti-aliased band.
+static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSize surface, float quad[12]) {
+  simd_float2 low = corners[0], high = corners[0];
+  for (int i = 1; i < 4; ++i) {
+    low = simd_min(low, corners[i]);
+    high = simd_max(high, corners[i]);
+  }
+  low -= reach;
+  high += reach;
+  const simd_float2 points[6] = {low, {high.x, low.y}, {low.x, high.y}, {low.x, high.y}, {high.x, low.y}, high};
   for (int i = 0; i < 6; ++i) {
-    CGPoint p = corners[order[i]];
-    // Canvas space is y up and the texture's first row is its bottom
-    // (docs/host/coordinates.md), so canvas y = 0 is normalized y = +1.
-    float ndc[2] = {(float)(2 * p.x / surface.width - 1), (float)(1 - 2 * p.y / surface.height)};
-    [vertices appendBytes:ndc length:sizeof(ndc)];
+    // Canvas y = 0 is the texture's first row, normalized y = +1
+    // (docs/host/on-screen-controls.md).
+    quad[i * 2] = 2 * points[i].x / (float)surface.width - 1;
+    quad[i * 2 + 1] = 1 - 2 * points[i].y / (float)surface.height;
   }
 }
 
@@ -122,7 +124,7 @@ static void TextOSCAppendLine(NSMutableData *vertices, CGPoint a, CGPoint b, CGF
   id<MTLTexture> texture = metal ? [destinationImage metalTextureForDevice:metal.device] : nil;
   id<MTLRenderPipelineState> pipeline =
       texture ? [metal pipelineWithVertex:@"textControlVertex"
-                                 fragment:@"textControlFragment"
+                                 fragment:@"textControlBox"
                                    format:texture.pixelFormat
                                   blended:YES]
               : nil;
@@ -133,24 +135,25 @@ static void TextOSCAppendLine(NSMutableData *vertices, CGPoint a, CGPoint b, CGF
   CGSize surface = CGSizeMake(texture.width, texture.height);
   CGSize frame;
   CGRect box = [self boxAtTime:time frame:&frame];
-  NSMutableData *halo = [NSMutableData data], *line = [NSMutableData data];
-  if (!CGRectIsNull(box)) {
-    CGFloat scale = [[self oscAPI] backingScaleFactor] ?: 1;
-    CGPoint corners[4] = {
-        [self canvasFromFrame:CGPointMake(CGRectGetMinX(box), CGRectGetMinY(box)) frame:frame],
-        [self canvasFromFrame:CGPointMake(CGRectGetMaxX(box), CGRectGetMinY(box)) frame:frame],
-        [self canvasFromFrame:CGPointMake(CGRectGetMaxX(box), CGRectGetMaxY(box)) frame:frame],
-        [self canvasFromFrame:CGPointMake(CGRectGetMinX(box), CGRectGetMaxY(box)) frame:frame]};
+  TextControlBox shape = {0};
+  float quad[12];
+  BOOL visible = !CGRectIsNull(box);
+  if (visible) {
+    CGPoint frameCorners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)}, {CGRectGetMaxX(box), CGRectGetMinY(box)},
+                               {CGRectGetMaxX(box), CGRectGetMaxY(box)}, {CGRectGetMinX(box), CGRectGetMaxY(box)}};
     for (int i = 0; i < 4; ++i) {
-      TextOSCAppendLine(halo, corners[i], corners[(i + 1) % 4], TextOSCHaloWidth * scale, surface);
-      TextOSCAppendLine(line, corners[i], corners[(i + 1) % 4], TextOSCLineWidth * scale, surface);
+      CGPoint canvas = [self canvasFromFrame:frameCorners[i] frame:frame];
+      shape.corners[i] = (simd_float2){(float)canvas.x, (float)canvas.y};
     }
+    float scale = (float)([[self oscAPI] backingScaleFactor] ?: 1);
+    shape.lineWidth = TextOSCLineWidth * scale;
+    shape.haloWidth = TextOSCHaloWidth * scale;
+    // The Keyframeless orange marks the box while it is the one being edited.
+    BOOL active = activePart == TextOSCPartBox || self.dragging;
+    shape.lineColour = active ? (simd_float4){1, 80 / 255.0f, 0, 1} : (simd_float4){1, 1, 1, 1};
+    shape.haloColour = (simd_float4){0, 0, 0, 0.45f};
+    TextOSCCoveringQuad(shape.corners, shape.lineWidth / 2 + shape.haloWidth + 1, surface, quad);
   }
-
-  // The Keyframeless orange marks the box while it is the one being edited.
-  BOOL active = activePart == TextOSCPartBox || self.dragging;
-  simd_float4 haloColour = {0, 0, 0, 0.45f};
-  simd_float4 lineColour = active ? (simd_float4){1, 80 / 255.0f, 0, 1} : (simd_float4){1, 1, 1, 1};
 
   id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   buffer.label = @"Text On-Screen Control";
@@ -160,14 +163,11 @@ static void TextOSCAppendLine(NSMutableData *vertices, CGPoint a, CGPoint b, CGF
   pass.colorAttachments[0].storeAction = MTLStoreActionStore;
   pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0);
   id<MTLRenderCommandEncoder> encoder = [buffer renderCommandEncoderWithDescriptor:pass];
-  [encoder setRenderPipelineState:pipeline];
-  NSData *passes[2] = {halo, line};
-  simd_float4 colours[2] = {haloColour, lineColour};
-  for (int i = 0; i < 2; ++i) {
-    if (!passes[i].length) continue;
-    [encoder setVertexBytes:passes[i].bytes length:passes[i].length atIndex:0];
-    [encoder setFragmentBytes:&colours[i] length:sizeof(colours[i]) atIndex:0];
-    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:passes[i].length / (sizeof(float) * 2)];
+  if (visible) {
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setVertexBytes:quad length:sizeof(quad) atIndex:0];
+    [encoder setFragmentBytes:&shape length:sizeof(shape) atIndex:0];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
   }
   [encoder endEncoding];
   [buffer commit];
