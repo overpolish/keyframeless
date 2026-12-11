@@ -1,0 +1,47 @@
+# On-screen controls
+
+## Declaring one
+
+An on-screen control is its own class in the plugin's XPC service, listed in `ProPlugPlugInList` with the protocol `FxOnScreenControl` and a `supportedPlugins` array naming the UUID of the plugin it draws for. The host creates it alongside the plugin. In Final Cut Pro the plugin's Motion template must also have Publish OSC on (see [registration](registration.md)).
+
+Verified: MagicMove in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1.
+
+## Canvas space is the drawing surface's pixels
+
+A control that answers `drawingCoordinates` with `kFxDrawingCoordinates_CANVAS` receives pointer positions in canvas space, and draws into `destinationImage`. Canvas coordinates are the pixels of that image's surface, not the `width` and `height` the draw call passes, so lay geometry out on the texture's (or IOSurface's) size. Canvas y increases upwards, and the texture's first row is its bottom, so canvas y = 0 is normalized device y = +1 in a Metal pass: `ndc = (2x / width - 1, 1 - 2y / height)`.
+
+Verified: MagicMove's box, handles and rings tracked the image in Final Cut Pro 12.3 and Motion 6.3 on macOS 26.5.1 with this mapping (`RSOSCMetalPoint` in `RenderSupport` on the `magicmove-next` branch). Line widths given in screen points need `backingScaleFactor` to become surface pixels; from the SDK, `FxOnScreenControlAPI_v3`.
+
+## Object space is the frame normalized
+
+`convertPointFromSpace:...` with `kFxDrawingCoordinates_OBJECT` works in the object's frame normalized to 0...1 from its bottom-left corner, the same convention as FxPlug point parameters. Converting object to canvas carries every transform the host applies to the layer, so geometry computed in the frame lines up with the picture however the layer is moved, scaled or rotated. `objectWidth:height:pixelAspectRatio:` gives the frame's size in pixels; for a generator the object is the generator itself.
+
+Verified: MagicMove, through `OSCBoxObjectFromPixel` and the conversions in `OSCViewerControl.m` on the `magicmove-next` branch. Point parameters: from the SDK, `FxParameterAPI.h`.
+
+## Host API objects last one callback
+
+`apiForProtocol:` returns a proxy that is only good for the callback it was fetched in. Fetch it again in each callback; Motion crashed closing an undo group through a proxy kept from an earlier one.
+
+Verified: MagicMove in Motion 6.3 on macOS 26.5.1.
+
+## Undo groups belong to one callback
+
+FxPlug scopes an undo group to the thread that opened it, and control callbacks arrive on a concurrent queue, so a group opened in `mouseDown` and closed in `mouseUp` can close on a thread that never opened one, which faults the host. Open and close the group inside each drag callback around that tick's writes.
+
+Verified: MagicMove in Motion and Final Cut Pro on macOS 26.
+
+## Redraws
+
+A control cannot ask to be redrawn: `FxOnScreenControlAPI` has no such call, and once the playhead stops the host sends no further draw calls. The `forceUpdate` flag on the pointer and key callbacks is the only way to get one, so anything a control hides or changes outside those callbacks has to wait for the next pointer event or for the plugin to change a parameter.
+
+Verified: MagicMove in Motion and Final Cut Pro on macOS 26 (`OSCViewer/README.md` on the `magicmove-next` branch).
+
+## Diagnostics
+
+The host starts the control as a launchd XPC service that inherits nothing from the shell or the application, so environment variables cannot switch on logging. Arm diagnostics with a file the control checks, and read them with `log show`.
+
+Verified: MagicMove in Motion on macOS 26.
+
+## Point parameters and the host's own handles
+
+Unverified: whether Motion and Final Cut Pro draw their own crosshair for a point parameter when the plugin also supplies a control. Check by adding Text in each host and looking for a second handle at the text's centre.

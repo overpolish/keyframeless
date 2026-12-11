@@ -22,3 +22,14 @@ fragment half4 textFragment(TextVertexOut in [[stage_in]],
                             texture2d<half, access::read> raster [[texture(0)]]) {
   return raster.read(uint2(in.position.xy));
 }
+
+// On-screen control geometry arrives already in normalized device
+// coordinates, one solid colour per draw.
+vertex TextVertexOut textControlVertex(uint vertexID [[vertex_id]],
+                                       constant float2 *positions [[buffer(0)]]) {
+  return {float4(positions[vertexID], 0.0, 1.0)};
+}
+
+fragment half4 textControlFragment(constant float4 &colour [[buffer(0)]]) {
+  return half4(colour);
+}

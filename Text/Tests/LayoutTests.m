@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+#import "TextLayout.h"
 #import "TextRaster.h"
 
 #import <assert.h>
@@ -11,12 +12,18 @@ typedef struct {
   BOOL empty;
 } Ink;
 
-static uint8_t *Rasterize(NSString *text, CGRect image, CGRect tile) {
+static const CGPoint Centre = {0.5, 0.5};
+
+static uint8_t *RasterizeAt(NSString *text, CGPoint position, CGRect image, CGRect tile) {
   size_t bytesPerRow = (size_t)CGRectGetWidth(tile) * 4;
   uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
   memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
-  assert(TextRasterizeTile(text, image, tile, pixels, bytesPerRow));
+  assert(TextRasterizeTile(text, position, image, tile, pixels, bytesPerRow));
   return pixels;
+}
+
+static uint8_t *Rasterize(NSString *text, CGRect image, CGRect tile) {
+  return RasterizeAt(text, Centre, image, tile);
 }
 
 static Ink InkBounds(const uint8_t *pixels, size_t width, size_t height) {
@@ -95,6 +102,28 @@ static void testFirstLineIsAtTheTop(void) {
   free(pixels);
 }
 
+// The on-screen control draws the layout's box, so every pixel the render
+// draws has to fall inside it, wherever the text is placed.
+static void testBoxEnclosesTheDrawnText(void) {
+  const CGPoint positions[] = {{0.5, 0.5}, {0.25, 0.8}, {0.9, 0.1}};
+  for (size_t i = 0; i < 3; i++) {
+    uint8_t *pixels = RasterizeAt(@"Wrapped jig\nQy", positions[i], Frame, Frame);
+    Ink ink = InkBounds(pixels, 1920, 1080);
+    // Frame space starts at the frame's bottom-left corner, as the buffer does.
+    CGRect box = TextLayoutBox(@"Wrapped jig\nQy", Frame.size, positions[i]);
+    assert(!ink.empty);
+    assert(ink.left + 1 >= CGRectGetMinX(box) && ink.right <= CGRectGetMaxX(box) + 1);
+    assert(ink.lowRow + 1 >= CGRectGetMinY(box) && ink.highRow <= CGRectGetMaxY(box) + 1);
+    free(pixels);
+  }
+}
+
+static void testBoxIsCentredOnThePosition(void) {
+  CGRect box = TextLayoutBox(@"Text", Frame.size, CGPointMake(0.25, 0.75));
+  assert(fabs(CGRectGetMidX(box) - 480) <= 1 && fabs(CGRectGetMidY(box) - 810) <= 1);
+  assert(CGRectIsNull(TextLayoutBox(@"", Frame.size, Centre)));
+}
+
 int main(void) {
   @autoreleasepool {
     testTextIsCentred();
@@ -102,7 +131,9 @@ int main(void) {
     testFirstLineIsAtTheTop();
     testTypeScalesWithPreviewResolution();
     testEmptyTextClearsTheTile();
+    testBoxEnclosesTheDrawnText();
+    testBoxIsCentredOnThePosition();
   }
-  puts("RasterTests passed");
+  puts("LayoutTests passed");
   return 0;
 }

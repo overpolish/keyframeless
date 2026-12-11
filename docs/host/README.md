@@ -5,6 +5,7 @@ What Final Cut Pro, Motion and the FxPlug SDK actually do, as found while buildi
 | Topic | Covers |
 | --- | --- |
 | [Coordinates](coordinates.md) | Pixel space, image and tile bounds, texture row order, reduced-resolution renders |
+| [On-screen controls](on-screen-controls.md) | Canvas and object space, drawing into the viewer, writes and undo from a control, redraws |
 | [Rendering](rendering.md) | Threads, plugin state, tiling, GPU selection, output formats |
 | [Parameters](parameters.md) | Identifiers, string parameters, reading values |
 | [Time](time.md) | Render time, timeline time, project start timecode |

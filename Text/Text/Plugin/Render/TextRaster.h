@@ -14,8 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
 // first row is the tile's bottom edge, the row order of the Metal textures
 // FxPlug hands over. `image` and `tile` are in the host's pixel space, y up,
 // where `image` is the whole frame and `tile` the part of it the buffer
-// covers. Every tile of a frame draws the same layout, so tiles join without
-// seams. The buffer is cleared first, so empty text yields a transparent tile.
-BOOL TextRasterizeTile(NSString *text, CGRect image, CGRect tile, void *pixels, size_t bytesPerRow);
+// covers; `position` places the text as TextLayout describes. Every tile of a
+// frame draws the same layout, so tiles join without seams. The buffer is
+// cleared first, so empty text yields a transparent tile.
+BOOL TextRasterizeTile(NSString *text, CGPoint position, CGRect image, CGRect tile, void *pixels,
+                       size_t bytesPerRow);
 
 NS_ASSUME_NONNULL_END

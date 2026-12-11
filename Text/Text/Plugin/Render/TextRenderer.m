@@ -5,8 +5,7 @@
 
 #import "TextRenderer.h"
 
-#import <Metal/Metal.h>
-
+#import "TextMetal.h"
 #import "TextRaster.h"
 
 static NSError *TextRenderError(NSString *description) {
@@ -15,59 +14,13 @@ static NSError *TextRenderError(NSString *description) {
                          userInfo:@{NSLocalizedDescriptionKey : description}];
 }
 
-// The host names the GPU for each tile by registry ID, and the queue and
-// pipelines are costly to create, so both are kept per device. The pipeline
-// also depends on the output pixel format, which the host may vary.
-@interface TextDeviceResources : NSObject
-@property(nonatomic) id<MTLCommandQueue> queue;
-@property(nonatomic) id<MTLLibrary> library;
-@property(nonatomic) NSMutableDictionary<NSNumber *, id<MTLRenderPipelineState>> *pipelines;
-@end
-@implementation TextDeviceResources
-@end
-
-static TextDeviceResources *TextResourcesForDevice(uint64_t registryID) {
-  static NSMutableDictionary<NSNumber *, TextDeviceResources *> *devices;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ devices = [NSMutableDictionary dictionary]; });
-  @synchronized(devices) {
-    TextDeviceResources *resources = devices[@(registryID)];
-    if (resources) return resources;
-    for (id<MTLDevice> device in MTLCopyAllDevices()) {
-      if (device.registryID != registryID) continue;
-      resources = [[TextDeviceResources alloc] init];
-      resources.queue = [device newCommandQueue];
-      // The shaders compile into the service's own bundle, not the host's.
-      resources.library = [device newDefaultLibraryWithBundle:[NSBundle bundleForClass:TextDeviceResources.class]
-                                                        error:NULL];
-      resources.pipelines = [NSMutableDictionary dictionary];
-      if (!resources.queue || !resources.library) return nil;
-      devices[@(registryID)] = resources;
-      return resources;
-    }
-    return nil;
-  }
-}
-
-static id<MTLRenderPipelineState> TextPipeline(TextDeviceResources *resources, MTLPixelFormat format) {
-  @synchronized(resources) {
-    id<MTLRenderPipelineState> pipeline = resources.pipelines[@(format)];
-    if (pipeline) return pipeline;
-    MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
-    descriptor.vertexFunction = [resources.library newFunctionWithName:@"textVertex"];
-    descriptor.fragmentFunction = [resources.library newFunctionWithName:@"textFragment"];
-    descriptor.colorAttachments[0].pixelFormat = format;
-    pipeline = [resources.queue.device newRenderPipelineStateWithDescriptor:descriptor error:NULL];
-    if (pipeline) resources.pipelines[@(format)] = pipeline;
-    return pipeline;
-  }
-}
-
-BOOL TextRenderTile(NSString *text, FxImageTile *destination, NSError **error) {
-  TextDeviceResources *resources = TextResourcesForDevice(destination.deviceRegistryID);
-  id<MTLDevice> device = resources.queue.device;
+BOOL TextRenderTile(NSString *text, CGPoint position, FxImageTile *destination, NSError **error) {
+  TextMetal *metal = [TextMetal metalForRegistryID:destination.deviceRegistryID];
+  id<MTLDevice> device = metal.device;
   id<MTLTexture> output = device ? [destination metalTextureForDevice:device] : nil;
-  id<MTLRenderPipelineState> pipeline = output ? TextPipeline(resources, output.pixelFormat) : nil;
+  id<MTLRenderPipelineState> pipeline =
+      output ? [metal pipelineWithVertex:@"textVertex" fragment:@"textFragment" format:output.pixelFormat blended:NO]
+             : nil;
   if (!pipeline) {
     if (error) *error = TextRenderError(@"The output tile has no usable Metal device.");
     return NO;
@@ -78,7 +31,7 @@ BOOL TextRenderTile(NSString *text, FxImageTile *destination, NSError **error) {
   NSMutableData *pixels = [NSMutableData dataWithLength:bytesPerRow * height];
   CGRect tileRect = CGRectMake(tile.left, tile.bottom, width, height);
   CGRect imageRect = CGRectMake(image.left, image.bottom, image.right - image.left, image.top - image.bottom);
-  if (!TextRasterizeTile(text, imageRect, tileRect, pixels.mutableBytes, bytesPerRow)) {
+  if (!TextRasterizeTile(text, position, imageRect, tileRect, pixels.mutableBytes, bytesPerRow)) {
     if (error) *error = TextRenderError(@"The text could not be laid out for this tile.");
     return NO;
   }
@@ -96,7 +49,7 @@ BOOL TextRenderTile(NSString *text, FxImageTile *destination, NSError **error) {
               withBytes:pixels.bytes
             bytesPerRow:bytesPerRow];
 
-  id<MTLCommandBuffer> buffer = [resources.queue commandBuffer];
+  id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   buffer.label = @"Text Render";
   MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
   pass.colorAttachments[0].texture = output;

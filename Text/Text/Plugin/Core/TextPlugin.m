@@ -41,22 +41,35 @@ static NSError *TextPluginError(NSString *description) {
   return [creation addStringParameterWithName:@"Text"
                                   parameterID:TextParameterString
                                  defaultValue:@"Text"
-                               parameterFlags:kFxParameterFlag_DEFAULT];
+                               parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addPointParameterWithName:@"Position"
+                                 parameterID:TextParameterPosition
+                                    defaultX:0.5
+                                    defaultY:0.5
+                              parameterFlags:kFxParameterFlag_DEFAULT];
 }
 
 // The render runs where parameters cannot be read, so the state carries the
-// string as UTF-8.
+// position, then the string as UTF-8.
+typedef struct {
+  double x, y;
+} TextStatePosition;
+
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel
               error:(NSError **)error {
   id<FxParameterRetrievalAPI_v6> retrieval = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   NSString *text = nil;
-  if (!retrieval || ![retrieval getStringParameterValue:&text fromParameter:TextParameterString]) {
-    if (error) *error = TextPluginError(@"The text parameter could not be read.");
+  TextStatePosition position = {0.5, 0.5};
+  if (!retrieval || ![retrieval getStringParameterValue:&text fromParameter:TextParameterString] ||
+      ![retrieval getXValue:&position.x YValue:&position.y fromParameter:TextParameterPosition atTime:renderTime]) {
+    if (error) *error = TextPluginError(@"The text parameters could not be read.");
     return NO;
   }
-  *pluginState = [text ?: @"" dataUsingEncoding:NSUTF8StringEncoding];
+  NSMutableData *state = [NSMutableData dataWithBytes:&position length:sizeof(position)];
+  [state appendData:[text ?: @"" dataUsingEncoding:NSUTF8StringEncoding]];
+  *pluginState = state;
   return YES;
 }
 
@@ -89,8 +102,14 @@ static NSError *TextPluginError(NSString *description) {
                    pluginState:(NSData *)pluginState
                         atTime:(CMTime)renderTime
                          error:(NSError **)outError {
-  NSString *text = pluginState ? [[NSString alloc] initWithData:pluginState encoding:NSUTF8StringEncoding] : @"";
-  return TextRenderTile(text ?: @"", destinationImage, outError);
+  TextStatePosition position = {0.5, 0.5};
+  NSString *text = @"";
+  if (pluginState.length >= sizeof(position)) {
+    [pluginState getBytes:&position length:sizeof(position)];
+    NSData *utf8 = [pluginState subdataWithRange:NSMakeRange(sizeof(position), pluginState.length - sizeof(position))];
+    text = [[NSString alloc] initWithData:utf8 encoding:NSUTF8StringEncoding] ?: @"";
+  }
+  return TextRenderTile(text, CGPointMake(position.x, position.y), destinationImage, outError);
 }
 
 @end

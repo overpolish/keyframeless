@@ -2,19 +2,24 @@
 
 An FxPlug generator that draws its own text, so titles and captions do not depend on Motion's text layers or on how a Motion title template is built. It appears in Motion under Library > Generators > Keyframeless as Text · KF.
 
-It has one parameter, Text, and draws it in white in the system font, centred in the frame, with the type a tenth of the frame height so a reduced-resolution preview shows the same picture. Line breaks in the parameter start new lines.
+## Parameters and controls
+
+- **Text**: the string, drawn in white in the system font at a tenth of the frame height, so a reduced-resolution preview shows the same picture. Line breaks start new lines, and lines wider than the frame wrap.
+- **Position**: the text's centre as a point parameter, so it keyframes and undoes like any other.
+
+In the viewer a box surrounds the text. Dragging inside it moves the text by writing Position; the box turns orange while the pointer is over it or dragging.
 
 ## Layout
 
-- `Text/Plugin/` is the XPC service PlugInKit registers. `Info.plist` declares it to the hosts as an `FxGenerator` in the Keyframeless group.
-  - `Core/TextPlugin.m` registers the parameters and carries the string to the render in the plugin state, because parameters cannot be read while rendering.
-  - `Render/TextRaster.m` lays the text out with Core Text and draws one output tile of it into an RGBA8 buffer. Every tile draws the same frame-wide layout, so tiles join without seams.
-  - `Render/TextRenderer.m` uploads that buffer and copies it into the host's tile with `TextShaders.metal`, which works for any output pixel format. The command queue, shader library and pipelines are kept per GPU.
+- `Text/Plugin/` is the XPC service PlugInKit registers. `Info.plist` declares the generator (`FxGenerator`) and its on-screen control (`FxOnScreenControl`) in the Keyframeless group.
+  - `Core/TextPlugin.m` registers the parameters and carries their values to the render in the plugin state, because parameters cannot be read while rendering.
+  - `Layout/TextLayout.m` decides where the text sits: its box in the frame's own pixels and the Core Text frame drawn in it. The render and the on-screen control both use it, so the box always matches what is drawn.
+  - `Render/TextRaster.m` draws one output tile of that layout into an RGBA8 buffer, bottom row first like FxPlug's textures. Every tile draws the same frame-wide layout, so tiles join without seams.
+  - `Render/TextRenderer.m` uploads the buffer and copies it into the host's tile with `TextShaders.metal`, which works for any output pixel format. `Render/TextMetal.m` keeps the command queue, shader library and pipelines per GPU for both the render and the control.
+  - `OSC/TextOSC.m` is the on-screen control: it draws the box from the layout and turns drags into Position writes, one undo group per drag tick.
 - `Text/Wrapper Application/` holds the wrapper application's Info.plist and its one-line `main()`; everything else comes from the [WrapperApplication](../WrapperApplication/README.md) package.
 
-Each folder is its own synchronized group in the Xcode project, bound to one target, so new files join the right target without exception lists.
-
-FxPlug rejects parameter IDs 300 to 302 in a generator, so `Core/TextParameters.h` must not use them.
+Each folder is its own synchronized group in the Xcode project, bound to one target, so new files join the right target without exception lists. Host behaviour the code relies on is recorded in [docs/host](../docs/host/README.md).
 
 ## Tests
 
@@ -22,8 +27,14 @@ FxPlug rejects parameter IDs 300 to 302 in a generator, so `Core/TextParameters.
 Text/Tests/run.sh
 ```
 
-Lays text out on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, and empty text clears the tile. The Metal copy needs the host and is checked there.
+Lays text out and draws it on the CPU with AddressSanitizer and UndefinedBehaviorSanitizer: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, empty text clears the tile, and the layout box encloses every drawn pixel wherever the text is placed. The Metal passes and the control's pointer handling need the host and are checked there.
 
 ## Checking it in Motion
 
-Build the **Text** scheme, register the build with `pluginkit -a` (see the [root README](../README.md#build-and-test)), relaunch Motion, and add Text · KF from Library > Generators > Keyframeless. "Text" should appear in white in the middle of the canvas, follow edits to the Text field in the inspector, and stay the same relative size when the canvas is zoomed or the render resolution is lowered.
+Build the **Text** scheme, register the build with `pluginkit -a` (see the [root README](../README.md#build-and-test)), relaunch Motion, and add Text · KF from Library > Generators > Keyframeless.
+
+1. "Text" reads upright in white in the middle of the canvas, with a white box hugging it.
+2. Hovering inside the box turns it orange and shows an open hand; dragging moves the text and the box together, and Edit > Undo puts it back.
+3. With Position keyframed, dragging at another time sets a keyframe there.
+4. Editing the Text field, including a line break, resizes the box to the new text.
+5. Zooming the canvas, lowering the render resolution, or moving and rotating the layer with Motion's own transform keeps the box on the text.

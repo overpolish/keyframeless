@@ -2,5 +2,6 @@
 #pragma once
 
 // FxPlug parameter IDs run from 1 to 9999, and a generator may not use 300 to
-// 302, which the host reserves for its own generator parameters.
-enum { TextParameterString = 1 };
+// 302 (docs/host/parameters.md). Position is the text's centre as a fraction
+// of the frame from its bottom-left corner.
+enum { TextParameterString = 1, TextParameterPosition = 2 };

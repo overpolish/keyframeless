@@ -73,6 +73,28 @@
 			<key>version</key>
 			<string>1.0</string>
 		</dict>
+		<dict>
+			<key>className</key>
+			<string>TextOSC</string>
+			<key>displayName</key>
+			<string>Text OSC</string>
+			<key>group</key>
+			<string>EF0195DD-310A-4CFE-AB7B-2981D5A47D84</string>
+			<key>infoString</key>
+			<string>Text On-Screen Control</string>
+			<key>protocolNames</key>
+			<array>
+				<string>FxOnScreenControl</string>
+			</array>
+			<key>supportedPlugins</key>
+			<array>
+				<string>210555EE-AA14-4C96-984E-4DE4F64370EE</string>
+			</array>
+			<key>uuid</key>
+			<string>AD4A90CC-6326-4511-A5C0-94E9C0036919</string>
+			<key>version</key>
+			<string>1.0</string>
+		</dict>
 	</array>
 	<key>XPCService</key>
 	<dict>

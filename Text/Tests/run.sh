@@ -1,12 +1,12 @@
 #!/bin/sh
-# Lay text out for whole frames and for tiles, without a host or a GPU.
+# Lay text out and draw it for whole frames and for tiles, without a host or a GPU.
 set -eu
 plugin=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-render="$plugin/Text/Plugin/Render"
-test_tmp=$(mktemp -d -t text-raster)
+sources="$plugin/Text/Plugin"
+test_tmp=$(mktemp -d -t text-layout)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
-  -I "$render" -framework Foundation -framework CoreText -framework CoreGraphics \
-  "$plugin/Tests/RasterTests.m" "$render/TextRaster.m" \
-  -o "$test_tmp/RasterTests"
-"$test_tmp/RasterTests"
+  -I "$sources/Layout" -I "$sources/Render" -framework Foundation -framework CoreText -framework CoreGraphics \
+  "$plugin/Tests/LayoutTests.m" "$sources/Layout/TextLayout.m" "$sources/Render/TextRaster.m" \
+  -o "$test_tmp/LayoutTests"
+"$test_tmp/LayoutTests"

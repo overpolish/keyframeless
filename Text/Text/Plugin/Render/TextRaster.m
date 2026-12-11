@@ -5,13 +5,10 @@
 
 #import "TextRaster.h"
 
-#import <CoreText/CoreText.h>
+#import "TextLayout.h"
 
-// Type size as a share of the frame height, so the text keeps its place in
-// the picture when the host renders a reduced-resolution preview.
-static const CGFloat TextSizeOfFrameHeight = 0.1;
-
-BOOL TextRasterizeTile(NSString *text, CGRect image, CGRect tile, void *pixels, size_t bytesPerRow) {
+BOOL TextRasterizeTile(NSString *text, CGPoint position, CGRect image, CGRect tile, void *pixels,
+                       size_t bytesPerRow) {
   size_t width = (size_t)CGRectGetWidth(tile), height = (size_t)CGRectGetHeight(tile);
   if (!width || !height || bytesPerRow < width * 4) return NO;
   memset(pixels, 0, bytesPerRow * height);
@@ -27,37 +24,9 @@ BOOL TextRasterizeTile(NSString *text, CGRect image, CGRect tile, void *pixels, 
   // first stored row the bottom one while glyphs stay upright in pixel space.
   CGContextTranslateCTM(context, 0, height);
   CGContextScaleCTM(context, 1, -1);
-  CGContextTranslateCTM(context, -CGRectGetMinX(tile), -CGRectGetMinY(tile));
-
-  CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,
-                                                 CGRectGetHeight(image) * TextSizeOfFrameHeight, NULL);
-  CTTextAlignment alignment = kCTTextAlignmentCenter;
-  CTParagraphStyleSetting setting = {kCTParagraphStyleSpecifierAlignment, sizeof(alignment), &alignment};
-  CTParagraphStyleRef paragraph = CTParagraphStyleCreate(&setting, 1);
-  CGColorRef white = CGColorCreateSRGB(1, 1, 1, 1);
-  NSAttributedString *string = [[NSAttributedString alloc]
-      initWithString:text
-          attributes:@{
-            (__bridge NSString *)kCTFontAttributeName : (__bridge id)font,
-            (__bridge NSString *)kCTForegroundColorAttributeName : (__bridge id)white,
-            (__bridge NSString *)kCTParagraphStyleAttributeName : (__bridge id)paragraph,
-          }];
-  CFRelease(font);
-  CFRelease(paragraph);
-  CGColorRelease(white);
-
-  // Lay the lines out in a box as tall as they need, centred in the frame.
-  CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)string);
-  CGSize size = CTFramesetterSuggestFrameSizeWithConstraints(
-      framesetter, CFRangeMake(0, 0), NULL, CGSizeMake(CGRectGetWidth(image), CGFLOAT_MAX), NULL);
-  CGRect box = CGRectMake(CGRectGetMinX(image), CGRectGetMidY(image) - ceil(size.height) / 2,
-                          CGRectGetWidth(image), ceil(size.height));
-  CGPathRef path = CGPathCreateWithRect(box, NULL);
-  CTFrameRef frame = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);
-  CTFrameDraw(frame, context);
-  CFRelease(frame);
-  CGPathRelease(path);
-  CFRelease(framesetter);
+  // Frame space starts at the image's bottom-left corner.
+  CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(tile), CGRectGetMinY(image) - CGRectGetMinY(tile));
+  TextLayoutDraw(text, image.size, position, context);
   CGContextRelease(context);
   return YES;
 }
