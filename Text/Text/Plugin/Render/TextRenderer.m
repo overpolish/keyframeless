@@ -68,9 +68,8 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
     origin = (simd_uint2){(uint)(CGRectGetMinX(region) - tileRect.origin.x),
                           (uint)(CGRectGetMinY(region) - tileRect.origin.y)};
   }
-  // The colour parameter's values go to the output unconverted, on the
-  // assumption that the host gives them in its working space
-  // (docs/host/rendering.md).
+  // The colour parameter's values arrive in the output's colour space, so
+  // they go to the GPU unconverted (docs/host/parameters.md).
   TextColour colour = state.style.colour;
   simd_float4 fill = {(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
   if (!RSDrawMask(metal, output, mask, origin, fill, @"Text Render")) {

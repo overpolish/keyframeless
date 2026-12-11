@@ -24,7 +24,9 @@ Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), faces picked in the menu d
 
 `-getRedValue:greenValue:blueValue:alphaValue:fromParameter:atTime:` returns 0 to 1 floats with straight alpha. The header names no colour space or transfer function.
 
-From the SDK: `FxParameterAPI.h`. Unverified: whether the values are in the host's working space, which the output texture is in, or in sRGB. Text passes them to the output unconverted (`Text/Text/Plugin/Render/TextRenderer.m`). Check by filling a Motion rectangle with the same colour picked from the same swatch and comparing the two in the canvas, in a standard and a wide-gamut HDR project.
+From the SDK: `FxParameterAPI.h`. Text passes the values to the output unconverted (`Text/Text/Plugin/Render/TextRenderer.m`).
+
+Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), text filled this way matches a Motion rectangle given the same colour, so the values arrive in the space the output texture is in. Unverified: FCP 13.0, and whether the match was also checked in a wide-gamut HDR project.
 
 ## Custom parameter classes
 
