@@ -59,6 +59,15 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
   -o "$test_tmp/DragTests"
 "$test_tmp/DragTests"
 
+# Editing on the picture: caret geometry and keys, no host needed.
+xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
+  -I "$sources/Core" -I "$sources/Layout" -I "$sources/OSC" \
+  -framework AppKit -framework Foundation -framework CoreText -framework CoreGraphics \
+  "$plugin/Tests/EditingTests.m" "$sources/OSC/TextEditing.m" "$sources/Layout/TextLayout.m" \
+  "$sources/Layout/TextLayout+Editing.m" "$sources/Layout/TextStyle.m" \
+  -o "$test_tmp/EditingTests"
+"$test_tmp/EditingTests"
+
 # The inspector rows against a host double, built with the packages they use.
 for suite in FontRowTests AlignmentRowTests; do
   # shellcheck disable=SC2086

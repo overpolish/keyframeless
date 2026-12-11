@@ -9,15 +9,19 @@
 #import "RSMetal.h"
 
 BOOL OSCDrawControls(RSMetal *metal, id<MTLTexture> texture, const OSCBoxShape *_Nullable boxes, NSUInteger boxCount,
-                     const OSCHandleShape *_Nullable handles, NSUInteger handleCount) {
+                     const OSCHandleShape *_Nullable handles, NSUInteger handleCount,
+                     const OSCFillShape *_Nullable fills, NSUInteger fillCount) {
   if (!boxes) boxCount = 0;
   if (!handles) handleCount = 0;
+  if (!fills) fillCount = 0;
   MTLPixelFormat format = texture.pixelFormat;
   id<MTLRenderPipelineState> boxPipeline =
       boxCount ? [metal pipelineWithVertex:@"OSCControlVertex" fragment:@"OSCBoxFragment" format:format] : nil;
   id<MTLRenderPipelineState> handlePipeline =
       handleCount ? [metal pipelineWithVertex:@"OSCControlVertex" fragment:@"OSCHandleFragment" format:format] : nil;
-  if ((boxCount && !boxPipeline) || (handleCount && !handlePipeline)) return NO;
+  id<MTLRenderPipelineState> fillPipeline =
+      fillCount ? [metal pipelineWithVertex:@"OSCControlVertex" fragment:@"OSCFillFragment" format:format] : nil;
+  if ((boxCount && !boxPipeline) || (handleCount && !handlePipeline) || (fillCount && !fillPipeline)) return NO;
   id<MTLCommandBuffer> buffer = [metal.queue commandBuffer];
   if (!buffer) return NO;
   buffer.label = @"On-Screen Control";
@@ -51,6 +55,16 @@ BOOL OSCDrawControls(RSMetal *metal, id<MTLTexture> texture, const OSCBoxShape *
     CGPoint corners[4];
     for (int k = 0; k < 4; ++k) corners[k] = CGPointMake(points[k].x, points[k].y);
     ControlCoveringQuad(corners, shape->edgeWidth + 1, surface, quad);
+    [encoder setVertexBytes:quad length:sizeof(quad) atIndex:0];
+    [encoder setFragmentBytes:shape length:sizeof(*shape) atIndex:0];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+  }
+  if (fillCount) [encoder setRenderPipelineState:fillPipeline];
+  for (NSUInteger i = 0; i < fillCount; ++i) {
+    const OSCFillShape *shape = &fills[i];
+    CGPoint corners[4];
+    for (int c = 0; c < 4; ++c) corners[c] = CGPointMake(shape->corners[c].x, shape->corners[c].y);
+    ControlCoveringQuad(corners, 1, surface, quad);
     [encoder setVertexBytes:quad length:sizeof(quad) atIndex:0];
     [encoder setFragmentBytes:shape length:sizeof(*shape) atIndex:0];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];

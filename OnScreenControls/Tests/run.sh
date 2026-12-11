@@ -13,11 +13,14 @@ includes="-I $sources -I $sources/include -I $geometry/include -I $render/includ
 
 # FxPlug itself is not linked: the control only declares its protocols and
 # never touches an image outside drawOSC, which the GPU suite covers.
-xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror $sanitize $includes \
-  -framework Foundation -framework AppKit -framework CoreMedia -framework Metal \
-  "$package/Tests/ControlTests.m" "$sources/OSCControl.m" "$sources/OSCControl+Layout.m" "$sources/OSCDrawing.m" \
-  "$geometry/ControlGeometry.c" "$render/RSMetal.m" -o "$test_tmp/ControlTests"
-"$test_tmp/ControlTests"
+for suite in ControlTests EditingTests; do
+  xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror $sanitize $includes \
+    -framework Foundation -framework AppKit -framework CoreMedia -framework Metal \
+    "$package/Tests/$suite.m" "$package/Tests/TestControl.m" "$sources/OSCControl.m" "$sources/OSCControl+Layout.m" \
+    "$sources/OSCControl+Drawing.m" "$sources/OSCDrawing.m" "$geometry/ControlGeometry.c" "$render/RSMetal.m" \
+    -o "$test_tmp/$suite"
+  "$test_tmp/$suite"
+done
 
 xcrun -sdk macosx metal -I "$sources/include" -c "$package/Shaders/OnScreenControls.metal" -o "$test_tmp/OnScreenControls.air"
 xcrun -sdk macosx metallib "$test_tmp/OnScreenControls.air" -o "$test_tmp/OnScreenControls.metallib"

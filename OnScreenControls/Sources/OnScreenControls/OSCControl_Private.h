@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 #import "OSCControl.h"
+#import "OSCShaderTypes.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -49,8 +50,30 @@ typedef struct {
   NSUInteger handleCount;
 } OSCLayout;
 
+@class RSMetal;
+@protocol MTLTexture;
+
+// Pointer and key state. Control callbacks arrive on several threads, so it
+// is atomic. Targets are part and handle together (OSCTarget).
 @interface OSCControl ()
+@property(atomic) NSInteger hoveredTarget;
+@property(atomic) NSInteger draggedTarget;
+@property(atomic) CGPoint pressPoint;
+@property(atomic) NSInteger pressClickCount;
+@property(atomic) NSTimeInterval lastPressTime;
+@property(atomic) CGPoint lastPressCanvas;
+@property(atomic) NSInteger lastPressTarget;
+@property(atomic) BOOL claimingKeys;
 - (CGFloat)screenScale;
+// The clock presses are timed by, in seconds; tests replace it.
+- (NSTimeInterval)pressClock;
+@end
+
+@interface OSCControl (Drawing)
+// A mark's filled shape on the canvas, `scale` canvas pixels to a point.
+- (void)fillOfMark:(OSCMark)mark frame:(CGSize)frame scale:(CGFloat)scale into:(OSCFillShape *)fill;
+// Draws the boxes, handles and marks at `time` into the control's texture.
+- (void)drawIntoTexture:(id<MTLTexture>)texture metal:(RSMetal *)metal atTime:(CMTime)time;
 @end
 
 @interface OSCControl (Layout)

@@ -63,11 +63,18 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 
 // One laid-out line: its characters, its baseline's start in frame space, its
 // typographic box (ascent to descent, start to end of its glyphs), and words.
+// `insertionEnd` is the last place a caret can stand on it: before the line
+// break or wrapping space that ends it, if any.
 @interface TextLine : NSObject
 @property(nonatomic, readonly) NSRange range;
 @property(nonatomic, readonly) CGPoint baseline;
 @property(nonatomic, readonly) CGRect bounds;
 @property(nonatomic, readonly, copy) NSArray<TextWord *> *words;
+@property(nonatomic, readonly) NSUInteger insertionEnd;
+// The frame x of a caret before the character at `index`.
+- (CGFloat)offsetForIndex:(NSUInteger)index;
+// The insertion point on this line nearest frame x `x`.
+- (NSUInteger)indexAtX:(CGFloat)x;
 @end
 
 // The text laid out for a frame: its box and its lines, and drawing from them.
@@ -87,6 +94,27 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 // Draws every line into `context`, whose current transform maps frame space
 // to the context's pixels.
 - (void)drawInContext:(CGContextRef)context;
+@end
+
+// Caret and selection geometry for editing in place. Insertion points run
+// from 0 to the text's length. Text that ends in a line break has an empty
+// last line, which Core Text does not lay out, so these place it one line
+// below the last.
+@interface TextLayout (Editing)
+
+// The insertion point nearest a frame point: on the nearest line by height,
+// then the nearest along it.
+- (NSUInteger)indexAtPoint:(CGPoint)point;
+// A zero-wide rect at the caret before `index`, its line's height.
+- (CGRect)caretRectForIndex:(NSUInteger)index;
+// What `range` covers on each line it touches, line high, as CGRects. A
+// selected line break shows as a short span past the line's end.
+- (NSArray<NSValue *> *)selectionRectsForRange:(NSRange)range;
+// The insertion point `lines` lines below `index`, or above when negative,
+// nearest the caret's x; past the first or last line, the text's start or end.
+- (NSUInteger)indexFromIndex:(NSUInteger)index movingLines:(NSInteger)lines;
+// Where the caret stands when there is no text: at Position, one line high.
++ (CGRect)caretRectForEmptyTextWithStyle:(TextStyle *)style frame:(CGSize)frame placement:(TextPlacement)placement;
 @end
 
 NS_ASSUME_NONNULL_END

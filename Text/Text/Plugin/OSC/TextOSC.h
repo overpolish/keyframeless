@@ -8,7 +8,8 @@
 @import OnScreenControls;
 
 // The viewer control: a box around the text, from the same layout the render
-// uses, that moves the text when dragged. It writes the Position parameter,
-// so a drag keyframes and undoes like any other edit of it.
+// uses. Dragging the box moves it, and its handles scale and widen it, by
+// writing the parameters, so a drag keyframes and undoes like any other edit.
+// A double-click edits the text in place (TextOSC+Editing.m).
 @interface TextOSC : OSCControl
 @end

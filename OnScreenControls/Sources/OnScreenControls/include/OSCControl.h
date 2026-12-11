@@ -24,11 +24,13 @@ typedef struct {
   OSCHandles handles;
 } OSCBox;
 
-enum { OSCPartNone = 0, OSCMaximumBoxes = 8 };
+enum { OSCPartNone = 0, OSCMaximumBoxes = 8, OSCMaximumMarks = 32 };
 
 // A drag of a box's body or one of its handles. `press` is where the pointer
 // went down and `point` where it is now, both in frame space; `modifiers` are
-// the keys held now, so a subclass can change mode mid-drag.
+// the keys held now, so a subclass can change mode mid-drag. `clickCount` is
+// 2 for the second press of a double-click on the same target, 3 for a
+// triple, and 1 otherwise; the host reports none, so the control counts them.
 typedef struct {
   NSInteger part;
   OSCHandle handle;
@@ -36,14 +38,31 @@ typedef struct {
   CGPoint point;
   CGSize frame;
   FxModifierKeys modifiers;
+  NSInteger clickCount;
 } OSCDrag;
+
+// What a mark shows while content is edited in place.
+typedef NS_ENUM(NSInteger, OSCMarkKind) {
+  // A selected span, filled in the selection colour.
+  OSCMarkSelection,
+  // The insertion point: a bar from the rect's bottom to its top at its
+  // left edge, drawn OSCCaretWidth wide on screen whatever the rect's width.
+  OSCMarkCaret,
+};
+
+// A mark in frame space, drawn over the boxes and handles.
+typedef struct {
+  CGRect rect;
+  OSCMarkKind kind;
+} OSCMark;
 
 // The FxPlug side of a plugin's on-screen control. It handles everything a
 // control repeats: host API access, frame and canvas conversion, drawing each
 // box and its handles with the shared look (OSCTokens.h) and margin, hit
-// testing, the hover and drag states with their cursors, and one undo group
-// per drag tick. A plugin subclasses it, lists its boxes and writes its
-// parameters when one is dragged; it never handles host callbacks itself.
+// testing, click counting, the hover and drag states with their cursors, one
+// undo group per drag tick, and keys for editing in place. A plugin
+// subclasses it, lists its boxes and writes its parameters; it never handles
+// host callbacks itself.
 @interface OSCControl : NSObject <FxOnScreenControl_v4>
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager;
 @property(nonatomic, weak, readonly) id<PROAPIAccessing> apiManager;
@@ -58,10 +77,33 @@ typedef struct {
 // from. NO declines it. The default declines.
 - (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time;
 // The pointer moved: write the parameters for `drag`, measured from the
-// press. Runs inside an undo group named by undoNameForDrag:. Returns whether
-// anything was written. The default writes nothing.
+// press. Runs inside an undo group named by undoNameForDrag:, when that names
+// one. Returns whether the control changed, so the host redraws it. The
+// default changes nothing.
 - (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time;
-- (NSString *)undoNameForDrag:(OSCDrag)drag;
+// Nil for a drag that writes nothing, such as one that only selects.
+- (nullable NSString *)undoNameForDrag:(OSCDrag)drag;
+// The marks to draw at `time`, in frame space. Writes at most `capacity` and
+// returns how many. The default has none.
+- (NSUInteger)marks:(OSCMark *)marks capacity:(NSUInteger)capacity atTime:(CMTime)time;
+// A press landed on none of the boxes, such as one that ends editing in
+// place; the host then handles it as it would anyway. Returns whether the
+// control changed. The default does nothing.
+- (BOOL)pressedOutsideAtTime:(CMTime)time;
+// A key reached the control: `key` is the event's first character (AppKit's
+// function-key codes for arrows), and only some keys arrive at all
+// (docs/host/on-screen-controls.md). Returning YES claims it, so the host
+// does not act on it, and redraws the control. The default claims nothing.
+- (BOOL)keyDown:(unichar)key modifiers:(FxModifierKeys)modifiers atTime:(CMTime)time;
+// The cursor over a box's body, and while it is pressed. The default is an
+// open hand, closed while pressed; a control editing in place shows an I-beam.
+- (NSCursor *)cursorForBodyOfPart:(NSInteger)part pressed:(BOOL)pressed;
+
+#pragma mark For subclasses to call
+
+// Runs `edit` inside one undo group named `name`, for writes outside a drag,
+// such as a key's. Returns what `edit` returns.
+- (BOOL)inUndoGroup:(NSString *)name edit:(BOOL (^)(void))edit;
 
 #pragma mark Host geometry for subclasses
 

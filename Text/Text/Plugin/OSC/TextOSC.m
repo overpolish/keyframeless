@@ -3,13 +3,10 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextOSC.h"
+#import "TextOSC_Private.h"
 
 #import "TextDrag.h"
 #import "TextParameters.h"
-#import "TextState.h"
-
-enum { TextOSCPartText = 1 };
 
 @implementation TextOSC {
   // The geometry and box when the drag began; drags are measured from them.
@@ -17,6 +14,7 @@ enum { TextOSCPartText = 1 };
   CGRect _pressBox;
 }
 
+// While editing, the handles hide so every press on the text edits it.
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
   TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!capacity || !state) return 0;
@@ -25,8 +23,8 @@ enum { TextOSCPartText = 1 };
                                             frame:[self frameSize]
                                         placement:state.placement];
   if (!layout) return 0;
-  CGRect box = layout.box;
-  boxes[0] = (OSCBox){box, TextOSCPartText, OSCHandlesCorners | OSCHandlesLeftRight};
+  OSCHandles handles = [self isEditing] ? OSCHandlesNone : OSCHandlesCorners | OSCHandlesLeftRight;
+  boxes[0] = (OSCBox){layout.box, TextOSCPartText, handles};
   return 1;
 }
 
@@ -34,6 +32,7 @@ enum { TextOSCPartText = 1 };
   TextState *state = drag.part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
   if (!state) return NO;
   TextLayout *layout = [TextLayout layoutWithText:state.text style:state.style frame:drag.frame placement:state.placement];
+  if ([self beginEditingPress:drag text:state.text layout:layout]) return YES;
   if (!layout) return NO;
   CGRect box = layout.box;
   @synchronized(self) {
@@ -46,6 +45,7 @@ enum { TextOSCPartText = 1 };
 // Writes only what the handle can change, so a drag adds no keyframes to the
 // parameters it leaves alone.
 - (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time {
+  if ([self isSelecting]) return [self extendSelection:drag atTime:time];
   TextGeometry start;
   CGRect box;
   @synchronized(self) {
@@ -76,7 +76,9 @@ enum { TextOSCPartText = 1 };
   return wrote;
 }
 
+// Placing the caret or selecting writes nothing, so it opens no undo group.
 - (NSString *)undoNameForDrag:(OSCDrag)drag {
+  if ([self isSelecting]) return nil;
   if (OSCHandleIsCorner(drag.handle)) return @"Scale Text";
   if (drag.handle == OSCHandleBody) return @"Move Text";
   return @"Change Text Width";

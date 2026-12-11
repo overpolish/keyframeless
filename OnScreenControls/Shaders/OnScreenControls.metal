@@ -76,3 +76,18 @@ fragment half4 OSCHandleFragment(OSCVertexOut in [[stage_in]], constant OSCHandl
       (handle.fillColour.rgb * fill + handle.edgeColour.rgb * handle.edgeColour.a * (1.0 - fill)) / max(alpha, 1e-6);
   return half4(half3(colour), half(alpha * coverage));
 }
+
+// A filled shape, from one quad over it: each pixel measures its distance to
+// the shape's edges in the shape's own axes, so a turned caret or selection
+// keeps clean edges.
+fragment half4 OSCFillFragment(OSCVertexOut in [[stage_in]], constant OSCFillShape &shape [[buffer(0)]]) {
+  float2 across = shape.corners[1] - shape.corners[0], up = shape.corners[3] - shape.corners[0];
+  float2 extent = float2(length(across), length(up)) * 0.5;
+  float2 offset = in.position.xy - (shape.corners[0] + (across + up) * 0.5);
+  float2 local = float2(dot(offset, across / max(2.0 * extent.x, 1e-6)), dot(offset, up / max(2.0 * extent.y, 1e-6)));
+  float2 outside = abs(local) - extent;
+  float distance = max(outside.x, outside.y);
+  float coverage = clamp(0.5 - distance, 0.0, 1.0);
+  if (coverage <= 0.0) discard_fragment();
+  return half4(half3(shape.colour.rgb), half(shape.colour.a * coverage));
+}

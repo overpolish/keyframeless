@@ -98,7 +98,7 @@ static CGPoint Unit(CGPoint vector) {
 // layer the host has turned or flipped.
 - (NSCursor *)cursorForTarget:(NSInteger)target pressed:(BOOL)pressed atTime:(CMTime)time {
   if (target == OSCPartNone) return NSCursor.arrowCursor;
-  if (OSCTargetHandle(target) == OSCHandleBody) return pressed ? NSCursor.closedHandCursor : NSCursor.openHandCursor;
+  if (OSCTargetHandle(target) == OSCHandleBody) return [self cursorForBodyOfPart:OSCTargetPart(target) pressed:pressed];
   OSCLayout layout;
   [self layout:&layout atTime:time];
   for (NSUInteger h = 0; h < layout.handleCount; ++h) {

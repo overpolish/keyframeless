@@ -31,13 +31,18 @@ static uint8_t *ReadBack(id<MTLTexture> texture) {
   return pixels;
 }
 
-// Draws box outlines and handles through the control's own pass and reads
-// them back, first row first, which is canvas y = 0 as in the host.
+// Draws box outlines, handles and fills through the control's own pass and
+// reads them back, first row first, which is canvas y = 0 as in the host.
+static uint8_t *DrawAll(const OSCBoxShape *boxes, NSUInteger boxCount, const OSCHandleShape *handles,
+                        NSUInteger handleCount, const OSCFillShape *fills, NSUInteger fillCount) {
+  id<MTLTexture> texture = Target();
+  assert(OSCDrawControls(Metal, texture, boxes, boxCount, handles, handleCount, fills, fillCount));
+  return ReadBack(texture);
+}
+
 static uint8_t *Draw(const OSCBoxShape *boxes, NSUInteger boxCount, const OSCHandleShape *handles,
                      NSUInteger handleCount) {
-  id<MTLTexture> texture = Target();
-  assert(OSCDrawControls(Metal, texture, boxes, boxCount, handles, handleCount));
-  return ReadBack(texture);
+  return DrawAll(boxes, boxCount, handles, handleCount, NULL, 0);
 }
 
 static uint8_t *DrawBoxes(const OSCBoxShape *boxes, NSUInteger count) {
@@ -153,7 +158,7 @@ static void testBoxesDrawTogetherAndNoneClears(void) {
   memset(stale, 0x77, TargetSize * TargetSize * 4);
   [texture replaceRegion:MTLRegionMake2D(0, 0, TargetSize, TargetSize) mipmapLevel:0 withBytes:stale bytesPerRow:TargetSize * 4];
   free(stale);
-  assert(OSCDrawControls(Metal, texture, NULL, 0, NULL, 0));
+  assert(OSCDrawControls(Metal, texture, NULL, 0, NULL, 0, NULL, 0));
   uint8_t *cleared = ReadBack(texture);
   for (int i = 0; i < TargetSize * TargetSize * 4; i++) assert(!cleared[i]);
   free(cleared);
@@ -209,6 +214,39 @@ static void testHandlesSitOnTopOfTheLine(void) {
   free(pixels);
 }
 
+// A fill covers its shape in its straight-alpha colour and nothing beyond.
+static void testFillsCoverTheirShape(void) {
+  OSCFillShape fill = {.corners = {{20, 20}, {40, 20}, {40, 30}, {20, 30}}, .colour = {1, 0, 0, 0.5f}};
+  uint8_t *pixels = DrawAll(NULL, 0, NULL, 0, &fill, 1);
+  const uint8_t *inside = Pixel(pixels, 30, 25);
+  assert(inside[0] == 255 && inside[1] == 0 && abs(inside[3] - 128) <= 1);
+  assert(!Pixel(pixels, 17, 25)[3] && !Pixel(pixels, 43, 25)[3] && !Pixel(pixels, 30, 33)[3]);
+  free(pixels);
+}
+
+// A turned fill follows its own sides, as a caret on a turned layer must,
+// rather than filling the square around it.
+static void testTurnedFillsKeepTheirSides(void) {
+  simd_float2 centre = {32, 32}, along = {(float)M_SQRT1_2, (float)M_SQRT1_2}, across = {-(float)M_SQRT1_2, (float)M_SQRT1_2};
+  OSCFillShape fill = {.corners = {centre - 10 * along - 2 * across, centre + 10 * along - 2 * across,
+                                   centre + 10 * along + 2 * across, centre - 10 * along + 2 * across},
+                       .colour = {1, 1, 1, 1}};
+  uint8_t *pixels = DrawAll(NULL, 0, NULL, 0, &fill, 1);
+  assert(IsWhite(Pixel(pixels, 37, 37)));
+  assert(!Pixel(pixels, 37, 27)[3] && !Pixel(pixels, 27, 37)[3]);
+  free(pixels);
+}
+
+// Fills draw last, so a caret stays visible over a handle.
+static void testFillsSitOnTopOfHandles(void) {
+  OSCHandleShape disc = HandleShape((simd_float2){32, 32}, (simd_float2){1, 0}, 10, 10);
+  OSCFillShape fill = {.corners = {{30, 26}, {34, 26}, {34, 38}, {30, 38}}, .colour = {1, 0, 0, 1}};
+  uint8_t *pixels = DrawAll(NULL, 0, &disc, 1, &fill, 1);
+  const uint8_t *centre = Pixel(pixels, 32, 32);
+  assert(centre[0] == 255 && centre[1] == 0 && centre[3] == 255);
+  free(pixels);
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -229,6 +267,9 @@ int main(int argc, const char *argv[]) {
     testDiscsAreFilledAndRinged();
     testPillsLieAlongTheirAxis();
     testHandlesSitOnTopOfTheLine();
+    testFillsCoverTheirShape();
+    testTurnedFillsKeepTheirSides();
+    testFillsSitOnTopOfHandles();
   }
   puts("ShaderTests passed");
   return 0;

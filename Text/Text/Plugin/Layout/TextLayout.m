@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextLayout.h"
+#import "TextLayout_Private.h"
 
 // Overhang allowance as a share of the type size: room for italics, swashes
 // and accents that reach past the typographic box, and for anti-aliasing.
@@ -27,6 +27,15 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
   _line = (CTLineRef)CFRetain(line);
   CFRange range = CTLineGetStringRange(line);
   _range = NSMakeRange((NSUInteger)range.location, (NSUInteger)range.length);
+  // A caret after a line's break or wrapping space would stand at the start
+  // of the next line, so it stops before them. The last line keeps a
+  // trailing space, which ends nothing.
+  _insertionEnd = NSMaxRange(_range);
+  if (_range.length) {
+    unichar last = [text characterAtIndex:_insertionEnd - 1];
+    BOOL wraps = _insertionEnd < text.length && [NSCharacterSet.whitespaceCharacterSet characterIsMember:last];
+    if ([NSCharacterSet.newlineCharacterSet characterIsMember:last] || wraps) _insertionEnd--;
+  }
   _baseline = baseline;
   CGFloat ascent = 0, descent = 0;
   double width = CTLineGetTypographicBounds(line, &ascent, &descent, NULL) - CTLineGetTrailingWhitespaceWidth(line);
@@ -51,6 +60,14 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
 - (void)drawInContext:(CGContextRef)context {
   CGContextSetTextPosition(context, self.baseline.x, self.baseline.y);
   CTLineDraw(_line, context);
+}
+- (CGFloat)offsetForIndex:(NSUInteger)index {
+  return self.baseline.x + CTLineGetOffsetForStringIndex(_line, (CFIndex)index, NULL);
+}
+- (NSUInteger)indexAtX:(CGFloat)x {
+  CFIndex index = CTLineGetStringIndexForPosition(_line, CGPointMake(x - self.baseline.x, 0));
+  if (index == kCFNotFound) return self.range.location;
+  return MIN(MAX((NSUInteger)index, self.range.location), self.insertionEnd);
 }
 @end
 
@@ -99,6 +116,9 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
                        frame:(CGSize)frame
                    placement:(TextPlacement)placement {
   if (!(self = [super init])) return nil;
+  _text = [text copy];
+  _alignment = placement.alignment;
+  _breakWidth = style.size * 0.25;
   NSAttributedString *string = TextStyledString(text, style, placement.alignment);
   CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)string);
   // Lines wrap at the box's width when it has one, and otherwise at the
@@ -125,6 +145,10 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
     [laidLines addObject:[[TextLine alloc] initWithLine:(__bridge CTLineRef)lines[i] baseline:baseline text:text]];
   }
   _lines = [laidLines copy];
+  // Line Spacing adds to the font's own line height, so one line's advance is
+  // that pair when there is no second baseline to measure from.
+  _lineAdvance = laidLines.count > 1 ? laidLines[0].baseline.y - laidLines[1].baseline.y
+                                     : laidLines.firstObject.bounds.size.height + style.lineSpacing;
   CFRelease(laid);
   CGPathRelease(path);
   CFRelease(framesetter);

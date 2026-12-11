@@ -5,17 +5,11 @@
 
 #import "OSCControl_Private.h"
 
-#import "OSCDrawing.h"
-#import "OSCTokens.h"
 #import "RSMetal.h"
 
-// Control callbacks arrive on several threads, so the state is atomic. Targets
-// are part and handle together (OSCTarget).
-@interface OSCControl ()
-@property(atomic) NSInteger hoveredTarget;
-@property(atomic) NSInteger draggedTarget;
-@property(atomic) CGPoint pressPoint;
-@end
+// How far apart on screen, in points, two presses can land and still count
+// as one double-click: AppKit's own allowance is a few points.
+static const CGFloat OSCClickReach = 4;
 
 @implementation OSCControl
 
@@ -44,6 +38,35 @@
 
 - (NSString *)undoNameForDrag:(OSCDrag)drag {
   return drag.handle == OSCHandleBody ? @"Move" : @"Resize";
+}
+
+- (NSUInteger)marks:(OSCMark *)marks capacity:(NSUInteger)capacity atTime:(CMTime)time {
+  return 0;
+}
+
+- (BOOL)pressedOutsideAtTime:(CMTime)time {
+  return NO;
+}
+
+- (BOOL)keyDown:(unichar)key modifiers:(FxModifierKeys)modifiers atTime:(CMTime)time {
+  return NO;
+}
+
+- (NSCursor *)cursorForBodyOfPart:(NSInteger)part pressed:(BOOL)pressed {
+  return pressed ? NSCursor.closedHandCursor : NSCursor.openHandCursor;
+}
+
+// Each group opens and closes within one callback: FxPlug scopes a group to
+// the calling thread, and control callbacks arrive on different threads
+// (docs/host/on-screen-controls.md).
+- (BOOL)inUndoGroup:(NSString *)name edit:(BOOL (^)(void))edit {
+  id<FxUndoAPI> undo = [self.apiManager apiForProtocol:@protocol(FxUndoAPI)];
+  BOOL grouped = [undo startUndoGroup:name];
+  @try {
+    return edit();
+  } @finally {
+    if (grouped) [undo endUndoGroup];
+  }
 }
 
 #pragma mark - Host geometry
@@ -85,6 +108,10 @@
   return [[self oscAPI] backingScaleFactor] ?: 1;
 }
 
+- (NSTimeInterval)pressClock {
+  return NSProcessInfo.processInfo.systemUptime;
+}
+
 #pragma mark - Drawing
 
 - (void)drawOSCWithWidth:(NSInteger)width
@@ -94,38 +121,7 @@
                   atTime:(CMTime)time {
   RSMetal *metal = [RSMetal metalForRegistryID:destinationImage.deviceRegistryID];
   id<MTLTexture> texture = metal ? [destinationImage metalTextureForDevice:metal.device] : nil;
-  if (!texture) return;
-  OSCLayout layout;
-  [self layout:&layout atTime:time];
-  float scale = (float)[self screenScale];
-  // Pressing keeps the active colour, so a drag changes only the cursor.
-  NSInteger active = self.draggedTarget ?: self.hoveredTarget;
-  OSCBoxShape boxes[OSCMaximumBoxes];
-  for (NSUInteger b = 0; b < layout.boxCount; ++b) {
-    OSCBoxShape *shape = &boxes[b];
-    for (int c = 0; c < 4; ++c)
-      shape->corners[c] = (simd_float2){(float)layout.corners[b][c].x, (float)layout.corners[b][c].y};
-    shape->lineWidth = OSCLineWidth * scale;
-    shape->edgeWidth = OSCEdgeWidth * scale;
-    shape->cornerRadius = layout.boxes[b].handles & OSCHandlesCorners ? 0 : OSCCornerRadius * scale;
-    shape->edgeColour = OSCEdgeColour;
-    BOOL body = active == OSCTarget(layout.boxes[b].part, OSCHandleBody);
-    shape->lineColour = body ? OSCActiveColour : OSCLineColour;
-  }
-  OSCHandleShape handles[OSCMaximumHandles];
-  for (NSUInteger h = 0; h < layout.handleCount; ++h) {
-    const OSCPlacedHandle *placed = &layout.handles[h];
-    handles[h] = (OSCHandleShape){
-        .centre = {(float)placed->centre.x, (float)placed->centre.y},
-        .axis = {(float)placed->axis.x, (float)placed->axis.y},
-        .length = (float)placed->length,
-        .thickness = (float)placed->thickness,
-        .edgeWidth = OSCEdgeWidth * scale,
-        .fillColour = placed->target == active ? OSCActiveColour : OSCLineColour,
-        .edgeColour = OSCEdgeColour,
-    };
-  }
-  OSCDrawControls(metal, texture, boxes, layout.boxCount, handles, layout.handleCount);
+  if (texture) [self drawIntoTexture:texture metal:metal atTime:time];
 }
 
 #pragma mark - Pointer
@@ -151,7 +147,24 @@
                   frame:(CGSize)frame
               modifiers:(FxModifierKeys)modifiers {
   CGPoint point = [self frameFromCanvas:canvas frame:frame];
-  return (OSCDrag){OSCTargetPart(target), OSCTargetHandle(target), self.pressPoint, point, frame, modifiers};
+  return (OSCDrag){OSCTargetPart(target), OSCTargetHandle(target), self.pressPoint, point, frame, modifiers,
+                   self.pressClickCount};
+}
+
+// The host reports no click count, so presses on the same target and spot
+// within the system's double-click interval count up from 1.
+- (NSInteger)countPressOn:(NSInteger)target atCanvas:(CGPoint)canvas {
+  NSTimeInterval now = [self pressClock];
+  CGPoint last = self.lastPressCanvas;
+  BOOL again = target != OSCPartNone && target == self.lastPressTarget &&
+               now - self.lastPressTime <= NSEvent.doubleClickInterval &&
+               hypot(canvas.x - last.x, canvas.y - last.y) <= OSCClickReach * [self screenScale];
+  NSInteger count = again ? self.pressClickCount + 1 : 1;
+  self.lastPressTime = now;
+  self.lastPressCanvas = canvas;
+  self.lastPressTarget = target;
+  self.pressClickCount = count;
+  return count;
 }
 
 - (void)mouseDownAtPositionX:(double)x
@@ -160,20 +173,23 @@
                    modifiers:(FxModifierKeys)modifiers
                  forceUpdate:(BOOL *)forceUpdate
                       atTime:(CMTime)time {
+  CGPoint canvas = CGPointMake(x, y);
+  [self countPressOn:activePart atCanvas:canvas];
+  if (activePart == OSCPartNone) {
+    if ([self pressedOutsideAtTime:time]) *forceUpdate = YES;
+    return;
+  }
   CGSize frame = [self frameSize];
-  if (activePart == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
-  self.pressPoint = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
-  if (![self beginDrag:[self dragOfTarget:activePart atCanvas:CGPointMake(x, y) frame:frame modifiers:modifiers]
-                atTime:time])
+  if (frame.width <= 0 || frame.height <= 0) return;
+  self.pressPoint = [self frameFromCanvas:canvas frame:frame];
+  if (![self beginDrag:[self dragOfTarget:activePart atCanvas:canvas frame:frame modifiers:modifiers] atTime:time])
     return;
   self.draggedTarget = activePart;
   [[self oscAPI] setCursor:[self cursorForTarget:activePart pressed:YES atTime:time]];
   *forceUpdate = YES;
 }
 
-// Each drag tick opens and closes its own undo group: FxPlug scopes a group to
-// the calling thread, and control callbacks arrive on different threads
-// (docs/host/on-screen-controls.md).
+// Each drag tick that writes opens and closes its own undo group (inUndoGroup).
 - (void)mouseDraggedAtPositionX:(double)x
                       positionY:(double)y
                      activePart:(NSInteger)activePart
@@ -184,15 +200,13 @@
   CGSize frame = [self frameSize];
   if (target == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
   OSCDrag drag = [self dragOfTarget:target atCanvas:CGPointMake(x, y) frame:frame modifiers:modifiers];
-  id<FxUndoAPI> undo = [self.apiManager apiForProtocol:@protocol(FxUndoAPI)];
-  BOOL grouped = [undo startUndoGroup:[self undoNameForDrag:drag]];
-  BOOL wrote = NO;
-  @try {
-    wrote = [self continueDrag:drag atTime:time];
-  } @finally {
-    if (grouped) [undo endUndoGroup];
-  }
-  if (wrote) *forceUpdate = YES;
+  NSString *undoName = [self undoNameForDrag:drag];
+  BOOL changed = undoName ? [self inUndoGroup:undoName
+                                         edit:^BOOL {
+                                           return [self continueDrag:drag atTime:time];
+                                         }]
+                          : [self continueDrag:drag atTime:time];
+  if (changed) *forceUpdate = YES;
 }
 
 - (void)mouseUpAtPositionX:(double)x
@@ -227,7 +241,8 @@
 
 #pragma mark - Keys
 
-// Keys stay the host's.
+// A claimed key stops the host acting on it (docs/host/on-screen-controls.md).
+// Its release is claimed with it, so the host never sees half a key.
 - (void)keyDownAtPositionX:(double)x
                  positionY:(double)y
                 keyPressed:(unsigned short)asciiKey
@@ -235,17 +250,20 @@
                forceUpdate:(BOOL *)forceUpdate
                  didHandle:(BOOL *)didHandle
                     atTime:(CMTime)time {
-  *didHandle = NO;
+  BOOL claimed = [self keyDown:asciiKey modifiers:modifiers atTime:time];
+  self.claimingKeys = claimed;
+  *didHandle = claimed;
+  if (claimed) *forceUpdate = YES;
 }
 
 - (void)keyUpAtPositionX:(double)x
                positionY:(double)y
               keyPressed:(unsigned short)asciiKey
-               modifiers:(FxModifierKeys)modifiers
-             forceUpdate:(BOOL *)forceUpdate
+                 modifiers:(FxModifierKeys)modifiers
+               forceUpdate:(BOOL *)forceUpdate
                didHandle:(BOOL *)didHandle
                   atTime:(CMTime)time {
-  *didHandle = NO;
+  *didHandle = self.claimingKeys;
 }
 
 @end

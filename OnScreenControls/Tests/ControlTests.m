@@ -1,121 +1,5 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
-#import "OSCControl_Private.h"
-
-#import <assert.h>
-#import <stdio.h>
-
-// A host double: one object answering the on-screen control and undo APIs.
-// The frame is 100 x 50 pixels and the canvas shows it at twice that size,
-// offset by (10, 20), so frame and canvas pixels never coincide by accident.
-// `mirrored` flips the canvas left to right, as a host flip of the layer would.
-@interface MockHost : NSObject <PROAPIAccessing>
-@property(nonatomic) BOOL mirrored;
-@property(nonatomic) NSCursor *shownCursor;
-@property(nonatomic) NSInteger openGroups, closedGroups;
-@property(nonatomic) NSMutableArray<NSString *> *groupNames;
-@end
-
-@implementation MockHost
-- (instancetype)init {
-  if ((self = [super init])) _groupNames = [NSMutableArray array];
-  return self;
-}
-- (id)apiForProtocol:(Protocol *)protocol {
-  return protocol == @protocol(FxOnScreenControlAPI_v4) || protocol == @protocol(FxUndoAPI) ? self : nil;
-}
-- (void)objectWidth:(NSUInteger *)width height:(NSUInteger *)height pixelAspectRatio:(double *)aspect {
-  *width = 100;
-  *height = 50;
-  *aspect = 1;
-}
-- (double)backingScaleFactor {
-  return 1;
-}
-- (void)convertPointFromSpace:(FxDrawingCoordinates)from
-                        fromX:(double)x
-                        fromY:(double)y
-                      toSpace:(FxDrawingCoordinates)to
-                          toX:(double *)toX
-                          toY:(double *)toY {
-  double sign = self.mirrored ? -1 : 1;
-  if (from == kFxDrawingCoordinates_OBJECT && to == kFxDrawingCoordinates_CANVAS) {
-    *toX = sign * x * 200 + 10;
-    *toY = y * 100 + 20;
-  } else {
-    *toX = (x - 10) / (sign * 200);
-    *toY = (y - 20) / 100;
-  }
-}
-- (void)setCursor:(NSCursor *)cursor {
-  self.shownCursor = cursor;
-}
-- (BOOL)startUndoGroup:(NSString *)name {
-  [self.groupNames addObject:name];
-  self.openGroups++;
-  return YES;
-}
-- (BOOL)endUndoGroup {
-  self.closedGroups++;
-  return YES;
-}
-@end
-
-// One box from (40, 20) to (80, 50) in frame pixels, part 1, recording drags.
-// With the 6 point margin, 3 frame pixels here, its outline runs from (37, 17)
-// to (83, 53).
-@interface BoxControl : OSCControl
-@property(nonatomic) CGRect rect;
-@property(nonatomic) OSCHandles handles;
-@property(nonatomic) NSInteger begun;
-@property(nonatomic) NSMutableArray<NSValue *> *drags;
-@end
-
-@implementation BoxControl
-- (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager {
-  if ((self = [super initWithAPIManager:apiManager])) {
-    _rect = CGRectMake(40, 20, 40, 30);
-    _drags = [NSMutableArray array];
-  }
-  return self;
-}
-- (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
-  boxes[0] = (OSCBox){self.rect, 1, self.handles};
-  return 1;
-}
-- (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
-  self.begun++;
-  return YES;
-}
-- (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time {
-  [self.drags addObject:[NSValue valueWithBytes:&drag objCType:@encode(OSCDrag)]];
-  return YES;
-}
-- (NSString *)undoNameForDrag:(OSCDrag)drag {
-  return drag.handle == OSCHandleBody ? @"Move Box" : @"Resize Box";
-}
-- (OSCDrag)dragAt:(NSUInteger)index {
-  OSCDrag drag;
-  [self.drags[index] getValue:&drag size:sizeof(drag)];
-  return drag;
-}
-@end
-
-static const CMTime Now = {0, 1, kCMTimeFlags_Valid, 0};
-
-// Canvas position of a frame point under the mock's unmirrored mapping.
-static CGPoint Canvas(CGFloat x, CGFloat y) {
-  return CGPointMake(x * 2 + 10, y * 2 + 20);
-}
-
-static NSInteger HitTest(BoxControl *control, CGPoint canvas) {
-  NSInteger target = -1;
-  [control hitTestOSCAtMousePositionX:canvas.x mousePositionY:canvas.y activePart:&target atTime:Now];
-  return target;
-}
-
-static BOOL Near(CGFloat a, CGFloat b) {
-  return fabs(a - b) < 1e-9;
-}
+#import "TestControl.h"
 
 // The box takes its margin on screen: 6 canvas pixels, 3 frame pixels here.
 static void testHitTestIncludesTheScreenMargin(void) {
@@ -240,12 +124,15 @@ static void testHandleDragsNameTheirHandle(void) {
   assert([host.groupNames.lastObject isEqualToString:@"Resize Box"]);
 }
 
-// A press away from every box starts nothing.
-static void testPressesOffTheBoxesAreIgnored(void) {
+// A press away from every box starts no drag; the control hears of it, and
+// redraws when that changed it.
+static void testPressesOffTheBoxesStartNothing(void) {
   MockHost *host = [[MockHost alloc] init];
   BoxControl *control = [[BoxControl alloc] initWithAPIManager:host];
   BOOL force = NO;
   [control mouseDownAtPositionX:0 positionY:0 activePart:OSCPartNone modifiers:0 forceUpdate:&force atTime:Now];
+  assert(force && control.outsidePresses == 1);
+  force = NO;
   [control mouseDraggedAtPositionX:30 positionY:30 activePart:OSCPartNone modifiers:0 forceUpdate:&force atTime:Now];
   assert(!force && control.begun == 0 && host.openGroups == 0);
 }
@@ -258,7 +145,7 @@ int main(void) {
     testHoverRedrawsOnlyOnChangeAndPicksTheCursor();
     testDragsTickInTheirOwnUndoGroups();
     testHandleDragsNameTheirHandle();
-    testPressesOffTheBoxesAreIgnored();
+    testPressesOffTheBoxesStartNothing();
   }
   puts("ControlTests passed");
   return 0;

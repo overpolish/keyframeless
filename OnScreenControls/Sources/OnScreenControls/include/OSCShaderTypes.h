@@ -33,3 +33,11 @@ typedef struct {
   simd_float4 fillColour;
   simd_float4 edgeColour;
 } OSCHandleShape;
+
+// A filled four-sided shape, such as a caret or a selection: corners in
+// canvas pixels, bottom-left, bottom-right, top-right, top-left, filled in a
+// straight-alpha colour with its edges anti-aliased.
+typedef struct {
+  simd_float2 corners[4];
+  simd_float4 colour;
+} OSCFillShape;
