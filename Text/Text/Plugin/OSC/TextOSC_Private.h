@@ -15,8 +15,8 @@ enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 // several threads, so the state is atomic.
 @interface TextOSC ()
 @property(nonatomic, weak, readonly) id<PROAPIAccessing> apiManager;
-// The pointer rests over the box, so it wears the hover band. A press ends
-// the hover: the band goes before anything moves.
+// The pointer rests over the box, so it wears the hover band, which a drag
+// keeps.
 @property(atomic) BOOL hovered;
 @property(atomic) BOOL dragging;
 @property(atomic) CGPoint pressPoint, pressPosition;

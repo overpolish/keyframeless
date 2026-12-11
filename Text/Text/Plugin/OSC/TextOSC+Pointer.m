@@ -42,9 +42,7 @@
   self.pressPoint = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
   self.pressPosition = position;
   self.dragging = YES;
-  self.hovered = NO;
   [[self oscAPI] setCursor:NSCursor.closedHandCursor];
-  *forceUpdate = YES;
 }
 
 // Each drag tick opens and closes its own undo group: FxPlug scopes a group to

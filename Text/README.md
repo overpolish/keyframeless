@@ -7,7 +7,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 - **Text**: the string, drawn in white in the system font at a tenth of the frame height, so a reduced-resolution preview shows the same picture. Line breaks start new lines, and lines wider than the frame wrap.
 - **Position**: the text's centre as a point parameter, so it keyframes and undoes like any other.
 
-In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it gives the box a soft band 8 points wide outside its line and an open hand. Pressing removes the band, the hand closes and the line turns Keyframeless orange while the drag moves the text by writing Position.
+In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it gives the box a band 8 points wide outside its line, in white at the strength of its dark edge, and an open hand. Dragging keeps the band, closes the hand and moves the text by writing Position.
 
 ## Layout
 

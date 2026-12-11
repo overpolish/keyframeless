@@ -86,9 +86,9 @@ static void testLineReachesTheCorners(id<MTLDevice> device, id<MTLLibrary> libra
   free(pixels);
 }
 
-// Hovered, the box wears a band beyond its line in the line's colour at a
-// quarter strength, round the corners too; inside the box, over the text,
-// nothing changes. Without the hover there is no band.
+// Hovered, the box wears a band beyond its line in the colour it is given,
+// round the corners too; inside the box, over the text, nothing changes.
+// Without the hover there is no band.
 static void testHoverBandReachesOutwardsOnly(id<MTLDevice> device, id<MTLLibrary> library) {
   TextControlBox box = Box();
   box.hoverWidth = 8;

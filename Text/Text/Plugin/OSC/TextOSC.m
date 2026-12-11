@@ -17,12 +17,13 @@
 static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 
 // The band a hovered box wears beyond its line, in screen points, in the
-// line's colour at a quarter strength: present enough to say the box is under
-// the pointer, quiet enough to leave the picture readable. The host gives a
-// control no redraws of its own (docs/host/on-screen-controls.md), so the band
-// appears at its full width rather than growing in.
+// line's colour at the strength of the dark edge, which keeps it visible over
+// bright text and footage. It stays through a drag, so pressing changes only
+// the cursor. The host gives a control no redraws of its own
+// (docs/host/on-screen-controls.md), so the band appears at its full width
+// rather than growing in.
 static const CGFloat TextOSCHoverWidth = 8;
-static const float TextOSCHoverAlpha = 0.24f;
+static const float TextOSCHoverAlpha = 0.45f;
 
 // Space between the text and the box, in screen points. The host shows the
 // picture a render behind the control while the canvas zooms
@@ -149,12 +150,9 @@ static void TextOSCCoveringQuad(const simd_float2 corners[4], float reach, CGSiz
   shape->lineWidth = TextOSCLineWidth * scale;
   shape->haloWidth = TextOSCHaloWidth * scale;
   shape->haloColour = (simd_float4){0, 0, 0, 0.45f};
-  // The Keyframeless orange marks the box while it is being moved; hovering
-  // only adds the band.
-  BOOL dragging = self.dragging;
-  shape->lineColour = dragging ? (simd_float4){1, 80 / 255.0f, 0, 1} : (simd_float4){1, 1, 1, 1};
-  shape->hoverWidth = self.hovered && !dragging ? TextOSCHoverWidth * scale : 0;
-  shape->hoverColour = (simd_float4){shape->lineColour.x, shape->lineColour.y, shape->lineColour.z, TextOSCHoverAlpha};
+  shape->lineColour = (simd_float4){1, 1, 1, 1};
+  shape->hoverWidth = self.hovered || self.dragging ? TextOSCHoverWidth * scale : 0;
+  shape->hoverColour = (simd_float4){1, 1, 1, TextOSCHoverAlpha};
   return YES;
 }
 
