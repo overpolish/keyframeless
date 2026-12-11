@@ -7,7 +7,7 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 - **Text**: the string, drawn in white in the system font at a tenth of the frame height, so a reduced-resolution preview shows the same picture. Line breaks start new lines, and lines wider than the frame wrap.
 - **Position**: the text's centre as a point parameter, so it keyframes and undoes like any other.
 
-In the viewer a box surrounds the text. Dragging inside it moves the text by writing Position; the box turns orange while the pointer is over it or dragging.
+In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Dragging inside it moves the text by writing Position; the box turns orange while the pointer is over it or dragging.
 
 ## Layout
 
@@ -36,7 +36,7 @@ Text/Tests/run-shader.sh
 
 Build the **Text** scheme, register the build with `pluginkit -a` (see the [root README](../README.md#build-and-test)), relaunch Motion, and add Text · KF from Library > Generators > Keyframeless.
 
-1. "Text" reads upright in white in the middle of the canvas, with a white box hugging it.
+1. "Text" reads upright in white in the middle of the canvas, with a white box a few points outside it.
 2. Hovering inside the box turns it orange and shows an open hand; dragging moves the text and the box together, and Edit > Undo puts it back.
 3. With Position keyframed, dragging at another time sets a keyframe there.
 4. Editing the Text field, including a line break, resizes the box to the new text.

@@ -26,7 +26,7 @@ Unverified: Text clears every tile before drawing on the assumption that the hos
 
 While the canvas zooms, Motion redraws the on-screen control at the new zoom straight away but shows the generator's picture only once its render for that zoom finishes, so a slow render makes the picture trail the control and catch up when zooming stops. Each zoom step is a new render at a new scale, so nothing from the previous step can be reused unless the plugin caches it. Keep per-frame CPU work and uploads proportional to what the plugin draws, not to the frame.
 
-Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11), when it uploaded the whole frame each render (about 4.5 ms at 1080p and 19 ms at 4K). Drawing only the text's region cut that to about 0.6 ms; whether that removes the visible lag is still to be checked in Motion.
+Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11). Uploading the whole frame each render (about 4.5 ms at 1080p and 19 ms at 4K) made the text trail its box visibly. Drawing only the text's region, about 0.6 ms, made it much better, but the edge of a "T" still crossed a box that hugged the glyphs during big zooms: the picture stays a render behind however fast the render is. A control drawn around content needs a margin on screen to absorb that.
 
 ## Filters that move pixels need the full buffer
 

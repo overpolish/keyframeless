@@ -18,6 +18,12 @@ enum { TextOSCPartNone = 0, TextOSCPartBox = 1 };
 // each side keeps the box readable over any footage.
 static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
 
+// Space between the text and the box, in screen points. The host shows the
+// picture a render behind the control while the canvas zooms
+// (docs/host/rendering.md), so a box that hugs the glyphs lets an edge such
+// as a T's bar cross the line until the render catches up.
+static const CGFloat TextOSCPadding = 6;
+
 @interface TextOSC ()
 @property(atomic) BOOL dragging;
 @property(atomic) CGPoint pressPoint, pressPosition;
@@ -84,14 +90,27 @@ static const CGFloat TextOSCLineWidth = 1, TextOSCHaloWidth = 1;
   return CGPointMake(object.x * frame.width, object.y * frame.height);
 }
 
-// The text's box in frame space at `time`, or CGRectNull when there is none.
+// The box the control draws and hit-tests, in frame space at `time`: the
+// text's box padded by TextOSCPadding on screen, so the margin looks the same
+// at any zoom. CGRectNull when there is no text.
 - (CGRect)boxAtTime:(CMTime)time frame:(CGSize *)frame {
   *frame = [self frameSize];
   NSString *text = nil;
   CGPoint position;
   if (frame->width <= 0 || frame->height <= 0 || ![self readText:&text position:&position atTime:time])
     return CGRectNull;
-  return TextLayoutBox(text ?: @"", *frame, position);
+  CGRect box = TextLayoutBox(text ?: @"", *frame, position);
+  if (CGRectIsNull(box) || CGRectIsEmpty(box)) return box;
+  // Canvas pixels per frame pixel along each side of the box, which takes in
+  // the canvas zoom and any scale on the layer.
+  CGPoint origin = [self canvasFromFrame:box.origin frame:*frame];
+  CGPoint right = [self canvasFromFrame:CGPointMake(CGRectGetMaxX(box), CGRectGetMinY(box)) frame:*frame];
+  CGPoint top = [self canvasFromFrame:CGPointMake(CGRectGetMinX(box), CGRectGetMaxY(box)) frame:*frame];
+  CGFloat across = hypot(right.x - origin.x, right.y - origin.y) / CGRectGetWidth(box);
+  CGFloat up = hypot(top.x - origin.x, top.y - origin.y) / CGRectGetHeight(box);
+  if (across <= 0 || up <= 0) return box;
+  CGFloat padding = TextOSCPadding * ([[self oscAPI] backingScaleFactor] ?: 1);
+  return CGRectInset(box, -padding / across, -padding / up);
 }
 
 #pragma mark - Drawing
