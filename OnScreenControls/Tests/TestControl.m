@@ -72,6 +72,9 @@
   if (self.selecting) return nil;
   return drag.handle == OSCHandleBody ? @"Move Box" : @"Resize Box";
 }
+- (BOOL)capturesPressesAtTime:(CMTime)time {
+  return self.captures;
+}
 - (BOOL)pressedOutsideAtTime:(CMTime)time {
   self.outsidePresses++;
   return YES;

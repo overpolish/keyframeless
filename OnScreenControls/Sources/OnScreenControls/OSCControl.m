@@ -44,6 +44,10 @@ static const CGFloat OSCClickReach = 4;
   return 0;
 }
 
+- (BOOL)capturesPressesAtTime:(CMTime)time {
+  return NO;
+}
+
 - (BOOL)pressedOutsideAtTime:(CMTime)time {
   return NO;
 }
@@ -130,7 +134,8 @@ static const CGFloat OSCClickReach = 4;
                     mousePositionY:(double)y
                         activePart:(NSInteger *)activePart
                             atTime:(CMTime)time {
-  *activePart = [self targetAtCanvas:CGPointMake(x, y) atTime:time];
+  NSInteger target = [self targetAtCanvas:CGPointMake(x, y) atTime:time];
+  *activePart = target == OSCPartNone && [self capturesPressesAtTime:time] ? OSCTargetOutside : target;
 }
 
 // The host draws only when a callback asks for it (docs/host/on-screen-controls.md),
@@ -174,8 +179,9 @@ static const CGFloat OSCClickReach = 4;
                  forceUpdate:(BOOL *)forceUpdate
                       atTime:(CMTime)time {
   CGPoint canvas = CGPointMake(x, y);
-  [self countPressOn:activePart atCanvas:canvas];
-  if (activePart == OSCPartNone) {
+  BOOL outside = activePart == OSCPartNone || activePart == OSCTargetOutside;
+  [self countPressOn:outside ? OSCPartNone : activePart atCanvas:canvas];
+  if (outside) {
     if ([self pressedOutsideAtTime:time]) *forceUpdate = YES;
     return;
   }

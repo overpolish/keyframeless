@@ -45,6 +45,24 @@ static void testPressesCountClicks(void) {
   assert(control.begunDrag.clickCount == 1);
 }
 
+// While capturing, the hit test claims the canvas outside the boxes, so the
+// host passes those presses on; they reach pressedOutside, start no drag and
+// show the arrow. The boxes still win where they are.
+static void testCapturedPressesReachTheControl(void) {
+  MockHost *host = [[MockHost alloc] init];
+  BoxControl *control = [[BoxControl alloc] initWithAPIManager:host];
+  CGPoint away = Canvas(5, 5);
+  assert(HitTest(control, away) == OSCPartNone);
+  control.captures = YES;
+  NSInteger outside = HitTest(control, away);
+  assert(outside != OSCPartNone && HitTest(control, Canvas(60, 35)) == OSCTarget(1, OSCHandleBody));
+  BOOL force = NO;
+  [control mouseMovedAtPositionX:away.x positionY:away.y activePart:outside modifiers:0 forceUpdate:&force atTime:Now];
+  assert(host.shownCursor == NSCursor.arrowCursor);
+  [control mouseDownAtPositionX:away.x positionY:away.y activePart:outside modifiers:0 forceUpdate:&force atTime:Now];
+  assert(force && control.outsidePresses == 1 && control.begun == 0);
+}
+
 // A key the control claims is kept from the host with its release and
 // redraws the control; an unclaimed one, and its release, stay the host's.
 static void testKeysAreClaimedWithTheirRelease(void) {
@@ -123,6 +141,7 @@ static void testCaretsKeepTheirScreenWidth(void) {
 int main(void) {
   @autoreleasepool {
     testPressesCountClicks();
+    testCapturedPressesReachTheControl();
     testKeysAreClaimedWithTheirRelease();
     testSelectingDragsOpenNoUndoGroup();
     testEditsRunInOneUndoGroup();

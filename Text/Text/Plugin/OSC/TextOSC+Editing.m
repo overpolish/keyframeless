@@ -68,6 +68,12 @@
   return YES;
 }
 
+// FCP passes a control only presses it claims, so editing claims them all
+// and the press that ends it does nothing else.
+- (BOOL)capturesPressesAtTime:(CMTime)time {
+  return [self isEditing];
+}
+
 - (BOOL)pressedOutsideAtTime:(CMTime)time {
   @synchronized(self) {
     if (!self.editing) return NO;

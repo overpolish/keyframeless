@@ -17,6 +17,10 @@ NS_ASSUME_NONNULL_BEGIN
 // handle. OSCPartNone stays 0.
 enum { OSCHandleSlots = 16, OSCMaximumHandles = OSCMaximumBoxes * 8 };
 
+// Everywhere outside the boxes while the control captures presses: a target
+// no box's part or handle can produce.
+enum { OSCTargetOutside = (OSCMaximumBoxes + 1) * OSCHandleSlots };
+
 static inline NSInteger OSCTarget(NSInteger part, OSCHandle handle) {
   return part * OSCHandleSlots + handle;
 }

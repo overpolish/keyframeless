@@ -97,7 +97,7 @@ static CGPoint Unit(CGPoint vector) {
 // A handle's cursor points the way it moves on screen, so it stays right on a
 // layer the host has turned or flipped.
 - (NSCursor *)cursorForTarget:(NSInteger)target pressed:(BOOL)pressed atTime:(CMTime)time {
-  if (target == OSCPartNone) return NSCursor.arrowCursor;
+  if (target == OSCPartNone || target == OSCTargetOutside) return NSCursor.arrowCursor;
   if (OSCTargetHandle(target) == OSCHandleBody) return [self cursorForBodyOfPart:OSCTargetPart(target) pressed:pressed];
   OSCLayout layout;
   [self layout:&layout atTime:time];

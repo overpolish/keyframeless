@@ -86,9 +86,14 @@ typedef struct {
 // The marks to draw at `time`, in frame space. Writes at most `capacity` and
 // returns how many. The default has none.
 - (NSUInteger)marks:(OSCMark *)marks capacity:(NSUInteger)capacity atTime:(CMTime)time;
-// A press landed on none of the boxes, such as one that ends editing in
-// place; the host then handles it as it would anyway. Returns whether the
-// control changed. The default does nothing.
+// Whether the control takes presses anywhere on the canvas, as one editing in
+// place does so a press away from its content can end the edit. The host
+// passes a control only presses its hit test claims, so without this a press
+// outside the boxes never reaches it. The default is NO.
+- (BOOL)capturesPressesAtTime:(CMTime)time;
+// A press landed on none of the boxes. It reaches the control only while
+// capturesPressesAtTime: is YES, and the host then does not act on it.
+// Returns whether the control changed. The default does nothing.
 - (BOOL)pressedOutsideAtTime:(CMTime)time;
 // A key reached the control: `key` is the event's first character (AppKit's
 // function-key codes for arrows), and only some keys arrive at all
