@@ -106,12 +106,12 @@ static const CGFloat TextPanelSectionGap = 10;
   NSTextField *label = [NSTextField labelWithString:@"Name"];
   label.font = ICInspectorTokens.labelFont;
   label.textColor = ICInspectorTokens.labelColor;
-  label.alignment = NSTextAlignmentRight;
-  label.frame = NSMakeRect(0, 6, 96, ICInspectorTextHeight);
+  CGFloat column = ICInspectorLabelColumnWidth(TextCreatorRowWidth, 180);
+  label.frame = NSMakeRect(ICInspectorLabelInset, 6, column - ICInspectorLabelInset - 6, ICInspectorTextHeight);
   [row addSubview:label];
   _name = [NSTextField textFieldWithString:_model.name];
   _name.delegate = self;
-  _name.frame = NSMakeRect(106, 3, TextCreatorRowWidth - 116, 22);
+  _name.frame = NSMakeRect(column, 3, TextCreatorRowWidth - column - 12, 22);
   [row addSubview:_name];
   [self add:row];
   [self addGap];
@@ -122,8 +122,8 @@ static const CGFloat TextPanelSectionGap = 10;
 }
 
 - (void)addTypeRows {
-  NSTextField *heading = TextCreatorHeading(@"  Type");
-  heading.frame = NSMakeRect(0, 0, TextCreatorRowWidth, 20);
+  NSTextField *heading = TextCreatorHeading(@"Type");
+  heading.frame = NSMakeRect(ICInspectorLabelInset, 0, TextCreatorRowWidth - ICInspectorLabelInset, 20);
   [self add:heading];
   ICFontRow *font = [[ICFontRow alloc] initWithLabel:@"Font" catalog:ICFontCatalog.installed];
   font.frame = NSMakeRect(0, 0, TextCreatorRowWidth, NSHeight(font.frame));
@@ -217,8 +217,8 @@ static const CGFloat TextPanelSectionGap = 10;
 }
 
 - (void)addMotionRows {
-  NSTextField *heading = TextCreatorHeading(@"  Motion");
-  heading.frame = NSMakeRect(0, 0, TextCreatorRowWidth, 20);
+  NSTextField *heading = TextCreatorHeading(@"Motion");
+  heading.frame = NSMakeRect(ICInspectorLabelInset, 0, TextCreatorRowWidth - ICInspectorLabelInset, 20);
   [self add:heading];
   __weak TextCreatorPanel *weakSelf = self;
   TextCreatorModel *model = _model;

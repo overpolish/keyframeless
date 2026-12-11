@@ -9,23 +9,23 @@
 
 #import "TextLookJSON.h"
 
-static const CGFloat TextCreatorLabelWidth = 96;
+// Where the controls start: the inspector's label column at the row's width,
+// given room for a slider and its readout.
+static CGFloat TextCreatorControlX(void) {
+  return ICInspectorLabelColumnWidth(TextCreatorRowWidth, 180);
+}
 
 static NSTextField *TextCreatorLabel(NSString *text) {
   NSTextField *label = [NSTextField labelWithString:text];
   label.font = ICInspectorTokens.labelFont;
   label.textColor = ICInspectorTokens.labelColor;
-  label.alignment = NSTextAlignmentRight;
-  label.frame = NSMakeRect(0, ICInspectorLabelY, TextCreatorLabelWidth, ICInspectorTextHeight);
+  label.frame = NSMakeRect(ICInspectorLabelInset, ICInspectorLabelY, TextCreatorControlX() - ICInspectorLabelInset - 6,
+                           ICInspectorTextHeight);
   return label;
 }
 
 static NSRect TextCreatorRowFrame(void) {
   return NSMakeRect(0, 0, TextCreatorRowWidth, ICInspectorRowHeight);
-}
-
-static CGFloat TextCreatorControlX(void) {
-  return TextCreatorLabelWidth + 10;
 }
 
 NSTextField *TextCreatorHeading(NSString *title) {
@@ -163,7 +163,7 @@ NSTextField *TextCreatorHeading(NSString *title) {
   if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
   _box = [NSButton checkboxWithTitle:title target:self action:@selector(toggled:)];
   _box.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize];
-  _box.frame = NSMakeRect(8, 2, TextCreatorRowWidth - 16, 20);
+  _box.frame = NSMakeRect(ICInspectorLabelInset - 4, 2, TextCreatorRowWidth - ICInspectorLabelInset, 20);
   [self addSubview:_box];
   return self;
 }

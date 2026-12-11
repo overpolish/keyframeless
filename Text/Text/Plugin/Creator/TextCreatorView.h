@@ -25,6 +25,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The window's size in points.
-static const NSSize TextCreatorWindowSize = {860, 540};
+static const NSSize TextCreatorWindowSize = {960, 560};
 
 NS_ASSUME_NONNULL_END

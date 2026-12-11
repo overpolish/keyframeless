@@ -40,3 +40,9 @@ Final Cut Pro marks a chosen control in its own accent, `#5B5BEA` in sRGB, whate
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), FCP's accent and the alignment row's chosen segment read with a colour picker by the maintainer; the lightening and the compensating colour measured by rendering the control offscreen (`ChoiceRowTests.m`).
 
+## Remote windows
+
+`FxRemoteWindowAPI`'s `remoteWindowOfSize:reply:`, asked for inside a host action from a custom view's button, opens a window titled with the plug-in's name and hands back a parent view for the plug-in's own AppKit views. The views run in the plug-in's process: buttons, sliders, pop-ups and text fields work, and an `NSTimer` on the main run loop fires, so a window can animate a preview of its own. Writes from the window need a host action like any custom view's, and `KFHostEdit` makes each one an undo step that FCP's Undo takes back. A window opened from a plug-in process that has since been killed and restarted does not open again until the host relaunches. Unverified: whether `NSColorPanel` opens from such a window, so the Creator edits colours as hex.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with Text's Creator: opened from the Template row, a Play timer animating the preview at 30 frames a second, Apply to Clip and Save as Template writing the clip, and two Undos taking back Animate In and the applied template in turn. Also used throughout the original Keyframeless (`Legacy/KeyframelessKit/KeyframelessKit/Plugin/KKPlugin+CustomViews.m`).
+

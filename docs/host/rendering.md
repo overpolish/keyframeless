@@ -39,3 +39,10 @@ Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11). Uploading the whole f
 A filter whose output pixel can come from anywhere in the input, such as a transform, must declare `kFxPropertyKey_NeedsFullBuffer` and `kFxPropertyKey_ChangesOutputSize`. Without the full buffer the host tiles the render in full-width horizontal bands and stops before covering a grown output, clipping moved content along a horizontal band edge. Answering `sourceTileRect:` per tile does not change which bands the host requests.
 
 Verified: MagicMove, recorded in `MagicMove/Architecture.md` on the `magicmove-next` branch. Host versions were not recorded there.
+
+## Fonts a plug-in ships
+
+A font registered with `CTFontManagerRegisterFontsForURL` at process scope in the plug-in's XPC service is available to its renders, its on-screen control and its inspector views, and to no other app; the host's own font menus never list it. Named instances of a variable font resolve by PostScript name, such as `Montserrat-ExtraBold` from `Montserrat-VariableFont_wght.ttf`.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11): Text's Rise template drew in Montserrat ExtraBold and Box in Instrument Serif, both registered from the plug-in's resources.
+

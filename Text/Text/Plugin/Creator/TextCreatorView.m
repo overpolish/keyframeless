@@ -9,14 +9,20 @@
 #import "TextCreatorPanel.h"
 #import "TextPreview.h"
 
-// The preview stands for a 1080p frame; a clip plays its motion over a
-// stretch this long between coming on and going off.
+// The preview stands for a 1080p frame, zoomed in until the text fills this
+// share of its width, since a caption-sized line is small in a whole frame.
+// A clip plays its motion over a stretch this long between coming on and
+// going off.
 static const CGSize TextPreviewFrame = {1920, 1080};
+static const CGFloat TextPreviewFill = 0.7;
 static const double TextPreviewHold = 1.2;
 
 // The picture of the clip in the style being made, still or playing.
 @interface TextCreatorPreview : NSView
 @property(nonatomic, nullable) TextState *state;
+// The frame the state is shown in, smaller than a whole 1080p frame when
+// zoomed in on the text.
+@property(nonatomic) CGSize pictureFrame;
 @end
 
 @implementation TextCreatorPreview
@@ -26,7 +32,7 @@ static const double TextPreviewHold = 1.2;
   if (!self.state) return;
   CGFloat scale = self.window.backingScaleFactor ?: 2;
   CGImageRef image = TextPreviewCreateImage(
-      self.state, TextPreviewFrame, CGSizeMake(self.bounds.size.width * scale, self.bounds.size.height * scale));
+      self.state, self.pictureFrame, CGSizeMake(self.bounds.size.width * scale, self.bounds.size.height * scale));
   if (!image) return;
   CGContextDrawImage(NSGraphicsContext.currentContext.CGContext, NSRectToCGRect(self.bounds), image);
   CGImageRelease(image);
@@ -116,6 +122,17 @@ static const double TextPreviewHold = 1.2;
 - (void)refreshPreview {
   TextTemplate *style = [self currentStyle];
   TextState *still = TextPreviewState(style, _text, _size);
+  // Zoomed on the still layout, so playing the motion never changes the zoom.
+  TextLayout *layout = [TextLayout layoutWithText:still.displayText
+                                            style:still.style
+                                            frame:TextPreviewFrame
+                                        placement:still.placement];
+  CGFloat reach = 2 * still.look.reach * still.style.size;
+  CGFloat zoom = layout ? MAX((CGRectGetWidth(layout.box) + reach) / (TextPreviewFrame.width * TextPreviewFill),
+                              (CGRectGetHeight(layout.box) + reach) / (TextPreviewFrame.height * TextPreviewFill))
+                        : 1;
+  zoom = MIN(MAX(zoom, 0.25), 1);
+  _preview.pictureFrame = CGSizeMake(TextPreviewFrame.width * zoom, TextPreviewFrame.height * zoom);
   _preview.state = [[TextState alloc] initWithText:still.text
                                               style:still.style
                                           placement:still.placement

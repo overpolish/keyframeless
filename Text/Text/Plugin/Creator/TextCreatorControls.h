@@ -12,10 +12,11 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The Creator panel's rows: a label in the inspector's type on the left and
-// one control on the right, one inspector row high. Each reports a change
-// through its block; setting a value shows it without reporting.
+// one control on the right, one inspector row high, in the same columns as
+// InspectorControls' own rows at this width. Each reports a change through
+// its block; setting a value shows it without reporting.
 
-static const CGFloat TextCreatorRowWidth = 300;
+static const CGFloat TextCreatorRowWidth = 380;
 
 @interface TextCreatorSlider : NSView
 - (instancetype)initWithLabel:(NSString *)label minimum:(double)minimum maximum:(double)maximum format:(NSString *)format;
