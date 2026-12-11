@@ -12,6 +12,10 @@ Verified: the message is in Motion 7.0's binary (2026-12-11). The 1 to 9999 rang
 
 From the SDK: `FxParameterAPI.h`, `FxParameterRetrievalAPI_v6`.
 
+The same goes for behaviours: a plugin reads its stored string, never a behaviour's output at a time. Motion's Link behaviour also treats an FxPlug string parameter as a number channel rather than as text. Linked to or from a Motion text layer's Text it adds "Text min" and "Text max" range channels and a clamp, and neither direction carries the words. Link does copy text between two Motion text layers. So a Motion text layer cannot feed a plugin's text, or take it, to give a title the clip name FCP builds from text layers (registration.md).
+
+Verified: Motion 7.0 on macOS 27.2.1 (2026-12-11), Link from a text layer's Text (`./2/369`) to Text · KF's Text (`./2/1/1`) and the reverse, saved in a project and checked in the canvas.
+
 ## Plugin parameters in FCPXML
 
 Final Cut Pro exports a plugin title's parameters as `<param>` elements on its `<title>`, keyed by a path that ends in the plugin's own parameter ID: `key="9999/103028/103069/2/1/4"` is Text's Size (ID 4). The middle numbers are object IDs inside the Motion template, so they are fixed by the template, not by FCP. Only parameters that differ from their defaults are written.
