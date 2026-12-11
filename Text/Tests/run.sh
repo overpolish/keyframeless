@@ -21,7 +21,13 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
 inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m"
-text_rows="$sources/Inspector/TextFontRow.m $sources/Inspector/TextAlignmentRow.m"
+text_rows="$sources/Inspector/TextFontRow.m"
+look_sources="$sources/Look/TextLook.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
+  $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
+layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m"
+render_sources="$sources/Render/TextScene.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m
+  $sources/Render/TextPreview.m $render/RSMask.m $render/RSMetal.m"
+includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 
 # The parameter registration as JSON for scripts/motion-template.py, built from
 # the plug-in's own sources. It links FxPlug for its error domain, so it runs
@@ -29,26 +35,28 @@ text_rows="$sources/Inspector/TextFontRow.m $sources/Inspector/TextAlignmentRow.
 if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter \
-    -I "$sources/Core" -I "$sources/Layout" -I "$sources/Render" -I "$sources/Inspector" -F "$sdk" $modules \
+    $includes -I "$sources/Inspector" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
-    -framework Metal -framework FxPlug \
+    -framework Metal -framework FxPlug -framework Accelerate \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
-    "$sources/Render/TextRenderer.m" "$sources/Render/TextRaster.m" "$sources/Layout/TextLayout.m" \
-    "$sources/Layout/TextStyle.m" $text_rows "$host"/*.m "$render/RSMetal.m" "$render/RSMask.m" \
-    $inspector_sources -o "$test_tmp/ParameterExport"
+    "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
+    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTemplateTile.m" \
+    "$sources/Creator"/*.m "$host"/*.m $inspector_sources $inspector/ICSliderView.m -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
 
-# Layout and drawing, without a host or a GPU.
-for suite in LayoutTests RasterTests; do
-  xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
-    -I "$sources/Core" -I "$sources/Layout" -I "$sources/Render" -F "$sdk" \
-    -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
-    "$plugin/Tests/$suite.m" "$sources/Layout/TextLayout.m" "$sources/Layout/TextStyle.m" \
-    "$sources/Render/TextRaster.m" "$sources/Core/TextState.m" \
+# Layout, looks, templates, motion and drawing, without a host or a GPU.
+for suite in LayoutTests RasterTests LookTests MotionTests StyleTests; do
+  # shellcheck disable=SC2086
+  xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
+    $includes -I "$plugin/Tests" -F "$sdk" $modules \
+    -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
+    -framework Accelerate -framework AppKit \
+    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" \
+    $layout_sources $render_sources $look_sources \
     -o "$test_tmp/$suite"
-  "$test_tmp/$suite"
+  KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" "$test_tmp/$suite"
 done
 
 # The on-screen control's drags, as geometry: no host needed.
@@ -69,7 +77,7 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -fsanitize=add
 "$test_tmp/EditingTests"
 
 # The inspector rows against a host double, built with the packages they use.
-for suite in FontRowTests AlignmentRowTests; do
+for suite in FontRowTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
     -I "$sources/Core" -I "$sources/Layout" -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \

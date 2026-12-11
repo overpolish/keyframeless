@@ -32,6 +32,12 @@ static RSMask PatternMask(const uint8_t *coverage) {
   return (RSMask){coverage, 4, 3, 4};
 }
 
+// One layer through the layered pass.
+static BOOL DrawOne(RSMetal *metal, id<MTLTexture> target, RSMask mask, simd_uint2 origin, simd_float4 colour) {
+  RSMaskLayer layer = {mask, origin, colour};
+  return RSDrawMasks(metal, target, &layer, 1, @"Test");
+}
+
 static BOOL Near(double value, double expected) {
   return fabs(value - expected) <= 1.0;
 }
@@ -50,7 +56,7 @@ static void testMaskLandsAtItsOrigin(RSMetal *metal) {
   free(stale);
   uint8_t *coverage = Pattern();
   simd_float4 orange = {1, 0.5, 0.25, 1};
-  assert(RSDrawMask(metal, target, PatternMask(coverage), (simd_uint2){10, 5}, orange, @"Test"));
+  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){10, 5}, orange));
   uint8_t *pixels = malloc(TargetWidth * TargetHeight * 4);
   [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 0, TargetWidth, TargetHeight) mipmapLevel:0];
   for (NSUInteger y = 0; y < TargetHeight; y++)
@@ -73,7 +79,7 @@ static void testMaskLandsAtItsOrigin(RSMetal *metal) {
 static void testColourAlphaIsPremultiplied(RSMetal *metal) {
   id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
   const uint8_t full[1] = {255};
-  assert(RSDrawMask(metal, target, (RSMask){full, 1, 1, 1}, (simd_uint2){0, 0}, (simd_float4){0.8, 0.4, 0, 0.5}, @"Test"));
+  assert(DrawOne(metal, target, (RSMask){full, 1, 1, 1}, (simd_uint2){0, 0}, (simd_float4){0.8, 0.4, 0, 0.5}));
   uint8_t pixel[4];
   [target getBytes:pixel bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0];
   assert(Near(pixel[0], 102) && Near(pixel[1], 51) && !pixel[2] && Near(pixel[3], 127.5));
@@ -83,7 +89,7 @@ static void testColourAlphaIsPremultiplied(RSMetal *metal) {
 static void testAnyOutputFormat(RSMetal *metal) {
   id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA16Float);
   uint8_t *coverage = Pattern();
-  assert(RSDrawMask(metal, target, PatternMask(coverage), (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}, @"Test"));
+  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}));
   __fp16 pixel[4];
   [target getBytes:pixel bytesPerRow:TargetWidth * 8 fromRegion:MTLRegionMake2D(3, 2, 1, 1) mipmapLevel:0];
   double expected = coverage[2 * 4 + 3] / 255.0;
@@ -96,14 +102,33 @@ static void testAnyOutputFormat(RSMetal *metal) {
 static void testEdgesAndEmptyMasks(RSMetal *metal) {
   id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
   uint8_t *coverage = Pattern();
-  assert(RSDrawMask(metal, target, PatternMask(coverage), (simd_uint2){30, 22}, (simd_float4){1, 1, 1, 1}, @"Test"));
+  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){30, 22}, (simd_float4){1, 1, 1, 1}));
   uint8_t corner[4];
   [target getBytes:corner bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(31, 23, 1, 1) mipmapLevel:0];
   assert(corner[3] == coverage[1 * 4 + 1]);
-  assert(RSDrawMask(metal, target, (RSMask){NULL, 0, 0, 0}, (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}, @"Test"));
+  assert(DrawOne(metal, target, (RSMask){NULL, 0, 0, 0}, (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}));
   [target getBytes:corner bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(31, 23, 1, 1) mipmapLevel:0];
   assert(!corner[3]);
   free(coverage);
+}
+
+// Layers draw in order, each over the ones before: half-transparent blue over
+// opaque red gives half of each, and the red shows alone where only it falls.
+static void testLayersDrawOverEachOther(RSMetal *metal) {
+  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
+  const uint8_t full[4] = {255, 255, 255, 255};
+  RSMaskLayer layers[2] = {
+      {(RSMask){full, 2, 2, 2}, (simd_uint2){0, 0}, (simd_float4){1, 0, 0, 1}},
+      {(RSMask){full, 1, 1, 1}, (simd_uint2){1, 1}, (simd_float4){0, 0, 1, 0.5}},
+  };
+  assert(RSDrawMasks(metal, target, layers, 2, @"Test"));
+  uint8_t pixels[2 * 4];
+  [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 1, 2, 1) mipmapLevel:0];
+  assert(pixels[0] == 255 && !pixels[2] && pixels[3] == 255);
+  assert(Near(pixels[4], 127.5) && Near(pixels[6], 127.5) && pixels[7] == 255);
+  assert(RSDrawMasks(metal, target, NULL, 0, @"Test"));
+  [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 1, 2, 1) mipmapLevel:0];
+  assert(!pixels[3] && !pixels[7]);
 }
 
 static void testPipelinesAreBuiltOnce(RSMetal *metal) {
@@ -111,6 +136,10 @@ static void testPipelinesAreBuiltOnce(RSMetal *metal) {
   id second = [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSMaskFragment" format:MTLPixelFormatBGRA8Unorm];
   assert(first && first == second);
   assert(![metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"Missing" format:MTLPixelFormatBGRA8Unorm]);
+  id blending = [metal blendingPipelineWithVertex:@"RSFullScreenVertex"
+                                         fragment:@"RSMaskFragment"
+                                           format:MTLPixelFormatBGRA8Unorm];
+  assert(blending && blending != first);
 }
 
 int main(int argc, const char *argv[]) {
@@ -128,6 +157,7 @@ int main(int argc, const char *argv[]) {
     testColourAlphaIsPremultiplied(metal);
     testAnyOutputFormat(metal);
     testEdgesAndEmptyMasks(metal);
+    testLayersDrawOverEachOther(metal);
     testPipelinesAreBuiltOnce(metal);
   }
   puts("RenderSupportTests passed");

@@ -10,6 +10,10 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // What editing in place needs from a layout beyond its lines.
+@interface TextLine ()
+@property(nonatomic, readonly) CTLineRef line;
+@end
+
 @interface TextLayout ()
 @property(nonatomic, readonly, copy) NSString *text;
 @property(nonatomic, readonly) TextAlignment alignment;

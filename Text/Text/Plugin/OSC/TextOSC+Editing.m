@@ -28,7 +28,7 @@
 }
 
 - (nullable TextLayout *)layoutOfState:(TextState *)state {
-  return [TextLayout layoutWithText:state.text style:state.style frame:[self frameSize] placement:state.placement];
+  return [TextLayout layoutWithText:state.displayText style:state.style frame:[self frameSize] placement:state.placement];
 }
 
 // A double-click on the box opens editing with the caret where it landed.

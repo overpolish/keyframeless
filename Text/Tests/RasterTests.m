@@ -1,18 +1,14 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
-#import "TestSupport.h"
-#import "TextRaster.h"
+#import "SceneSupport.h"
 
-// Draws `layout` for a frame of Frame's full-resolution size rendered as `image`.
-static uint8_t *Draw(TextLayout *layout, CGRect image, CGRect tile) {
-  size_t bytesPerRow = (size_t)CGRectGetWidth(tile);
-  uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
-  memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
-  assert(TextRasterizeTile(layout, Frame.size, image, tile, pixels, bytesPerRow));
-  return pixels;
+// The face of `text` for a frame of Frame's full-resolution size rendered as
+// `image`.
+static uint8_t *Draw(NSString *text, TextStyle *style, TextPlacement placement, CGRect image, CGRect tile) {
+  return Paint(MakeScene(text, style, placement), FacePaint, image, tile);
 }
 
 static uint8_t *DrawText(NSString *text, CGRect image, CGRect tile) {
-  return Draw(Layout(text, MakeStyle(@"Helvetica Neue", 108), At(Centre)), image, tile);
+  return Draw(text, MakeStyle(@"Helvetica Neue", 108), At(Centre), image, tile);
 }
 
 static void testTextIsCentred(void) {
@@ -58,7 +54,7 @@ static void testTypeScalesWithPreviewResolution(void) {
 }
 
 static void testNoLayoutClearsTheTile(void) {
-  uint8_t *pixels = Draw(nil, Frame, CGRectMake(-960, -540, 1920, 64));
+  uint8_t *pixels = Paint(nil, FacePaint, Frame, CGRectMake(-960, -540, 1920, 64));
   for (size_t i = 0; i < 1920 * 64; i++) assert(!pixels[i]);
   free(pixels);
 }
@@ -90,7 +86,8 @@ static void testBoxEnclosesTheDrawnText(void) {
     for (TextAlignment alignment = TextAlignmentLeft; alignment <= TextAlignmentRight; ++alignment) {
       TextAnchor anchor = (TextAnchor)((i + alignment) % 3);
       TextLayout *layout = Layout(@"Wrapped jig\nQy", tracked, Aligned(positions[i], 0, alignment, anchor));
-      uint8_t *pixels = Draw(layout, Frame, Frame);
+      uint8_t *pixels =
+          Draw(@"Wrapped jig\nQy", tracked, Aligned(positions[i], 0, alignment, anchor), Frame, Frame);
       Ink ink = InkBounds(pixels, 1920, 1080);
       // Frame space starts at the frame's bottom-left corner, as the buffer does.
       CGRect box = layout.box, drawn = layout.drawBounds;
@@ -106,11 +103,11 @@ static void testBoxEnclosesTheDrawnText(void) {
 // A style naming a missing font still draws, in the system font, and the
 // type size sets the height of the ink.
 static void testStyleDrawsAtItsSize(void) {
-  uint8_t *missing = Draw(Layout(@"Text", MakeStyle(@"No Such Font Anywhere", 108), At(Centre)), Frame, Frame);
+  uint8_t *missing = Draw(@"Text", MakeStyle(@"No Such Font Anywhere", 108), At(Centre), Frame, Frame);
   assert(!InkBounds(missing, 1920, 1080).empty);
   free(missing);
-  uint8_t *small = Draw(Layout(@"Text", MakeStyle(@"Helvetica Neue", 100), At(Centre)), Frame, Frame);
-  uint8_t *large = Draw(Layout(@"Text", MakeStyle(@"Helvetica Neue", 200), At(Centre)), Frame, Frame);
+  uint8_t *small = Draw(@"Text", MakeStyle(@"Helvetica Neue", 100), At(Centre), Frame, Frame);
+  uint8_t *large = Draw(@"Text", MakeStyle(@"Helvetica Neue", 200), At(Centre), Frame, Frame);
   Ink a = InkBounds(small, 1920, 1080), b = InkBounds(large, 1920, 1080);
   double ratio = (double)(b.highRow - b.lowRow) / (double)(a.highRow - a.lowRow);
   assert(ratio > 1.9 && ratio < 2.1);

@@ -82,6 +82,12 @@
                    parameterFlags:(FxParameterFlags)flags {
   return [self record:parameterID name:name kind:@"point" flags:flags];
 }
+- (BOOL)addToggleButtonWithName:(NSString *)name
+                    parameterID:(UInt32)parameterID
+                   defaultValue:(BOOL)defaultValue
+                 parameterFlags:(FxParameterFlags)flags {
+  return [self record:parameterID name:name kind:@"bool" flags:flags];
+}
 @end
 
 int main(int argc, const char *argv[]) {

@@ -1,0 +1,183 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#import "TextCreatorControls.h"
+
+@import InspectorControls;
+
+#import "TextLookJSON.h"
+
+static const CGFloat TextCreatorLabelWidth = 96;
+
+static NSTextField *TextCreatorLabel(NSString *text) {
+  NSTextField *label = [NSTextField labelWithString:text];
+  label.font = ICInspectorTokens.labelFont;
+  label.textColor = ICInspectorTokens.labelColor;
+  label.alignment = NSTextAlignmentRight;
+  label.frame = NSMakeRect(0, ICInspectorLabelY, TextCreatorLabelWidth, ICInspectorTextHeight);
+  return label;
+}
+
+static NSRect TextCreatorRowFrame(void) {
+  return NSMakeRect(0, 0, TextCreatorRowWidth, ICInspectorRowHeight);
+}
+
+static CGFloat TextCreatorControlX(void) {
+  return TextCreatorLabelWidth + 10;
+}
+
+NSTextField *TextCreatorHeading(NSString *title) {
+  NSTextField *heading = [NSTextField labelWithString:title];
+  heading.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize];
+  heading.textColor = ICInspectorTokens.labelColor;
+  return heading;
+}
+
+@implementation TextCreatorSlider {
+  ICSliderView *_slider;
+  NSTextField *_readout;
+  NSString *_format;
+}
+
+- (instancetype)initWithLabel:(NSString *)label minimum:(double)minimum maximum:(double)maximum format:(NSString *)format {
+  if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
+  _format = [format copy];
+  [self addSubview:TextCreatorLabel(label)];
+  _slider = [ICSliderView styledSlider];
+  _slider.minValue = minimum;
+  _slider.maxValue = maximum;
+  _slider.continuous = YES;
+  _slider.target = self;
+  _slider.action = @selector(slid:);
+  _slider.frame = NSMakeRect(TextCreatorControlX(), 2, TextCreatorRowWidth - TextCreatorControlX() - 56, 20);
+  [self addSubview:_slider];
+  _readout = [NSTextField labelWithString:@""];
+  _readout.font = ICInspectorTokens.valueFont;
+  _readout.textColor = ICInspectorTokens.valueColor;
+  _readout.frame = NSMakeRect(TextCreatorRowWidth - 50, ICInspectorLabelY, 50, ICInspectorTextHeight);
+  [self addSubview:_readout];
+  return self;
+}
+
+- (double)value {
+  return _slider.doubleValue;
+}
+
+- (void)setValue:(double)value {
+  _slider.doubleValue = value;
+  _readout.stringValue = [NSString stringWithFormat:_format, value];
+}
+
+- (void)slid:(id)sender {
+  _readout.stringValue = [NSString stringWithFormat:_format, _slider.doubleValue];
+  if (self.onChange) self.onChange(_slider.doubleValue);
+}
+
+@end
+
+@implementation TextCreatorColour {
+  NSView *_swatch;
+  NSTextField *_field;
+}
+
+- (instancetype)initWithLabel:(NSString *)label {
+  if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
+  [self addSubview:TextCreatorLabel(label)];
+  _swatch = [[NSView alloc] initWithFrame:NSMakeRect(TextCreatorControlX(), 4, 28, 16)];
+  _swatch.wantsLayer = YES;
+  _swatch.layer.cornerRadius = 3;
+  _swatch.layer.borderWidth = 1;
+  _swatch.layer.borderColor = [NSColor colorWithWhite:1 alpha:0.25].CGColor;
+  [self addSubview:_swatch];
+  _field = [NSTextField textFieldWithString:@""];
+  _field.font = ICInspectorTokens.valueFont;
+  _field.delegate = self;
+  _field.frame = NSMakeRect(TextCreatorControlX() + 36, 2, 100, 20);
+  [self addSubview:_field];
+  return self;
+}
+
+- (void)setColour:(TextColour)colour {
+  _colour = colour;
+  _field.stringValue = TextHexFromColour(colour);
+  CGColorRef swatch = CGColorCreateSRGB(colour.red, colour.green, colour.blue, colour.alpha);
+  _swatch.layer.backgroundColor = swatch;
+  CGColorRelease(swatch);
+}
+
+- (void)controlTextDidEndEditing:(NSNotification *)notification {
+  TextColour colour = _colour;
+  if (!TextColourFromHex(_field.stringValue, &colour)) {
+    self.colour = _colour;
+    return;
+  }
+  self.colour = colour;
+  if (self.onChange) self.onChange(colour);
+}
+
+@end
+
+@implementation TextCreatorPopUp {
+  NSPopUpButton *_button;
+  NSArray<NSString *> *_items;
+}
+
+- (instancetype)initWithLabel:(NSString *)label items:(NSArray<NSString *> *)items {
+  if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
+  _items = [items copy];
+  [self addSubview:TextCreatorLabel(label)];
+  _button = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(TextCreatorControlX(), 0, 150, 24) pullsDown:NO];
+  _button.controlSize = NSControlSizeSmall;
+  _button.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+  [_button addItemsWithTitles:items];
+  _button.target = self;
+  _button.action = @selector(picked:);
+  [self addSubview:_button];
+  return self;
+}
+
+- (NSString *)selection {
+  return _button.titleOfSelectedItem ?: @"";
+}
+
+- (void)setSelection:(NSString *)selection {
+  [_button removeAllItems];
+  [_button addItemsWithTitles:_items];
+  if (![_items containsObject:selection]) [_button addItemWithTitle:selection];
+  [_button selectItemWithTitle:selection];
+}
+
+- (void)picked:(id)sender {
+  if (self.onChange) self.onChange(self.selection);
+}
+
+@end
+
+@implementation TextCreatorSwitch {
+  NSButton *_box;
+}
+
+- (instancetype)initWithTitle:(NSString *)title {
+  if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
+  _box = [NSButton checkboxWithTitle:title target:self action:@selector(toggled:)];
+  _box.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize];
+  _box.frame = NSMakeRect(8, 2, TextCreatorRowWidth - 16, 20);
+  [self addSubview:_box];
+  return self;
+}
+
+- (BOOL)on {
+  return _box.state == NSControlStateValueOn;
+}
+
+- (void)setOn:(BOOL)on {
+  _box.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+- (void)toggled:(id)sender {
+  if (self.onChange) self.onChange(self.on);
+}
+
+@end

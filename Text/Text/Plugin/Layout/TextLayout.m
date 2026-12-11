@@ -57,6 +57,9 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
 - (void)dealloc {
   CFRelease(_line);
 }
+- (CTLineRef)line {
+  return _line;
+}
 - (void)drawInContext:(CGContextRef)context {
   CGContextSetTextPosition(context, self.baseline.x, self.baseline.y);
   CTLineDraw(_line, context);

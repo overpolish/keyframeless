@@ -5,21 +5,29 @@
 
 #pragma once
 
-#import <CoreGraphics/CoreGraphics.h>
-#import <Foundation/Foundation.h>
-#import "TextLayout.h"
+#import "TextScene.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Draws the coverage of `layout` for one output tile into a one-byte-a-pixel
-// mask whose first row is the tile's bottom edge, the row order of the Metal
-// textures FxPlug hands over. `frame` is the frame's size at full resolution,
-// the space the layout is in; `image` and `tile` are in the host's pixel
-// space, y up, where `image` is the whole frame as rendered, perhaps at a
-// reduced resolution, and `tile` the part of it the mask covers. Every tile of
-// a frame draws the same layout, so tiles join without seams. The mask is
-// cleared first, so a nil layout yields an empty tile.
-BOOL TextRasterizeTile(TextLayout *_Nullable layout, CGSize frame, CGRect image, CGRect tile, uint8_t *coverage,
-                       size_t bytesPerRow);
+// Paints one mask of `scene` for a region of the output into a
+// one-byte-a-pixel mask whose first row is the region's bottom edge, the row
+// order of the Metal textures FxPlug hands over. `frame` is the frame's size
+// at full resolution, the space the scene is in; `image` and `region` are in
+// the host's pixel space, y up, where `image` is the whole frame as rendered,
+// perhaps at a reduced resolution, and `region` the part of it the mask
+// covers. Every region of a frame paints the same scene, so tiles join
+// without seams. The mask is cleared first, so a nil scene yields an empty
+// one.
+BOOL TextRasterize(TextScene *_Nullable scene, TextPaint paint, CGSize frame, CGRect image, CGRect region,
+                   uint8_t *coverage, size_t bytesPerRow);
+
+// Softens a mask in place so its edges spread about `radius` pixels, close to
+// a Gaussian. Pixels past the mask count as empty, so the caller paints a
+// margin of TextBlurReach(radius) around what it keeps.
+void TextBlurMask(uint8_t *coverage, size_t width, size_t height, size_t bytesPerRow, CGFloat radius);
+
+// How far TextBlurMask reaches in whole pixels: up to two more than
+// `radius`, which it rounds up in thirds.
+size_t TextBlurReach(CGFloat radius);
 
 NS_ASSUME_NONNULL_END

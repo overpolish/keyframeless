@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+// How a look's motion poses the text over a clip: easings, tracks held
+// before and after their keyframes, words following one another, the out
+// phase finishing with the clip, and phases a clip turns off.
+#import "TestSupport.h"
+#import "TextLookJSON.h"
+#import "TextMotionPresets.h"
+
+static TextMotion *Motion(NSDictionary *json) {
+  return [TextMotion motionWithJSONObject:json];
+}
+
+static NSDictionary *Fade(double from, double to, double ms) {
+  return @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @(from)}, @{@"atMs" : @(ms), @"value" : @(to)} ]};
+}
+
+static const TextMotionPlay Both = {YES, YES};
+
+// Easings start at 0 and end at 1; ease-out runs ahead of linear and ease-in
+// behind; back-out passes its end before settling.
+static void testEasings(void) {
+  for (TextEasing easing = TextEasingLinear; easing <= TextEasingBackOut; ++easing) {
+    assert(Near(TextEased(easing, 2, 0), 0, 1e-9) && Near(TextEased(easing, 2, 1), 1, 1e-9));
+  }
+  assert(TextEased(TextEasingOut, 0, 0.5) > 0.5 && TextEased(TextEasingIn, 0, 0.5) < 0.5);
+  assert(TextEased(TextEasingBackOut, 2.5, 0.8) > 1);
+}
+
+// A track holds its first value before it starts and its last after it
+// ends, and eases between keyframes in time order whatever order they came in.
+static void testTracksHoldTheirEnds(void) {
+  TextMotion *motion = Motion(@{
+    @"in" : @{@"whole" : @[ @{
+      @"property" : @"offsetY",
+      @"keyframes" : @[ @{@"atMs" : @200, @"value" : @0}, @{@"atMs" : @0, @"value" : @0.4} ]
+    } ]}
+  });
+  TextMotionTrack *track = motion.in.whole.firstObject;
+  assert(track.property == TextMotionOffsetY && Near(track.duration, 0.2, 1e-9));
+  assert(Near([track valueAtTime:-1], 0.4, 1e-9) && Near([track valueAtTime:5], 0, 1e-9));
+  assert(Near([track valueAtTime:0.1], 0.2, 1e-9));
+}
+
+// The in phase runs from the clip's start, each word a delay after the one
+// before, and leaves everything at rest once done.
+static void testWordsComeOnInTurn(void) {
+  TextMotion *motion = Motion(@{@"in" : @{@"word" : @[ Fade(0, 1, 100) ], @"wordDelayMs" : @50}});
+  TextPose first = [motion poseOfWord:0 of:3 at:0.05 duration:4 play:Both];
+  TextPose third = [motion poseOfWord:2 of:3 at:0.05 duration:4 play:Both];
+  assert(Near(first.opacity, 0.5, 1e-9) && Near(third.opacity, 0, 1e-9));
+  assert(TextPoseIsRest([motion poseOfWord:2 of:3 at:0.3 duration:4 play:Both]));
+  assert(TextPoseIsRest([motion wholePoseAt:0 duration:4 play:Both]));
+  assert(Near([motion.in durationForWords:3], 0.2, 1e-9));
+}
+
+// The out phase is timed to finish as the clip does: before it the text is
+// at rest, and at the clip's end it has gone. Words go off in reading order.
+static void testOutFinishesWithTheClip(void) {
+  TextMotion *motion = Motion(@{@"out" : @{@"whole" : @[ Fade(1, 0, 200) ], @"word" : @[ Fade(1, 0, 100) ], @"wordDelayMs" : @100}});
+  assert(TextPoseIsRest([motion wholePoseAt:3 duration:4 play:Both]));
+  assert(Near([motion wholePoseAt:3.9 duration:4 play:Both].opacity, 0.5, 1e-9));
+  assert(Near([motion wholePoseAt:4 duration:4 play:Both].opacity, 0, 1e-9));
+  // Two words: the first goes from 3.8 to 3.9, the second from 3.9 to 4.
+  assert(Near([motion poseOfWord:0 of:2 at:3.9 duration:4 play:Both].opacity, 0, 1e-9));
+  assert(Near([motion poseOfWord:1 of:2 at:3.9 duration:4 play:Both].opacity, 1, 1e-9));
+}
+
+// A clip that turns a phase off stands still through it.
+static void testPhasesCanBeTurnedOff(void) {
+  TextMotion *motion = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 100) ]}, @"out" : @{@"whole" : @[ Fade(1, 0, 100) ]}});
+  TextMotionPlay none = {NO, NO};
+  assert(TextPoseIsRest([motion wholePoseAt:0 duration:2 play:none]));
+  assert(TextPoseIsRest([motion wholePoseAt:2 duration:2 play:none]));
+  assert(Near([motion wholePoseAt:0 duration:2 play:(TextMotionPlay){YES, NO}].opacity, 0, 1e-9));
+}
+
+// Poses combine as layered motion does: opacity and scale multiply, offsets
+// and turns add.
+static void testPosesCombine(void) {
+  TextPose a = {0.5, 2, 1, 0, 10}, b = {0.5, 0.5, 0.5, 1, 5};
+  TextPose both = TextPoseCombined(a, b);
+  assert(both.opacity == 0.25 && both.scale == 1 && both.offsetX == 1.5 && both.offsetY == 1 && both.rotate == 15);
+}
+
+// Every preset is found again by name from its own phase, "None" is the
+// empty phase, and a phase no preset makes has no name.
+static void testPresetsRoundTrip(void) {
+  for (int out = 0; out < 2; ++out)
+    for (NSString *name in TextMotionPresetNames(out))
+      assert([TextMotionPresetName(TextMotionPreset(name, out), out) isEqualToString:name]);
+  assert(TextMotionPreset(@"None", NO).isEmpty);
+  TextMotion *odd = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 333) ]}});
+  assert(!TextMotionPresetName(odd.in, NO));
+}
+
+int main(void) {
+  @autoreleasepool {
+    testEasings();
+    testTracksHoldTheirEnds();
+    testWordsComeOnInTurn();
+    testOutFinishesWithTheClip();
+    testPhasesCanBeTurnedOff();
+    testPosesCombine();
+    testPresetsRoundTrip();
+  }
+  puts("MotionTests passed");
+  return 0;
+}

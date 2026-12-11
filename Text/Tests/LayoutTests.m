@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 #import "TestSupport.h"
+#import "TextLookJSON.h"
 #import "TextState.h"
 
 static NSString *const ThreeLines = @"A\nmuch longer line\nmiddle";
@@ -99,7 +100,16 @@ static void testStateSurvivesTheTripToTheRender(void) {
                                              lineSpacing:-12
                                                 tracking:7.5];
   TextPlacement placement = Aligned(CGPointMake(0.25, 0.8), 640, TextAlignmentRight, TextAnchorBottom);
-  TextState *copy = [TextState stateWithData:[[TextState alloc] initWithText:@"Two\nlines" style:style placement:placement].data];
+  TextLook *look = [TextLook lookWithJSONString:@"{\"allCaps\": true, \"glow\": {\"color\": \"#ff0000\", \"radius\": 0.5}}"];
+  TextTiming timing = {1.25, 4, {YES, NO}};
+  TextState *copy = [TextState stateWithData:[[TextState alloc] initWithText:@"Two\nlines"
+                                                                        style:style
+                                                                    placement:placement
+                                                                         look:look
+                                                                       timing:timing]
+                                                  .data];
+  assert([copy.look.JSONString isEqualToString:look.JSONString] && [copy.displayText isEqualToString:@"TWO\nLINES"]);
+  assert(copy.timing.elapsed == 1.25 && copy.timing.duration == 4 && copy.timing.play.in && !copy.timing.play.out);
   assert([copy.text isEqualToString:@"Two\nlines"] && [copy.style.fontName isEqualToString:@"Courier"]);
   assert(copy.style.size == 72.5 && copy.style.lineSpacing == -12 && copy.style.tracking == 7.5);
   TextPlacement read = copy.placement;

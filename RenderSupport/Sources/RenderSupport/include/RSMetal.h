@@ -23,11 +23,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) id<MTLCommandQueue> queue;
 // A pipeline from the library. Packages ship their shaders as source the
 // plugin includes, so everything compiles into the plugin's one library.
-// Fragments are written as they are: each pass draws over a cleared target,
-// so nothing blends.
+// Fragments are written as they are, replacing what the target held.
 - (nullable id<MTLRenderPipelineState>)pipelineWithVertex:(NSString *)vertex
                                                  fragment:(NSString *)fragment
                                                    format:(MTLPixelFormat)format;
+// The same with premultiplied fragments drawn over what the target holds, for
+// passes that layer several draws.
+- (nullable id<MTLRenderPipelineState>)blendingPipelineWithVertex:(NSString *)vertex
+                                                         fragment:(NSString *)fragment
+                                                           format:(MTLPixelFormat)format;
 @end
 
 NS_ASSUME_NONNULL_END

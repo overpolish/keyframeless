@@ -5,6 +5,7 @@
 
 #import "TextState.h"
 
+#import "TextLookJSON.h"
 #import "TextParameters.h"
 
 // Alignment and Anchor arrive as numbers, also from FCPXML, so anything
@@ -13,15 +14,30 @@ static NSInteger TextChoice(double value) {
   return value >= 0 && value <= 2 ? (NSInteger)lround(value) : 1;
 }
 
+// Render time and the effect's start share the input's clock in FCP
+// (docs/host/time.md), so their difference is the time into the clip. The
+// host hands back invalid times while a clip is still being placed.
+static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, TextMotionPlay play) {
+  id<FxTimingAPI_v4> timing = [apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];
+  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid;
+  [timing startTimeForEffect:&start];
+  [timing durationTimeForEffect:&duration];
+  double elapsed = CMTimeGetSeconds(CMTimeSubtract(time, start)), length = CMTimeGetSeconds(duration);
+  if (!timing || !isfinite(elapsed) || !isfinite(length) || length <= 0) return TextTimingStill;
+  return (TextTiming){elapsed, length, play};
+}
+
 @implementation TextState
 
 + (instancetype)stateFromAPIManager:(id<PROAPIAccessing>)apiManager atTime:(CMTime)time {
   id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-  NSString *text = nil, *font = nil;
+  NSString *text = nil, *font = nil, *look = nil;
   double size = 0, width = 0, x = 0.5, y = 0.5, red = 1, green = 1, blue = 1, alpha = 1, spacing = 0, tracking = 0;
   int alignment = TextAlignmentCentre, anchor = TextAnchorMiddle;
+  BOOL animateIn = YES, animateOut = YES;
   if (!get || ![get getStringParameterValue:&text fromParameter:TextParameterString] ||
       ![get getStringParameterValue:&font fromParameter:TextParameterFontName] ||
+      ![get getStringParameterValue:&look fromParameter:TextParameterLook] ||
       ![get getFloatValue:&size fromParameter:TextParameterSize atTime:time] ||
       ![get getRedValue:&red greenValue:&green blueValue:&blue alphaValue:&alpha fromParameter:TextParameterColour
                  atTime:time] ||
@@ -30,7 +46,9 @@ static NSInteger TextChoice(double value) {
       ![get getIntValue:&alignment fromParameter:TextParameterAlignment atTime:time] ||
       ![get getIntValue:&anchor fromParameter:TextParameterAnchor atTime:time] ||
       ![get getFloatValue:&width fromParameter:TextParameterWidth atTime:time] ||
-      ![get getXValue:&x YValue:&y fromParameter:TextParameterPosition atTime:time])
+      ![get getXValue:&x YValue:&y fromParameter:TextParameterPosition atTime:time] ||
+      ![get getBoolValue:&animateIn fromParameter:TextParameterAnimateIn atTime:time] ||
+      ![get getBoolValue:&animateOut fromParameter:TextParameterAnimateOut atTime:time])
     return nil;
   TextColour colour = {red, green, blue, alpha};
   TextStyle *style = [[TextStyle alloc] initWithFontName:font ?: @""
@@ -39,7 +57,11 @@ static NSInteger TextChoice(double value) {
                                              lineSpacing:spacing
                                                 tracking:tracking];
   TextPlacement placement = {{x, y}, width, TextChoice(alignment), TextChoice(anchor)};
-  return [[self alloc] initWithText:text ?: @"" style:style placement:placement];
+  return [[self alloc] initWithText:text ?: @""
+                              style:style
+                          placement:placement
+                               look:[TextLook lookWithJSONString:look]
+                             timing:TextTimingAt(apiManager, time, (TextMotionPlay){animateIn, animateOut})];
 }
 
 // A property list keeps the state readable as fields are added, at a cost
@@ -47,12 +69,15 @@ static NSInteger TextChoice(double value) {
 + (instancetype)stateWithData:(NSData *)data {
   NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL];
   if (![plist isKindOfClass:NSDictionary.class]) return nil;
-  NSString *text = plist[@"text"], *font = plist[@"font"];
+  NSString *text = plist[@"text"], *font = plist[@"font"], *look = plist[@"look"];
   NSArray<NSNumber *> *rgba = plist[@"colour"];
   if (![text isKindOfClass:NSString.class] || ![font isKindOfClass:NSString.class] ||
-      ![rgba isKindOfClass:NSArray.class] || rgba.count != 4)
+      ![look isKindOfClass:NSString.class] || ![rgba isKindOfClass:NSArray.class] || rgba.count != 4)
     return nil;
-  NSArray<NSString *> *keys = @[ @"size", @"spacing", @"tracking", @"width", @"x", @"y", @"alignment", @"anchor" ];
+  NSArray<NSString *> *keys = @[
+    @"size", @"spacing", @"tracking", @"width", @"x", @"y", @"alignment", @"anchor", @"elapsed", @"duration",
+    @"animateIn", @"animateOut"
+  ];
   for (id number in [plist objectsForKeys:keys notFoundMarker:NSNull.null])
     if (![number isKindOfClass:NSNumber.class]) return nil;
   for (id component in rgba)
@@ -67,33 +92,52 @@ static NSInteger TextChoice(double value) {
                              [plist[@"width"] doubleValue],
                              TextChoice([plist[@"alignment"] doubleValue]),
                              TextChoice([plist[@"anchor"] doubleValue])};
-  return [[self alloc] initWithText:text style:style placement:placement];
+  TextTiming timing = {[plist[@"elapsed"] doubleValue],
+                       [plist[@"duration"] doubleValue],
+                       {[plist[@"animateIn"] boolValue], [plist[@"animateOut"] boolValue]}};
+  return [[self alloc] initWithText:text
+                              style:style
+                          placement:placement
+                               look:[TextLook lookWithJSONString:look]
+                             timing:timing];
 }
 
-- (instancetype)initWithText:(NSString *)text style:(TextStyle *)style placement:(TextPlacement)placement {
+- (instancetype)initWithText:(NSString *)text
+                       style:(TextStyle *)style
+                   placement:(TextPlacement)placement
+                        look:(TextLook *)look
+                      timing:(TextTiming)timing {
   if ((self = [super init])) {
     _text = [text copy];
     _style = style;
     _placement = placement;
+    _look = look;
+    _timing = timing;
+    NSString *capitals = look.allCaps ? [text uppercaseStringWithLocale:NSLocale.currentLocale] : text;
+    _displayText = capitals.length == text.length ? [capitals copy] : [text copy];
   }
   return self;
 }
 
 - (NSData *)data {
   TextColour colour = self.style.colour;
-  TextPlacement placement = self.placement;
   NSDictionary *plist = @{
     @"text" : self.text,
     @"font" : self.style.fontName,
+    @"look" : self.look.JSONString,
     @"size" : @(self.style.size),
+    @"colour" : @[ @(colour.red), @(colour.green), @(colour.blue), @(colour.alpha) ],
     @"spacing" : @(self.style.lineSpacing),
     @"tracking" : @(self.style.tracking),
-    @"colour" : @[ @(colour.red), @(colour.green), @(colour.blue), @(colour.alpha) ],
-    @"width" : @(placement.width),
-    @"x" : @(placement.position.x),
-    @"y" : @(placement.position.y),
-    @"alignment" : @(placement.alignment),
-    @"anchor" : @(placement.anchor),
+    @"width" : @(self.placement.width),
+    @"x" : @(self.placement.position.x),
+    @"y" : @(self.placement.position.y),
+    @"alignment" : @(self.placement.alignment),
+    @"anchor" : @(self.placement.anchor),
+    @"elapsed" : @(self.timing.elapsed),
+    @"duration" : @(self.timing.duration),
+    @"animateIn" : @(self.timing.play.in),
+    @"animateOut" : @(self.timing.play.out),
   };
   return [NSPropertyListSerialization dataWithPropertyList:plist
                                                     format:NSPropertyListBinaryFormat_v1_0

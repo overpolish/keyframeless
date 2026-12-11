@@ -7,8 +7,7 @@
 
 @import RenderSupport;
 
-#import "TextLayout.h"
-#import "TextRaster.h"
+#import "TextLayers.h"
 
 static NSError *TextRenderError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -44,36 +43,18 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
   CGRect tileRect = CGRectMake(tile.left, tile.bottom, output.width, output.height);
   CGRect imageRect = CGRectMake(image.left, image.bottom, image.right - image.left, image.top - image.bottom);
   CGSize frame = TextFrameSize(destination, imageRect.size);
-  // One layout serves the region and the drawing.
-  TextLayout *layout = [TextLayout layoutWithText:state.text style:state.style frame:frame placement:state.placement];
-  CGRect region = layout ? layout.drawBounds : CGRectNull;
-  if (!CGRectIsNull(region)) {
-    CGAffineTransform toPixels = CGAffineTransformMakeTranslation(imageRect.origin.x, imageRect.origin.y);
-    toPixels = CGAffineTransformScale(toPixels, imageRect.size.width / frame.width, imageRect.size.height / frame.height);
-    region = CGRectIntersection(CGRectIntegral(CGRectApplyAffineTransform(region, toPixels)), tileRect);
-  }
-
-  NSMutableData *coverage = nil;
-  RSMask mask = {NULL, 0, 0, 0};
-  simd_uint2 origin = {0, 0};
-  if (!CGRectIsNull(region) && !CGRectIsEmpty(region)) {
-    mask.width = (NSUInteger)CGRectGetWidth(region);
-    mask.height = (NSUInteger)CGRectGetHeight(region);
-    mask.bytesPerRow = mask.width;
-    coverage = [NSMutableData dataWithLength:mask.bytesPerRow * mask.height];
-    if (!TextRasterizeTile(layout, frame, imageRect, region, coverage.mutableBytes, mask.bytesPerRow)) {
-      if (error) *error = TextRenderError(@"The text could not be laid out for this tile.");
-      return NO;
-    }
-    mask.coverage = coverage.bytes;
-    origin = (simd_uint2){(uint)(CGRectGetMinX(region) - tileRect.origin.x),
-                          (uint)(CGRectGetMinY(region) - tileRect.origin.y)};
-  }
-  // The colour parameter's values arrive in the output's colour space, so
-  // they go to the GPU unconverted (docs/host/parameters.md).
-  TextColour colour = state.style.colour;
-  simd_float4 fill = {(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
-  if (!RSDrawMask(metal, output, mask, origin, fill, @"Text Render")) {
+  TextScene *scene = [TextScene sceneWithState:state frame:frame];
+  CGRect region = TextMarkedRegion(scene, frame, imageRect, tileRect);
+  TextLayers *layers = [TextLayers layersForScene:scene frame:frame image:imageRect region:region];
+  NSMutableData *placed = [NSMutableData dataWithBytes:layers.layers length:layers.count * sizeof(RSMaskLayer)];
+  RSMaskLayer *layer = placed.mutableBytes;
+  simd_uint2 origin = CGRectIsNull(region) ? (simd_uint2){0, 0}
+                                           : (simd_uint2){(uint)(CGRectGetMinX(region) - tileRect.origin.x),
+                                                          (uint)(CGRectGetMinY(region) - tileRect.origin.y)};
+  for (NSUInteger i = 0; i < layers.count; ++i) layer[i].origin += origin;
+  // Parameter colours arrive in the output's colour space, so they go to the
+  // GPU unconverted (docs/host/parameters.md).
+  if (!RSDrawMasks(metal, output, placed.bytes, layers.count, @"Text Render")) {
     if (error) *error = TextRenderError(@"The GPU could not draw the text.");
     return NO;
   }

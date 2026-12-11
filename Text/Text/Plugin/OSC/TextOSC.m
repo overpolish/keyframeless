@@ -6,6 +6,7 @@
 #import "TextOSC_Private.h"
 
 #import "TextDrag.h"
+#import "TextFonts.h"
 #import "TextParameters.h"
 
 @implementation TextOSC {
@@ -14,11 +15,16 @@
   CGRect _pressBox;
 }
 
+// The control can be made before the plugin, and lays out the same fonts.
++ (void)initialize {
+  if (self == TextOSC.class) TextRegisterBundledFonts();
+}
+
 // While editing, the handles hide so every press on the text edits it.
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
   TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!capacity || !state) return 0;
-  TextLayout *layout = [TextLayout layoutWithText:state.text
+  TextLayout *layout = [TextLayout layoutWithText:state.displayText
                                             style:state.style
                                             frame:[self frameSize]
                                         placement:state.placement];
@@ -31,7 +37,10 @@
 - (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
   TextState *state = drag.part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
   if (!state) return NO;
-  TextLayout *layout = [TextLayout layoutWithText:state.text style:state.style frame:drag.frame placement:state.placement];
+  TextLayout *layout = [TextLayout layoutWithText:state.displayText
+                                            style:state.style
+                                            frame:drag.frame
+                                        placement:state.placement];
   if ([self beginEditingPress:drag text:state.text layout:layout]) return YES;
   if (!layout) return NO;
   CGRect box = layout.box;

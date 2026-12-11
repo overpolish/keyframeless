@@ -96,6 +96,20 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 - (void)drawInContext:(CGContextRef)context;
 @end
 
+// Drawing word by word, so each word can move on its own.
+@interface TextLayout (Glyphs)
+// Every word of every line, in reading order.
+@property(nonatomic, readonly, copy) NSArray<TextWord *> *words;
+// Draws the glyphs into `context` in its current text drawing mode, each
+// word's with `transforms[i]` applied in frame space and at `alphas[i]`, both
+// indexed like `words`; glyphs outside any word draw at `alpha` unmoved.
+// With no transforms every glyph draws unmoved at `alpha`.
+- (void)drawGlyphsInContext:(CGContextRef)context
+                 transforms:(const CGAffineTransform *_Nullable)transforms
+                     alphas:(const CGFloat *_Nullable)alphas
+                      alpha:(CGFloat)alpha;
+@end
+
 // Caret and selection geometry for editing in place. Insertion points run
 // from 0 to the text's length. Text that ends in a line break has an empty
 // last line, which Core Text does not lay out, so these place it one line

@@ -8,11 +8,15 @@
 @import InspectorControls;
 @import PluginHost;
 
-#import "TextAlignmentRow.h"
+#import "TextCreatorWindow.h"
 #import "TextFontRow.h"
+#import "TextFonts.h"
 #import "TextParameters.h"
 #import "TextRenderer.h"
+#import "TextLookJSON.h"
 #import "TextState.h"
+#import "TextTemplate.h"
+#import "TextTemplateRow.h"
 
 static NSError *TextPluginError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -25,6 +29,10 @@ static NSError *TextPluginError(NSString *description) {
   // Created with the first custom view; one per instance, so every view of
   // this title refreshes from one host action per tick.
   KFInspectorClock *_inspectorClock;
+}
+
++ (void)initialize {
+  if (self == TextPlugin.class) TextRegisterBundledFonts();
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager {
@@ -41,20 +49,42 @@ static NSError *TextPluginError(NSString *description) {
   return YES;
 }
 
+// A new title takes the first bundled template's style, so it looks like a
+// template from the start; without one, the base style.
+static TextTemplate *TextDefaultTemplate(void) {
+  TextTemplate *first = [TextTemplateLibrary shared].templates.firstObject;
+  return first ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
+}
+
+// Everything but the Template row, Text, the Font row and the motion switches
+// is hidden: a template or the Creator sets it (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
   if (!creation) {
     if (error) *error = TextPluginError(@"The host offers no parameter creation API.");
     return NO;
   }
+  TextTemplate *initial = TextDefaultTemplate();
+  TextColour colour = initial.textColour;
+  FxParameterFlags hidden = kFxParameterFlag_HIDDEN;
   // The Keyframeless mark heads the inspector.
-  return KFAddCustomView(creation, TextParameterHeader) &&
+  return KFAddCustomView(creation, TextParameterHeader) && KFAddCustomView(creation, TextParameterTemplateRow) &&
          [creation addStringParameterWithName:@"Text"
                                   parameterID:TextParameterString
                                  defaultValue:@"Text"
                                parameterFlags:kFxParameterFlag_DEFAULT] &&
          KFAddCustomView(creation, TextParameterFontRow) &&
-         KFAddHiddenString(creation, @"Font Name", TextParameterFontName, TextDefaultFontName) &&
+         [creation addToggleButtonWithName:@"Animate In"
+                               parameterID:TextParameterAnimateIn
+                              defaultValue:YES
+                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addToggleButtonWithName:@"Animate Out"
+                               parameterID:TextParameterAnimateOut
+                              defaultValue:YES
+                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+         KFAddHiddenString(creation, @"Font Name", TextParameterFontName, initial.fontName) &&
+         KFAddHiddenString(creation, @"Look", TextParameterLook, initial.look.JSONString) &&
+         KFAddHiddenInt(creation, @"Template", TextParameterTemplate, (int)initial.number, 0, INT_MAX) &&
          [creation addFloatSliderWithName:@"Size"
                               parameterID:TextParameterSize
                              defaultValue:100
@@ -63,29 +93,29 @@ static NSError *TextPluginError(NSString *description) {
                                 sliderMin:8
                                 sliderMax:400
                                     delta:1
-                           parameterFlags:kFxParameterFlag_DEFAULT] &&
-         KFAddCustomView(creation, TextParameterAlignmentRow) &&
-         KFAddHiddenInt(creation, @"Alignment", TextParameterAlignment, TextAlignmentCentre, TextAlignmentLeft,
+                           parameterFlags:hidden] &&
+         KFAddHiddenInt(creation, @"Alignment", TextParameterAlignment, (int)initial.alignment, TextAlignmentLeft,
                         TextAlignmentRight) &&
-         KFAddHiddenInt(creation, @"Anchor", TextParameterAnchor, TextAnchorMiddle, TextAnchorTop, TextAnchorBottom) &&
+         KFAddHiddenInt(creation, @"Anchor", TextParameterAnchor, (int)initial.anchor, TextAnchorTop,
+                        TextAnchorBottom) &&
          [creation addFloatSliderWithName:@"Line Spacing"
                               parameterID:TextParameterLineSpacing
-                             defaultValue:0
+                             defaultValue:initial.lineSpacing * 100
                              parameterMin:TextLineSpacingMinimum
                              parameterMax:TextLineSpacingMaximum
                                 sliderMin:-100
                                 sliderMax:300
                                     delta:1
-                           parameterFlags:kFxParameterFlag_DEFAULT] &&
+                           parameterFlags:hidden] &&
          [creation addFloatSliderWithName:@"Tracking"
                               parameterID:TextParameterTracking
-                             defaultValue:0
+                             defaultValue:initial.tracking
                              parameterMin:-100
                              parameterMax:500
                                 sliderMin:-20
                                 sliderMax:100
                                     delta:0.5
-                           parameterFlags:kFxParameterFlag_DEFAULT] &&
+                           parameterFlags:hidden] &&
          [creation addFloatSliderWithName:@"Width"
                               parameterID:TextParameterWidth
                              defaultValue:0
@@ -94,19 +124,19 @@ static NSError *TextPluginError(NSString *description) {
                                 sliderMin:0
                                 sliderMax:3840
                                     delta:1
-                           parameterFlags:kFxParameterFlag_DEFAULT] &&
+                           parameterFlags:hidden] &&
          [creation addColorParameterWithName:@"Color"
                                  parameterID:TextParameterColour
-                                  defaultRed:1
-                                defaultGreen:1
-                                 defaultBlue:1
-                                defaultAlpha:1
-                              parameterFlags:kFxParameterFlag_DEFAULT] &&
+                                  defaultRed:colour.red
+                                defaultGreen:colour.green
+                                 defaultBlue:colour.blue
+                                defaultAlpha:colour.alpha
+                              parameterFlags:hidden] &&
          [creation addPointParameterWithName:@"Position"
                                  parameterID:TextParameterPosition
                                     defaultX:0.5
                                     defaultY:0.5
-                              parameterFlags:kFxParameterFlag_DEFAULT];
+                              parameterFlags:hidden];
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {
@@ -114,10 +144,18 @@ static NSError *TextPluginError(NSString *description) {
     NSString *path = [[NSBundle bundleForClass:self.class] pathForResource:@"inspector-logo" ofType:@"png"];
     return [[ICInspectorHeader alloc] initWithLogo:path ? [[NSImage alloc] initWithContentsOfFile:path] : nil];
   }
-  if (parameterID != TextParameterFontRow && parameterID != TextParameterAlignmentRow) return nil;
+  if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow) return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
-  if (parameterID == TextParameterAlignmentRow)
-    return [[TextAlignmentRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
+  if (parameterID == TextParameterTemplateRow) {
+    TextTemplateRow *row = [[TextTemplateRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
+    __weak id<PROAPIAccessing> manager = _apiManager;
+    __weak TextTemplateRow *weakRow = row;
+    row.onOpenCreator = ^{
+      id<PROAPIAccessing> strongManager = manager;
+      if (strongManager && weakRow) TextOpenCreator(strongManager, weakRow);
+    };
+    return row;
+  }
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
@@ -125,7 +163,7 @@ static NSError *TextPluginError(NSString *description) {
 // host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
   BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
-             parameterID == TextParameterAlignmentRow;
+             parameterID == TextParameterTemplateRow;
   return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 

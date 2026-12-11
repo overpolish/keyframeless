@@ -1,0 +1,111 @@
+{
+  "formatVersion": 1,
+  "id": "rise",
+  "number": 3,
+  "name": "Rise",
+  "summary": "Heavy capitals that rise into place word by word.",
+  "style": {
+    "font": "Montserrat-ExtraBold",
+    "allCaps": true,
+    "outline": {
+      "color": "#000000",
+      "width": 0.04
+    },
+    "motion": {
+      "in": {
+        "whole": [
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.4
+              },
+              {
+                "atMs": 180,
+                "value": 0,
+                "easing": "ease-out"
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 120,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "word": [
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.4
+              },
+              {
+                "atMs": 180,
+                "value": 0,
+                "easing": "ease-out"
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 120,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 80
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 150,
+                "value": -0.25,
+                "easing": "ease-in"
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

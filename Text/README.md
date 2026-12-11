@@ -4,16 +4,39 @@ An FxPlug generator that draws its own text, so titles and captions do not depen
 
 ## Parameters and controls
 
+The inspector stays small: a template, the text, the font, and whether the template's motion plays.
+
 - A header with the monochrome Keyframeless mark heads the inspector.
+- **Template**: a gallery of the templates, bundled ones first, each tile showing its name set in its own style by the render's own masks. Picking one restyles the clip in one undo step; the clip's template is ringed. **Creator…** opens the Creator.
 - **Text**: the string. Line breaks start new lines, and lines wrap to Width.
 - **Font**: two pop-ups, the family and then its face (Regular, Bold, Italic and so on), each item drawn in its own face. The face is stored by PostScript name in a hidden Font Name parameter, which FCPXML can set; the host's font menu is not used because it crashes FCPXML import and export in FCP 13.0. A face not installed on the Mac stays named, marked missing, and draws in the system font.
+- **Animate In** and **Animate Out**: whether the template's motion plays as the clip starts and ends. On by default.
+
+Everything else is hidden and set by a template, the Creator or the on-screen control. The numbers stay parameters, so they keyframe through the on-screen control and survive FCPXML export:
+
 - **Size**: the type size in pixels of the full-resolution frame, like Motion's own text, so a reduced-resolution preview shows the same picture. 100 by default.
-- **Alignment**: icon buttons for left, centre or right, and for anchoring the top, middle or bottom of the box at Position. The lines line up on the chosen side, and Position holds that side and edge of the box, so bottom-anchored captions keep their last line in place as lines are added above. Stored in hidden Alignment and Anchor numbers, which FCPXML can set. Centre and middle by default.
-- **Line Spacing**: pixels of the full-resolution frame added between lines; negative tightens them. 0 by default.
-- **Tracking**: space after each character, as a percentage of the type size, so it scales with Size. 0 by default.
-- **Width**: the text box's width in pixels of the full-resolution frame, which lines wrap to. 0, the default, fits the box to the longest line and wraps only at the frame's width.
-- **Color**: the fill, with alpha for opacity. White by default.
-- **Position**: the box's anchor point, the side and edge Alignment names, as a point parameter, so it keyframes and undoes like any other.
+- **Alignment** and **Anchor**: left, centre or right, and which of the box's top, middle or bottom sits at Position. The lines line up on the chosen side, and Position holds that side and edge, so bottom-anchored captions keep their last line in place as lines are added above.
+- **Line Spacing**: pixels of the full-resolution frame added between lines; negative tightens them. Templates give it in ems, scaled by the clip's Size when applied.
+- **Tracking**: space after each character, as a percentage of the type size.
+- **Width**: the text box's width in pixels of the full-resolution frame, which lines wrap to. 0 fits the box to the longest line and wraps only at the frame's width.
+- **Color**: the fill, with alpha for opacity.
+- **Position**: the box's anchor point, as a point parameter.
+- **Look**: the rest of the style as JSON: capitals, outline, drop shadow, glow, background boxes and motion (`Plugin/Look/TextLookJSON.h`). A clip keeps its look whole, so it renders the same wherever its template went. FCPXML imports it but, as with Text, does not export it.
+- **Template**: the number of the template the clip came from, 0 for a style made in the Creator and not saved. It is a number so FCPXML export keeps it.
+
+A new clip takes the first bundled template's style.
+
+## Looks, templates and motion
+
+A look's lengths are in ems of the type, so a look scales with Size. Layers draw back to front: the background (one box behind the block, or one per line, as captions are set), the drop shadow, the glow, the outline, then the face. The outline sits behind the face, so only its outer half shows; the shadow and glow are cast from the face and outline together. Shadows and glows are blurred on the CPU (three box blurs, close to a Gaussian), and every tile paints a margin of its blur so tiles join without seams.
+
+Motion is data too: tracks of keyframes over opacity, scale, offsets and rotation, eased, for the whole text and for each word. The in phase runs from the clip's start, each word a delay after the one before, since a title has no word timings; the out phase is timed to finish as the clip does. A frame's pose depends only on its time in the clip, so out-of-order renders agree.
+
+A template is a manifest giving what it sets apart from the base style, with the extension `kftemplate`. The bundled ones are in `Text/Plugin/Resources/Templates`, adapted from Screenwide's Box, Shadow and Rise: Box sets serif type in a dark rounded box, Shadow outlines it over a soft shadow, and Rise sets heavy capitals that rise into place word by word. Their fonts, Instrument Serif and Montserrat, ship in `Resources/Fonts` with their SIL Open Font Licences and are registered for the plug-in's process alone. Saved templates go to `~/Library/Application Support/Keyframeless/Text Templates`.
+
+## Creator
+
+The Creator opens in a window the host makes for the plug-in. It shows the clip's text in the style being made beside the controls, drawn by the render's own masks, and plays the motion on a loop with Play. The controls cover the type (font, colour, alignment, line spacing, tracking, capitals), each effect under its own switch (outline, drop shadow, glow, background), and the in and out motion, picked from presets. **Apply to Clip** writes the style to the clip in one undo step; **Save as Template** adds it to the gallery under its name and applies it. Colours are hex fields, since the system colour panel may not open from a host's remote window.
 
 In the viewer a box surrounds the text with a margin of 6 points on screen at any zoom, which keeps the glyphs inside it while the picture catches up with a zoom. Resting the pointer inside it turns the box's line Keyframeless orange and shows an open hand; dragging closes the hand and moves the text by writing Position. The box has a disc on each corner and a pill on its left and right sides, and the one under the pointer turns orange:
 
@@ -27,7 +50,7 @@ Double-clicking the text edits it on the picture. The handles hide, the pointer 
 
 ## Motion template
 
-`Template/title.moti` is generated by `scripts/motion-template.py build Text` from `Template/template.json`, the shared skeleton `scripts/templates/title.moti.in`, and Text's own parameter registration, which `Tests/ParameterExport.m` exports. Every parameter that is not hidden is published, in the order `addParametersWithError:` registers it; Font Name, Alignment and Anchor stay hidden and are set through the Font and Alignment rows. `scripts/motion-template.py install Text` installs it for your account. Do not publish a Text title by hand in Motion: a hand-published one has its own object IDs, so its FCPXML keys differ.
+`Template/title.moti` is generated by `scripts/motion-template.py build Text` from `Template/template.json`, the shared skeleton `scripts/templates/title.moti.in`, and Text's own parameter registration, which `Tests/ParameterExport.m` exports. Every parameter that is not hidden is published, in the order `addParametersWithError:` registers it: the header, the Template row, Text, the Font row and the two motion switches. `scripts/motion-template.py install Text` installs it for your account. Do not publish a Text title by hand in Motion: a hand-published one has its own object IDs, so its FCPXML keys differ.
 
 The generated title pins the plugin node's ID, so FCPXML reaches each parameter at a fixed key, `9999/103028/103006/2/1/<parameter ID>`, with the effect `uid` `~/Titles.localized/Keyframeless/Text/Text.moti` for a per-user install:
 
@@ -51,8 +74,7 @@ The generated title pins the plugin node's ID, so FCPXML reaches each parameter 
   - `Layout/TextStyle.m` holds the font, size, colour, line spacing and tracking, and finds the installed face for a stored font name.
   - `Inspector/TextFontRow.m` and `Inspector/TextAlignmentRow.m` bind [InspectorControls](../InspectorControls/README.md)' font row and icon choice row to their hidden parameters through [PluginHost](../PluginHost/README.md): each refreshes on the inspector clock and writes a pick in one undo step.
   - `Layout/TextLayout.m` lays the text out once for a frame: its box in the frame's own pixels, placed by alignment and anchor, and its lines with their baselines, boxes and words. The render draws from it and the on-screen control takes its box from it, so the box always matches what is drawn; the word boxes are what highlights and per-word animation will build on.
-  - `Render/TextRaster.m` draws the coverage of one output tile of a layout into a one-byte mask, bottom row first like FxPlug's textures. Every tile draws the same frame-wide layout, so tiles join without seams.
-  - `Render/TextRenderer.m` works out the region of the tile the text can mark, draws it with `TextRaster`, and hands it to [RenderSupport](../RenderSupport/README.md)'s `RSDrawMask`, which fills it into the host's tile in the text's colour, in any pixel format.
+  - Masks are one byte a pixel, bottom row first like FxPlug's textures, and every tile paints the same frame-wide scene, so tiles join without seams. [RenderSupport](../RenderSupport/README.md)'s `RSDrawMasks` fills them into the host's tile in their colours, in any pixel format.
   - `Render/TextShaders.metal` only includes RenderSupport's and OnScreenControls' shaders, so they compile into this plugin's default library.
   - `OSC/TextOSC.m` subclasses [OnScreenControls](../OnScreenControls/README.md)' `OSCControl`: it lists one box, the layout's box around the text, with corner and side handles, and writes the parameters a drag changes. Drawing, hit testing, hover, cursors, click counts and undo are the package's.
   - `OSC/TextOSC+Editing.m` edits the text on the picture: it opens on a double-click, places and extends the selection, applies keys and writes Text, and lists the caret and selection for the package to draw. `OSC/TextEditing.m` holds what each key does to the text and selection as plain functions, and `Layout/TextLayout+Editing.m` places carets and selections on the layout's lines and finds the insertion point under a press.
@@ -73,7 +95,10 @@ Text/Tests/run.sh
 - `RasterTests.m`: the text is centred and sized from the frame, the first line sits at the top, tiles drawn one by one match the frame drawn whole, a half-resolution frame shows the text at half the size, no layout clears the tile, and the box encloses every drawn pixel under every alignment and anchor, with spacing and tracking.
 - `DragTests.m`: the body moves the text; a corner scales about the opposite corner under every alignment and anchor, and only along its diagonal; Option scales about the centre with Width and Line Spacing scaling too; sides set Width keeping the opposite side and the anchored edge; and every drag stays within the parameters' ranges.
 - `EditingTests.m`: every insertion point has a caret that a press finds again; text ending in a line break has an empty last line a caret and a press reach; a wrapped line ends before its space; selections cover their share of each line, line breaks included; up and down keep the caret's x; with no text the caret stands at Position; and typing, Return, deletes over whole composed characters, arrows with and without Shift, and Escape do what a text field does, while other keys stay the host's.
-- `FontRowTests.m` and `AlignmentRowTests.m` check the inspector rows against a host double: each shows the stored value, writes a pick once in one host action and one named undo step, and goes back to the stored value when the host refuses the write.
+- `LookTests.m`: hex colours; looks survive JSON whole and read leniently, one bad field never losing the rest; manifests give only what differs from the base; the bundled templates load in order with fonts that resolve; saved templates reload and announce themselves; and the Creator's model gives back the template it started from.
+- `MotionTests.m`: easings, tracks holding their ends, words coming on in turn, the out phase finishing with the clip, phases turned off, poses combining, and every preset found again by name.
+- `StyleTests.m`: the outline shows outside the face; a full look stacks its five layers in order and colour; shadows fall at their angle; blurred layers drawn for two tiles match the frame drawn whole; boxes cover the block or each line; motion fades and moves the type and makes a scene cover its whole tile; and the preview composites the layers the right way up.
+- `FontRowTests.m` checks the Font row against a host double: it shows the stored value, writes a pick once in one host action and one named undo step, and goes back to the stored value when the host refuses the write.
 
 The control's drawing and pointer handling are tested in OnScreenControls; how they behave in the host is checked there.
 
@@ -89,6 +114,9 @@ Build the **Text** scheme, register the build with `pluginkit -a` (see the [root
 6. Dragging Size scales the text and box together, and Size keyframes.
 7. Picking a colour changes the text's fill and matches a Motion rectangle given the same colour, including in a wide-gamut HDR project. Lowering the colour's opacity fades the text without darkening its edges, and Color keyframes.
 8. Dragging a corner scales the text with the opposite corner still and a diagonal resize cursor; with Option it scales about the centre. Dragging a side pill reflows the lines and sets Width, with the opposite side still. Edit > Undo steps back through the drag, and on a rotated layer the cursors point along the turned box.
-9. The Alignment row's icon buttons line up with the rows around it. Left, centre and right line the lines up on that side, and the box moves so that side sits at Position; top, middle and bottom do the same for the box's edges. With the bottom anchored, adding a line grows the box upwards. Edit > Undo goes back. Line Spacing and Tracking change the text and box live, keyframe, and a corner drag scales Line Spacing with the text.
+9. In the Creator, the Alignment buttons line up the lines on their side and move the box so that side sits at Position once applied; top, middle and bottom do the same for the box's edges. With the bottom anchored, adding a line grows the box upwards.
 10. Zooming the canvas, lowering the render resolution, or moving and rotating the layer with Motion's own transform keeps the box on the text, and the text keeps its size relative to the frame.
 11. Double-clicking the text hides the handles and shows a white caret where the click landed, with an I-beam pointer over the box. Typing, Return, Delete and the arrows edit the text live, Shift and the arrows select, and Space types rather than playing. A drag in the text selects, a double-click selects a word, and a triple-click a paragraph. Edit > Undo takes the typing back a key at a time. A press away from the text ends editing without selecting or moving anything, and the handles return; the next press acts as usual. On a rotated layer the caret and selection turn with the text.
+12. The inspector shows the header, the Template gallery with Box, Shadow and Rise, Text, Font, Animate In and Animate Out, and nothing else. A new title looks like Box. Picking Shadow or Rise restyles the clip, rings its tile, and Edit > Undo goes back.
+13. With Rise, playing the clip shows each word rising into place at the start and the text lifting away at the end; turning off Animate In or Animate Out stills that end.
+14. Creator… opens a window with a preview of the clip's text. Changing a control changes the preview at once; Play loops the motion. Apply to Clip restyles the clip in one undo step. Save as Template adds a tile to the gallery and rings it.

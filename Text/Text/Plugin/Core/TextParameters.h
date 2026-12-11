@@ -5,16 +5,25 @@
 
 // FxPlug parameter IDs run from 1 to 9999, and a generator may not use 300 to
 // 302 (docs/host/parameters.md). The inspector lists parameters in the order
-// they are added, not by ID. Position is the text's centre as a fraction of
-// the frame from its bottom-left corner. Size and Width are in frame pixels at
-// full resolution; a Width of 0 fits the box to the text.
+// they are added, not by ID.
 //
-// Font Name is the face's PostScript name in a hidden string, edited through
-// the Font Row's custom view. Alignment and Anchor are hidden numbers
-// (TextAlignment and TextAnchor) edited through the Alignment Row. Line
-// Spacing is in frame pixels; Tracking is a percentage of the type size. ID 3 belonged to a font menu, which crashes
-// FCPXML import and export in FCP 13.0, and stays unused so an old project's
-// value is never read as something else.
+// The inspector shows the Template row, Text, the Font row and the motion
+// switches; everything else is hidden and set by a template or the Creator.
+// Numbers stay parameters rather than joining the look, so they keyframe
+// through the on-screen control and survive FCPXML export, which drops
+// strings (docs/host/parameters.md):
+// - Position is the box's anchor point as a fraction of the frame from its
+//   bottom-left corner; Size and Width are in frame pixels at full
+//   resolution, and a Width of 0 fits the box to the text.
+// - Font Name is the face's PostScript name, edited through the Font row.
+// - Alignment and Anchor are TextAlignment and TextAnchor numbers.
+// - Line Spacing is in frame pixels; Tracking is a percentage of the size.
+// - Look holds the rest of the style as JSON (TextLookJSON.h), and Template
+//   the number of the template it came from, 0 for none.
+//
+// Retired IDs stay unused so an old project's value is never read as
+// something else: 3 was a font menu, which crashes FCPXML import and export
+// in FCP 13.0, and 9 the Alignment row, now in the Creator.
 enum {
   TextParameterString = 1,
   TextParameterPosition = 2,
@@ -23,12 +32,16 @@ enum {
   TextParameterWidth = 6,
   TextParameterFontName = 7,
   TextParameterFontRow = 8,
-  TextParameterAlignmentRow = 9,
   TextParameterAlignment = 10,
   TextParameterAnchor = 11,
   TextParameterLineSpacing = 12,
   TextParameterTracking = 13,
   TextParameterHeader = 14,
+  TextParameterLook = 15,
+  TextParameterTemplateRow = 16,
+  TextParameterTemplate = 17,
+  TextParameterAnimateIn = 18,
+  TextParameterAnimateOut = 19,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
