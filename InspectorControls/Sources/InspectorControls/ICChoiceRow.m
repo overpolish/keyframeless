@@ -41,6 +41,9 @@ static const CGFloat ICChoiceGroupGap = 12;
                                                                           action:@selector(chose:)];
     control.segmentStyle = NSSegmentStyleSeparated;
     control.controlSize = NSControlSizeSmall;
+    // The host's accent rather than the system's, as the host's own inspector
+    // marks its choices, whatever accent the user picked for macOS.
+    control.selectedSegmentBezelColor = ICInspectorTokens.accentMatchingHost;
     for (NSUInteger i = 0; i < choices.count; ++i) {
       [control setToolTip:choices[i].label forSegment:(NSInteger)i];
       [control setLabel:@"" forSegment:(NSInteger)i];

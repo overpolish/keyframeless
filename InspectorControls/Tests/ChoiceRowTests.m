@@ -21,13 +21,16 @@ static ICChoiceRow *AlignmentRow(void) {
 }
 
 // Each group shows one icon per option, labelled for VoiceOver and the
-// tooltip, with nothing chosen until the plugin says so.
+// tooltip, with nothing chosen until the plugin says so. A choice is marked in
+// the host's accent, not the user's system accent.
 static void testGroupsShowTheirOptions(void) {
   ICChoiceRow *row = AlignmentRow();
   assert(row.groups.count == 2 && row.groups[0].segmentCount == 3 && row.groups[1].segmentCount == 2);
   assert([[row.groups[0] toolTipForSegment:2] isEqualToString:@"Right"]);
   assert([[row.groups[1] imageForSegment:1].accessibilityDescription isEqualToString:@"Bottom"]);
   assert([row selectedIndexInGroup:0] == -1 && [row selectedIndexInGroup:5] == -1);
+  for (NSSegmentedControl *group in row.groups)
+    assert([group.selectedSegmentBezelColor isEqual:ICInspectorTokens.accentMatchingHost]);
 }
 
 // A pick reports its group and index; showing a choice from the host does

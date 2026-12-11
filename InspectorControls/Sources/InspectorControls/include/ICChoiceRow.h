@@ -16,8 +16,9 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // An inspector row of icon buttons in groups, one option chosen per group,
-// as Final Cut Pro's text inspector shows alignment. The row shows and
-// reports choices; reading and writing them stays with the plugin.
+// as Final Cut Pro's text inspector shows alignment, with the chosen one in
+// the host's accent. The row shows and reports choices; reading and writing
+// them stays with the plugin.
 @interface ICChoiceRow : NSView
 - (instancetype)initWithLabel:(NSString *)label groups:(NSArray<NSArray<ICChoice *> *> *)groups;
 @property(nonatomic, readonly) NSTextField *titleLabel;

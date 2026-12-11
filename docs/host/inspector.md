@@ -32,5 +32,5 @@ Text stores its font as a hidden string parameter (`kFxParameterFlag_HIDDEN`) ed
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) exports FCPXML with a font picked this way, without crashing; as with Text, the string is not written. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with a template that does not publish the hidden parameter. A hand-written FCPXML setting `Font Name` (ID 7, `value="Courier-Bold"`) imported, the title drew in Courier Bold, the Font row showed Courier and Bold, and the value was still there after reopening the library.
 
-Text's alignment and anchor are hidden whole numbers (`kFxParameterFlag_HIDDEN` int sliders) edited the same way. Unverified: that FCPXML import sets them, as it sets the hidden string. Check with a hand-written FCPXML that sets Alignment (ID 10) and Anchor (ID 11).
+Text's alignment and anchor are hidden whole numbers (`kFxParameterFlag_HIDDEN` int sliders) edited the same way. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11); a hand-written FCPXML setting Alignment (ID 10) and Anchor (ID 11) to 2, with Line Spacing and Tracking, imported as right-aligned, bottom-anchored text.
 
