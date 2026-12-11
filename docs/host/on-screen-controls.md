@@ -65,3 +65,10 @@ From the SDK: `FxOnScreenControl.h`. Unverified: that Motion 7.0 and FCP 13.0 re
 `FxOnScreenControlAPI` `setCursor:` takes any `NSCursor`; OnScreenControls sets an open or closed hand over a box and a frame-resize cursor over a handle, chosen from the box's own axes on the canvas. Choosing from the direction between the box's centre and the handle gave a wide box's corners a sideways cursor, because a corner of a wide box lies nearly level with its centre.
 
 Verified: Motion 7.0 on macOS 27.2.1 (2026-12-11) shows the macOS 15 frame-resize cursors as given, diagonal on corners and sideways on side pills, on a wide text box. Unverified: FCP 13.0, and a rotated layer.
+
+## Presses and keys for typing on the picture
+
+A control gets no click count, but two presses on the same spot within `NSEvent.doubleClickInterval` arrive as two `mouseDown` callbacks and can be read as a double-click. Once a control claims keys (`*didHandle = YES` in `keyDown`), they reach it and FCP no longer acts on them: a claimed Space does not start playback. `keyPressed` carries the event's first character rather than strictly ASCII: letters and digits as themselves, Space `0x20`, Return `0x0D`, Delete `0x7F`, and the arrows as AppKit's function-key codes (`0xF702` left, `0xF703` right). The position passed with a key is meaningless (`-0.4, 1.2` every time), so a caret has to follow presses, not key events. Escape, ⌘ shortcuts such as ⌘Z, and the dead key of ⌥E never reach the control, and FCP did nothing for Escape or ⌘Z either. Several control instances can exist at once, so state such as a pending double-click belongs to one instance.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with temporary logging in `OSCControl`: double-clicks on Text's box 0.13 to 0.25 s apart, the keys above logged and claimed, Space claimed without playback, and nothing logged for Escape, ⌘Z or ⌥E E. Unverified: Motion 7.0, the up and down arrows, forward delete, and whether a key repeats while held.
+

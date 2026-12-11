@@ -9,12 +9,29 @@
 #import "OSCTokens.h"
 #import "RSMetal.h"
 
+#import <os/log.h>
+
+// TEMPORARY DIAGNOSTICS: which presses and keys the host sends a control, and
+// whether claiming a key stops the host acting on it. Remove once measured.
+static os_log_t OSCDiagnosticsLog(void) {
+  static os_log_t log;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    log = os_log_create("com.keyframeless.diagnostics", "osc");
+  });
+  return log;
+}
+
 // Control callbacks arrive on several threads, so the state is atomic. Targets
 // are part and handle together (OSCTarget).
 @interface OSCControl ()
 @property(atomic) NSInteger hoveredTarget;
 @property(atomic) NSInteger draggedTarget;
 @property(atomic) CGPoint pressPoint;
+// TEMPORARY DIAGNOSTICS: the last press on a body, and whether keys are claimed.
+@property(atomic) NSTimeInterval diagnosticPressTime;
+@property(atomic) CGPoint diagnosticPressCanvas;
+@property(atomic) BOOL diagnosticClaimsKeys;
 @end
 
 @implementation OSCControl
@@ -161,6 +178,21 @@
                  forceUpdate:(BOOL *)forceUpdate
                       atTime:(CMTime)time {
   CGSize frame = [self frameSize];
+  // TEMPORARY DIAGNOSTICS
+  {
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime, since = now - self.diagnosticPressTime;
+    CGPoint last = self.diagnosticPressCanvas;
+    BOOL body = activePart != OSCPartNone && OSCTargetHandle(activePart) == OSCHandleBody;
+    BOOL twice = body && since <= NSEvent.doubleClickInterval && hypot(x - last.x, y - last.y) <= 6;
+    os_log(OSCDiagnosticsLog(),
+           "press at canvas %.1f,%.1f target %ld modifiers 0x%lx thread %{public}@ %.3fs since last body press%{public}s",
+           x, y, (long)activePart, (unsigned long)modifiers, NSThread.isMainThread ? @"main" : @"other", since,
+           twice ? " DOUBLE-CLICK: claiming keys" : "");
+    self.diagnosticPressTime = body ? now : 0;
+    self.diagnosticPressCanvas = CGPointMake(x, y);
+    if (twice) self.diagnosticClaimsKeys = YES;
+    else if (!body) self.diagnosticClaimsKeys = NO;
+  }
   if (activePart == OSCPartNone || frame.width <= 0 || frame.height <= 0) return;
   self.pressPoint = [self frameFromCanvas:CGPointMake(x, y) frame:frame];
   if (![self beginDrag:[self dragOfTarget:activePart atCanvas:CGPointMake(x, y) frame:frame modifiers:modifiers]
@@ -227,7 +259,8 @@
 
 #pragma mark - Keys
 
-// Keys stay the host's.
+// Keys stay the host's. TEMPORARY DIAGNOSTICS: logged, and claimed after a
+// double-click on a body until the next press elsewhere.
 - (void)keyDownAtPositionX:(double)x
                  positionY:(double)y
                 keyPressed:(unsigned short)asciiKey
@@ -235,7 +268,11 @@
                forceUpdate:(BOOL *)forceUpdate
                  didHandle:(BOOL *)didHandle
                     atTime:(CMTime)time {
-  *didHandle = NO;
+  BOOL claim = self.diagnosticClaimsKeys;
+  os_log(OSCDiagnosticsLog(), "key down 0x%04x '%{public}@' modifiers 0x%lx at canvas %.1f,%.1f thread %{public}@ claimed %d",
+         asciiKey, asciiKey >= 0x20 && asciiKey < 0x7f ? [NSString stringWithFormat:@"%c", asciiKey] : @"·",
+         (unsigned long)modifiers, x, y, NSThread.isMainThread ? @"main" : @"other", claim);
+  *didHandle = claim;
 }
 
 - (void)keyUpAtPositionX:(double)x
@@ -245,7 +282,9 @@
              forceUpdate:(BOOL *)forceUpdate
                didHandle:(BOOL *)didHandle
                   atTime:(CMTime)time {
-  *didHandle = NO;
+  BOOL claim = self.diagnosticClaimsKeys;
+  os_log(OSCDiagnosticsLog(), "key up 0x%04x modifiers 0x%lx claimed %d", asciiKey, (unsigned long)modifiers, claim);
+  *didHandle = claim;
 }
 
 @end
