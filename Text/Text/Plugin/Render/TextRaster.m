@@ -16,7 +16,7 @@ BOOL TextRasterizeTile(NSString *text, CGPoint position, CGRect image, CGRect ti
 
   CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   CGContextRef context = CGBitmapContextCreate(pixels, width, height, 8, bytesPerRow, space,
-                                               kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+                                               (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
   CGColorSpaceRelease(space);
   if (!context) return NO;
   // A bitmap context stores its top row first, but FxPlug textures start at the

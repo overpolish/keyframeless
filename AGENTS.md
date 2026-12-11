@@ -20,6 +20,7 @@
 - Test shared packages independently as well as through plugin integration. Run checks appropriate to each change.
 - For behavior that depends on Motion or FCP, specify what to check in the host and record the results. Automated mocks cannot verify host behavior.
 - When changing build paths or dependencies, verify with fresh derived data.
+- A build passes only with no warnings. Read the whole warning list from a clean build; a filtered one hides what it does not match.
 
 # Host knowledge base
 
