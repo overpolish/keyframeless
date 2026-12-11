@@ -21,6 +21,12 @@
 - For behavior that depends on Motion or FCP, specify what to check in the host and record the results. Automated mocks cannot verify host behavior.
 - When changing build paths or dependencies, verify with fresh derived data.
 
+# Host knowledge base
+
+- `docs/host/` records how Motion, Final Cut Pro and the FxPlug SDK behave: coordinates, rendering, parameters, time, registration. Read the topic before writing code that depends on it, and trust a verified entry over the SDK headers or memory.
+- Record every host finding in the same change as the code that relies on it: a bug traced to host behaviour, a measurement, a confirmed or disproved assumption. Follow the entry format in `docs/host/README.md`, with the host and macOS versions and the date, and mark assumptions as unverified.
+- When code depends on a recorded behaviour that is easy to get wrong, cite the topic file in the comment that explains it rather than repeating the explanation.
+
 # Interface
 
 - Inspector rows sit inside Final Cut Pro's inspector and match its look: measure the host's own rows for geometry, type and colour, and do not restyle them. Windows the product owns, such as the workflow extension, follow the rest of this section.

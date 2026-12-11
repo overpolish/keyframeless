@@ -1,0 +1,29 @@
+# Rendering
+
+## Render calls run in parallel, without parameter access
+
+`renderDestinationImage:sourceImages:pluginState:atTime:error:` is called on several threads at once, and the parameter API is not valid inside it. Everything the render needs has to be captured in `pluginState:atTime:quality:error:` and decoded from the `NSData` it returns. Shared caches used from the render need their own locking.
+
+From the SDK: `FxTileableEffect.h`.
+
+## Choosing the GPU
+
+Each tile names the GPU it lives on through `deviceRegistryID`. Match it against `MTLCopyAllDevices()` and create the command queue, library and pipelines for that device, keeping them per device rather than per frame. The plugin's shaders compile into `default.metallib` in its XPC service bundle; both plugins load it with `newDefaultLibraryWithBundle:` for a class in the plugin.
+
+Verified: MagicMove in Motion and Final Cut Pro on macOS 26, and Text in Motion 7.0 on macOS 27.2.1 (2026-12-11).
+
+## Output pixel format
+
+Read the output texture's `pixelFormat` and build the render pipeline for it rather than assuming one. Drawing through a render pass, rather than blitting, lets a fixed-format source land in whatever format the host chose.
+
+Verified: MagicMove builds its pipeline from the tile's IOSurface pixel format. Which formats each host picks in which project settings has not been recorded.
+
+## Output tile contents
+
+Unverified: Text clears every tile before drawing on the assumption that the host does not hand over a cleared texture. Confirm by drawing nothing into a tile and looking for garbage.
+
+## Filters that move pixels need the full buffer
+
+A filter whose output pixel can come from anywhere in the input, such as a transform, must declare `kFxPropertyKey_NeedsFullBuffer` and `kFxPropertyKey_ChangesOutputSize`. Without the full buffer the host tiles the render in full-width horizontal bands and stops before covering a grown output, clipping moved content along a horizontal band edge. Answering `sourceTileRect:` per tile does not change which bands the host requests.
+
+Verified: MagicMove, recorded in `MagicMove/Architecture.md` on the `magicmove-next` branch. Host versions were not recorded there.

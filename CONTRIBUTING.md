@@ -22,4 +22,6 @@ Follow the [build instructions](README.md#build-and-test) and run `scripts/test.
 
 For changes involving Motion/FCP lifecycle, interaction, or rendering, also test in the host application. Say what you tested, which application versions you used, and what still needs checking.
 
+[Host behaviour](docs/host/README.md) records what Motion, Final Cut Pro and the FxPlug SDK actually do: coordinate spaces, rendering, parameters, time and registration. Check it before relying on an assumption about the host, and add what you find, with the host versions you saw it in.
+
 Use the repository's conventional commit style, for example `feat(text): ...` or `fix(wrapper): ...`.
