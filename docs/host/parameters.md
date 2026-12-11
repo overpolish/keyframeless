@@ -26,9 +26,9 @@ Import, tested with one hand-written FCPXML per parameter type on the same templ
 | Font menu (Font, ID 3) | `value="Courier"` | Verified: FCP crashes in `-[FFXMLImporter(ParameterImport) setChannel:valueString:auxValueString:…]` at `OZChannel::setInitialValue(double, bool)`, reading a null channel, every time |
 | Float, colour, keyframed float | Size, Color, Size keyframes | Imported without crashing; whether each title shows its value was not recorded |
 
-So a plugin's text can travel into FCP by FCPXML but not back out, and a font menu cannot be set this way in this form. A file that crashes the importer crashes FCP, so test new forms in a project with nothing unsaved.
+Export crashes the same way: with a font other than the default picked on a Text title, File > Export XML crashes FCP in `-[CHChannelBase(ParameterExport) newValueStringPairFromChannel:withKeyframe:isRadians:isDefault:]` → `CopyChannelDoubleAtKeyframe` → `OZChannel::getInitialValue()`, reading the same null channel. FCP's FCPXML code treats an FxPlug font menu as a number channel, in both directions. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11). With the default font the parameter is skipped and export works.
 
-Unverified: whether the font menu imports in the form FCP itself exports it. Check by changing a title's font in FCP and exporting.
+So a plugin's text can travel into FCP by FCPXML but not back out, and a plugin must not use a font menu at all: once a font is picked, the project can no longer be exported or imported as FCPXML. A file that crashes the importer crashes FCP, so test new forms in a project with nothing unsaved.
 
 ## Font menu values
 
