@@ -23,6 +23,7 @@ Import, tested with one hand-written FCPXML per parameter type on the same templ
 | Parameter | `<param>` written | Result |
 |---|---|---|
 | String (Text, ID 1) | `value="Set by FCPXML"` | Verified: imports and the title draws it, although FCP never exports it |
+| Hidden string (Font Name, ID 7) | `value="Courier-Bold"` | Verified: imports, draws, and is kept after reopening the library, although the template does not publish it |
 | Font menu (Font, ID 3) | `value="Courier"` | Verified: FCP crashes in `-[FFXMLImporter(ParameterImport) setChannel:valueString:auxValueString:…]` at `OZChannel::setInitialValue(double, bool)`, reading a null channel, every time |
 | Float, colour, keyframed float | Size, Color, Size keyframes | Imported without crashing; whether each title shows its value was not recorded |
 

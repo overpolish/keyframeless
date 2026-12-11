@@ -30,4 +30,4 @@ Verified: MagicMove's timing editor in FCP and Motion on macOS 26.
 
 Text stores its font as a hidden string parameter (`kFxParameterFlag_HIDDEN`) edited through a custom view that saves nothing (`kFxParameterFlag_DONT_SAVE`), because a font menu crashes FCPXML in FCP 13.0 (parameters.md).
 
-Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) exports FCPXML with a font picked this way, without crashing; as with Text, the string is not written. Unverified: that FCPXML import sets the hidden string, and that a template published without the hidden parameter still saves its value. Check by importing a hand-written FCPXML that sets `Font Name` (ID 7), then reopening the library.
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) exports FCPXML with a font picked this way, without crashing; as with Text, the string is not written. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with a template that does not publish the hidden parameter. A hand-written FCPXML setting `Font Name` (ID 7, `value="Courier-Bold"`) imported, the title drew in Courier Bold, the Font row showed Courier and Bold, and the value was still there after reopening the library.
