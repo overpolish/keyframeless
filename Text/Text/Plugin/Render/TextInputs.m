@@ -20,7 +20,7 @@ static const NSUInteger TextInputsBudget = 512u << 20;
 static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 
 @interface TextInputs ()
-@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField, strokeField;
+@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField, strokeField, strokeSegments;
 @property(nonatomic) CGRect frame;
 @property(nonatomic, copy) NSData *key;
 @property(nonatomic) NSUInteger cost;
@@ -63,6 +63,19 @@ static id<MTLTexture> TextUploaded(id<MTLDevice> device, const uint8_t *bytes, N
   id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
   [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:bytes bytesPerRow:width * bytesPerPixel];
   return texture;
+}
+
+// The segments as rows of TextStrokeSegmentRow segments, two texels each; the
+// rest of the last row lies far off, so no pixel finds it near.
+static const NSUInteger TextStrokeSegmentRow = 1024;
+
+static id<MTLTexture> TextSegmentTable(id<MTLDevice> device, NSData *segments) {
+  NSUInteger count = segments.length / sizeof(TextStrokeSegment), rows = MAX((count + TextStrokeSegmentRow - 1) / TextStrokeSegmentRow, (NSUInteger)1);
+  NSMutableData *table = [NSMutableData dataWithLength:rows * TextStrokeSegmentRow * sizeof(TextStrokeSegment)];
+  TextStrokeSegment *row = table.mutableBytes;
+  for (NSUInteger i = count; i < rows * TextStrokeSegmentRow; ++i) row[i] = (TextStrokeSegment){{1e9f, 1e9f}, {1e9f, 1e9f}, 2, 0, {0, 0}};
+  memcpy(row, segments.bytes, segments.length);
+  return TextUploaded(device, table.bytes, TextStrokeSegmentRow * 2, rows, MTLPixelFormatRGBA32Float, 16);
 }
 
 // Where the inputs cover, in the host's pixels: where the glyphs land and as
@@ -126,37 +139,41 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
       (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
                                       inputs.saidField)))
     return nil;
-  inputs.strokeField = unmeasured;
+  inputs.strokeField = inputs.strokeSegments = unmeasured;
   if (measureStrokes && !CGRectIsNull(region)) {
-    // The strokes drawn thin, measured like the glyphs, with how far along
-    // them the pen is and which way they run carried to every pixel from the
-    // nearest stroke: the field's second channel measures the same strokes
-    // again to carry the direction.
+    // The strokes drawn thin and measured, so every pixel knows the stroke
+    // segments nearest it, the earliest and latest where strokes cross: the
+    // field's second channel measures the same strokes again to carry the
+    // latest. It is kept in 32 bits a channel so the numbers come through
+    // exactly.
     size_t pixels = width * height;
-    NSMutableData *thin = [NSMutableData dataWithLength:pixels], *along = [NSMutableData dataWithLength:pixels * 2];
-    NSMutableData *heading = [NSMutableData dataWithLength:pixels * 2];
-    if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, along.mutableBytes, heading.mutableBytes))
+    NSMutableData *thin = [NSMutableData dataWithLength:pixels];
+    NSMutableData *earliest = [NSMutableData dataWithLength:pixels * 2], *latest = [NSMutableData dataWithLength:pixels * 2];
+    NSData *segments = nil;
+    if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, earliest.mutableBytes, latest.mutableBytes,
+                              &segments))
       return nil;
     NSMutableData *twice = [NSMutableData dataWithLength:pixels * 2], *both = [NSMutableData dataWithLength:pixels * 4];
     const uint8_t *cover = thin.bytes;
-    const uint16_t *progressAt = along.bytes, *directionAt = heading.bytes;
+    const uint16_t *firstAt = earliest.bytes, *lastAt = latest.bytes;
     uint8_t *coverTwice = twice.mutableBytes;
-    uint16_t *values = both.mutableBytes;
+    uint16_t *numbersAt = both.mutableBytes;
     for (size_t i = 0; i < pixels; ++i) {
       coverTwice[2 * i] = coverTwice[2 * i + 1] = cover[i];
-      values[2 * i] = progressAt[i];
-      values[2 * i + 1] = directionAt[i];
+      numbersAt[2 * i] = firstAt[i];
+      numbersAt[2 * i + 1] = lastAt[i];
     }
     id<MTLTexture> coverage = TextUploaded(device, twice.bytes, width, height, MTLPixelFormatRG8Unorm, 2);
-    id<MTLTexture> carried = TextUploaded(device, both.bytes, width, height, MTLPixelFormatRG16Unorm, 4);
-    inputs.strokeField = [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
-    if (!coverage || !carried || !inputs.strokeField ||
-        !RSEncodeDistanceField(metal, commands, coverage, carried, (simd_uint2){0, 1}, reachPixels, inputs.strokeField))
+    id<MTLTexture> numbers = TextUploaded(device, both.bytes, width, height, MTLPixelFormatRG16Unorm, 4);
+    inputs.strokeField = [metal textureWithFormat:MTLPixelFormatRGBA32Float width:width height:height];
+    inputs.strokeSegments = TextSegmentTable(device, segments);
+    if (!coverage || !numbers || !inputs.strokeField || !inputs.strokeSegments ||
+        !RSEncodeDistanceField(metal, commands, coverage, numbers, (simd_uint2){0, 1}, reachPixels, inputs.strokeField))
       return nil;
   }
   if ([TextInputsSeen() objectForKey:key]) {
     inputs.key = key;
-    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0) + (measureStrokes ? 8 : 0));
+    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0) + (measureStrokes ? 16 : 0));
   } else {
     [TextInputsSeen() setObject:NSNull.null forKey:key];
   }

@@ -64,6 +64,14 @@ static inline uint8_t *Paint(TextScene *scene, CGRect image, CGRect tile) {
   return coverage;
 }
 
+// Where `scene` inks a 1920 by 1080 frame.
+static inline Ink SceneInk(TextScene *scene) {
+  uint8_t *coverage = Paint(scene, Frame, Frame);
+  Ink ink = InkBounds(coverage, 1920, 1080);
+  free(coverage);
+  return ink;
+}
+
 // The premultiplied colour at frame pixel (x, y) of a whole-frame render.
 static inline simd_float4 PixelAt(const float *pixels, int x, int y) {
   const float *pixel = pixels + ((size_t)y * 1920 + (size_t)x) * 4;

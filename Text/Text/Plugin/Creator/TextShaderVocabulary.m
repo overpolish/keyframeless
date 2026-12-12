@@ -27,6 +27,8 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iInEnd", @"float: seconds when the in motion has finished", @"iInEnd" ],
     @[ @"strokeDistance", @"float strokeDistance(vec2 p): to the pen strokes", @"strokeDistance(" ],
     @[ @"strokeProgress", @"float strokeProgress(vec2 p): 0 to 1 along the strokes", @"strokeProgress(" ],
+    @[ @"strokeWrittenDistance", @"float strokeWrittenDistance(vec2 p, float upTo): distance to the strokes written so far",
+       @"strokeWrittenDistance(" ],
     @[ @"strokeDirection", @"float strokeDirection(vec2 p): the nearest stroke's direction, 0 to pi", @"strokeDirection(" ],
     @[ @"iOutStart", @"float: seconds when the out motion starts", @"iOutStart" ],
     @[ @"random", @"float random(vec2 p): 0 to 1", @"random(" ], @[ @"noise", @"float noise(vec2 p): smooth, 0 to 1", @"noise(" ],

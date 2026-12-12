@@ -94,7 +94,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     [shaders addObject:shader];
     measureText |= [shader textureIndexForName:@"iTextDistance"] != NSNotFound;
     measureSaid |= [shader textureIndexForName:@"iSaidDistance"] != NSNotFound;
-    measureStrokes |= [shader textureIndexForName:@"iTextStroke"] != NSNotFound;
+    measureStrokes |= [shader textureIndexForName:@"iTextStroke"] != NSNotFound ||
+                      [shader textureIndexForName:@"iTextStrokeSegments"] != NSNotFound;
   }
   TextInputs *inputs = nil;
   BOOL fresh = NO;
@@ -150,7 +151,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                        @"iTextWords" : inputs.words,
                        @"iTextDistance" : inputs.textField,
                        @"iSaidDistance" : inputs.saidField,
-                       @"iTextStroke" : inputs.strokeField
+                       @"iTextStroke" : inputs.strokeField,
+                       @"iTextStrokeSegments" : inputs.strokeSegments
                      },
                      sampler);
       [encoder endEncoding];

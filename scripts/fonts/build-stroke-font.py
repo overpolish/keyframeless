@@ -65,21 +65,11 @@ def strokes(path):
 CORNER_DEGREES, SAMPLE_UNITS = 90, 6
 
 
-def between(a, b, t):
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-
-
-def catmull_rom(p0, p1, p2, p3, t):
-    """The point at t of the centripetal Catmull-Rom curve from p1 to p2."""
-    t1 = math.dist(p0, p1) ** 0.5
-    t2 = t1 + math.dist(p1, p2) ** 0.5
-    t3 = t2 + math.dist(p2, p3) ** 0.5
-    if t1 < 1e-9 or t2 - t1 < 1e-9 or t3 - t2 < 1e-9:
-        return between(p1, p2, t)
-    s = t1 + (t2 - t1) * t
-    a1, a2, a3 = between(p0, p1, s / t1), between(p1, p2, (s - t1) / (t2 - t1)), between(p2, p3, (s - t2) / (t3 - t2))
-    b1, b2 = between(a1, a2, s / t2), between(a2, a3, (s - t1) / (t3 - t1))
-    return between(b1, b2, (s - t1) / (t2 - t1))
+def b_spline(q0, q1, q2, q3, t):
+    """The point at t of the uniform cubic B-spline span over q0 to q3."""
+    u = 1 - t
+    weights = (u * u * u, 3 * t ** 3 - 6 * t * t + 4, -3 * t ** 3 + 3 * t * t + 3 * t + 1, t ** 3)
+    return tuple(sum(w * q[axis] for w, q in zip(weights, (q0, q1, q2, q3))) / 6 for axis in (0, 1))
 
 
 def turns_back(a, b, c):
@@ -88,7 +78,7 @@ def turns_back(a, b, c):
 
 
 def smoothed(points):
-    """The stroke drawn as smooth curves between its corners, as Text draws it
+    """The stroke drawn as B-splines between its corners, as Text draws it
     (TextStrokeSmoothed in Look/TextStrokeFont.m)."""
     unique = []
     for point in points:
@@ -101,11 +91,13 @@ def smoothed(points):
         end = start + 1
         while end + 1 < len(unique) and not turns_back(unique[end - 1], unique[end], unique[end + 1]):
             end += 1
-        for i in range(start, end):
-            before = unique[i - 1] if i > start else between(unique[i + 1], unique[i], 2)
-            after = unique[i + 2] if i + 1 < end else between(unique[i], unique[i + 1], 2)
-            steps = int(min(32, max(1, math.ceil(math.dist(unique[i], unique[i + 1]) / SAMPLE_UNITS))))
-            smooth += [catmull_rom(before, unique[i], unique[i + 1], after, step / steps) for step in range(1, steps + 1)]
+        piece = unique[start:end + 1]
+        control = [piece[0]] * 2 + piece + [piece[-1]] * 2
+        for span in range(len(control) - 3):
+            q0, q1, q2, q3 = control[span:span + 4]
+            reach = max(math.dist(q0, q1), math.dist(q1, q2), math.dist(q2, q3))
+            steps = int(min(32, max(1, math.ceil(reach / SAMPLE_UNITS))))
+            smooth += [b_spline(q0, q1, q2, q3, step / steps) for step in range(1, steps + 1)]
         start = end
     return smooth
 

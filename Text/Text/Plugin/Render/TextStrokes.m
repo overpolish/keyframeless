@@ -10,9 +10,11 @@
 #import "TextRaster.h"
 #import "TextStrokeFont.h"
 
-// How wide the strokes are drawn, in the host's pixels: thin, as a distance
-// field measured from them gives each layer its own pen width.
-static const CGFloat TextStrokeCoverageWidth = 1.5, TextStrokeProgressWidth = 2.5;
+// How wide the strokes are drawn, in the host's pixels: thin, as the layers
+// measure their own pen width from the segments themselves. The segment
+// numbers are drawn a little wider, without antialiasing, so every pixel the
+// distance field may take as a stroke has one.
+static const CGFloat TextStrokeCoverageWidth = 1.5, TextStrokeNearestWidth = 2.5;
 
 // Every stroke of the text in frame space, in the order a pen draws them.
 static NSArray<NSData *> *TextPosedStrokes(TextScene *scene) {
@@ -38,39 +40,50 @@ static NSArray<NSData *> *TextPosedStrokes(TextScene *scene) {
   return strokes;
 }
 
-static CGFloat TextStrokeLength(NSData *stroke) {
-  const CGPoint *points = stroke.bytes;
-  CGFloat length = 0;
-  for (NSUInteger i = 1; i < stroke.length / sizeof(CGPoint); ++i)
-    length += hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-  return length;
-}
-
 BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                          uint16_t *progress, uint16_t *direction) {
+                          uint16_t *earliest, uint16_t *latest, NSData *_Nullable *_Nonnull segments) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
+  *segments = [NSData data];
   if (!width || !height || frame.width <= 0 || frame.height <= 0) return NO;
   memset(coverage, 0, width * height);
-  memset(progress, 0, width * height * sizeof(uint16_t));
-  memset(direction, 0, width * height * sizeof(uint16_t));
+  memset(earliest, 0, width * height * sizeof(uint16_t));
+  memset(latest, 0, width * height * sizeof(uint16_t));
   NSArray<NSData *> *strokes = scene ? TextPosedStrokes(scene) : @[];
+  NSMutableData *table = [NSMutableData data];
   CGFloat total = 0;
-  for (NSData *stroke in strokes) total += TextStrokeLength(stroke);
+  for (NSData *stroke in strokes) {
+    const CGPoint *points = stroke.bytes;
+    for (NSUInteger i = 1; i < stroke.length / sizeof(CGPoint) && table.length / sizeof(TextStrokeSegment) < TextStrokeSegmentLimit;
+         ++i) {
+      CGFloat length = hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+      TextStrokeSegment segment = {
+          {(float)points[i - 1].x, (float)points[i - 1].y}, {(float)points[i].x, (float)points[i].y}, (float)total, (float)length, {0, 0}};
+      [table appendBytes:&segment length:sizeof segment];
+      total += length;
+    }
+  }
   if (total <= 0) return YES;
+  NSUInteger count = table.length / sizeof(TextStrokeSegment);
+  TextStrokeSegment *segment = table.mutableBytes;
+  for (NSUInteger i = 0; i < count; ++i) {
+    segment[i].start /= (float)total;
+    segment[i].length /= (float)total;
+  }
+  *segments = table;
   CGAffineTransform toRegion = TextFrameToRegion(frame, image, region, height);
   CGFloat pixel = CGRectGetWidth(image) / frame.width;
 
   CGContextRef thin = CGBitmapContextCreate(coverage, width, height, 8, width, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
   CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
-  CGContextRef along = CGBitmapContextCreate(progress, width, height, 16, width * 2, gray,
+  CGContextRef first = CGBitmapContextCreate(earliest, width, height, 16, width * 2, gray,
                                              (CGBitmapInfo)kCGImageAlphaNone | kCGBitmapByteOrder16Little);
-  CGContextRef heading = CGBitmapContextCreate(direction, width, height, 16, width * 2, gray,
-                                               (CGBitmapInfo)kCGImageAlphaNone | kCGBitmapByteOrder16Little);
+  CGContextRef last = CGBitmapContextCreate(latest, width, height, 16, width * 2, gray,
+                                            (CGBitmapInfo)kCGImageAlphaNone | kCGBitmapByteOrder16Little);
   CGColorSpaceRelease(gray);
-  if (!thin || !along || !heading) {
+  if (!thin || !first || !last) {
     if (thin) CGContextRelease(thin);
-    if (along) CGContextRelease(along);
-    if (heading) CGContextRelease(heading);
+    if (first) CGContextRelease(first);
+    if (last) CGContextRelease(last);
     return NO;
   }
   CGContextConcatCTM(thin, toRegion);
@@ -78,47 +91,31 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
   CGContextSetLineJoin(thin, kCGLineJoinRound);
   CGContextSetLineWidth(thin, TextStrokeCoverageWidth / pixel);
   CGContextSetGrayStrokeColor(thin, 1, 1);
-  CGContextConcatCTM(along, toRegion);
-  CGContextSetShouldAntialias(along, NO);
-  CGContextSetBlendMode(along, kCGBlendModeCopy);
-  CGContextSetLineCap(along, kCGLineCapRound);
-  CGContextSetLineWidth(along, TextStrokeProgressWidth / pixel);
-  CGContextConcatCTM(heading, toRegion);
-  CGContextSetShouldAntialias(heading, NO);
-  CGContextSetBlendMode(heading, kCGBlendModeCopy);
-  CGContextSetLineCap(heading, kCGLineCapRound);
-  CGContextSetLineWidth(heading, TextStrokeProgressWidth / pixel);
-
-  // Where each segment starts along the whole, so segments can be drawn last
-  // first: copying over, the first to reach a pixel is the one kept.
-  NSMutableArray<NSNumber *> *starts = [NSMutableArray array];
-  CGFloat travelled = 0;
-  for (NSData *stroke in strokes) {
-    const CGPoint *points = stroke.bytes;
-    NSUInteger count = stroke.length / sizeof(CGPoint);
-    CGContextAddLines(thin, points, count);
-    for (NSUInteger i = 1; i < count; ++i) {
-      [starts addObject:@(travelled)];
-      travelled += hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-    }
+  CGContextRef planes[] = {first, last};
+  for (int plane = 0; plane < 2; ++plane) {
+    CGContextRef numbers = planes[plane];
+    CGContextConcatCTM(numbers, toRegion);
+    CGContextSetShouldAntialias(numbers, NO);
+    CGContextSetBlendMode(numbers, kCGBlendModeCopy);
+    CGContextSetLineCap(numbers, kCGLineCapRound);
+    CGContextSetLineWidth(numbers, TextStrokeNearestWidth / pixel);
+  }
+  for (NSUInteger i = 0; i < count; ++i) {
+    CGContextMoveToPoint(thin, segment[i].from.x, segment[i].from.y);
+    CGContextAddLineToPoint(thin, segment[i].to.x, segment[i].to.y);
   }
   CGContextStrokePath(thin);
-  NSUInteger segment = starts.count;
-  for (NSData *stroke in strokes.reverseObjectEnumerator) {
-    const CGPoint *points = stroke.bytes;
-    for (NSUInteger i = stroke.length / sizeof(CGPoint) - 1; i >= 1; --i) {
-      CGFloat value = starts[--segment].doubleValue / total;
-      CGContextSetGrayStrokeColor(along, MAX(value, 1.0 / 65535), 1);
-      CGContextStrokeLineSegments(along, (CGPoint[]){points[i - 1], points[i]}, 2);
-      // Which way the segment runs, in frame space, a half turn being the
-      // same line.
-      CGFloat angle = atan2(points[i].y - points[i - 1].y, points[i].x - points[i - 1].x);
-      CGContextSetGrayStrokeColor(heading, fmod(angle + 2 * M_PI, M_PI) / M_PI, 1);
-      CGContextStrokeLineSegments(heading, (CGPoint[]){points[i - 1], points[i]}, 2);
-    }
+  // Copying over, one plane keeps where strokes cross the segment the pen
+  // reaches first and the other the one it reaches last.
+  for (NSUInteger i = 0; i < count; ++i) {
+    NSUInteger back = count - 1 - i;
+    CGContextSetGrayStrokeColor(first, (CGFloat)(back + 1) / 65535, 1);
+    CGContextStrokeLineSegments(first, (CGPoint[]){{segment[back].from.x, segment[back].from.y}, {segment[back].to.x, segment[back].to.y}}, 2);
+    CGContextSetGrayStrokeColor(last, (CGFloat)(i + 1) / 65535, 1);
+    CGContextStrokeLineSegments(last, (CGPoint[]){{segment[i].from.x, segment[i].from.y}, {segment[i].to.x, segment[i].to.y}}, 2);
   }
   CGContextRelease(thin);
-  CGContextRelease(along);
-  CGContextRelease(heading);
+  CGContextRelease(first);
+  CGContextRelease(last);
   return YES;
 }

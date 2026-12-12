@@ -20,9 +20,11 @@ NS_ASSUME_NONNULL_BEGIN
 // sits in frame space, for the shaders to find it.
 @interface TextInputs : NSObject
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
-// How far each pixel is from the text's pen strokes and how far along them
-// the pen is at the nearest (TextStrokes.h), in x and y.
-@property(nonatomic, readonly) id<MTLTexture> strokeField;
+// How far each pixel is from the text's pen strokes, in x and z, and the
+// numbers of the nearest segments, earliest and latest where strokes cross,
+// counting from 1 in 65535ths, in y and w (TextStrokes.h); and the segments,
+// 1024 to a row, two texels each.
+@property(nonatomic, readonly) id<MTLTexture> strokeField, strokeSegments;
 @property(nonatomic, readonly) CGRect frame;
 @end
 

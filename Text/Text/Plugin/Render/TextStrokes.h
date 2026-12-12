@@ -5,22 +5,40 @@
 
 #pragma once
 
+#import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
+#import <simd/simd.h>
+
 #import "TextScene.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
+// One straight piece of a pen stroke, in frame space, two RGBA32Float texels
+// as the shaders read it: where it runs from and to, then where it starts
+// along all the strokes and how much of them it is, both as fractions of
+// their whole length.
+typedef struct {
+  simd_float2 from, to;
+  float start, length;
+  simd_float2 unused;
+} TextStrokeSegment;
+
+// Segments past this many are left out: their numbers must fit two bytes.
+static const NSUInteger TextStrokeSegmentLimit = 65534;
+
 // The pen strokes of `scene`'s text for `region` of a frame rendered as
 // `image`, in the row order of TextRaster.h, for a layer that writes the text
-// as a pen would. `coverage`, a byte a pixel, holds the strokes drawn thin;
-// `progress`, two bytes a pixel, how far along all the strokes the pen is
-// there, in reading order, from 0 where the first stroke starts to 65535 where
-// the last one ends; `direction`, two bytes a pixel, which way the stroke
-// runs there in frame space, from 0 for level through 32768 for upright to
-// 65535 just short of level again. Where strokes cross, the one drawn first
-// is kept, so a crossing shows as soon as the pen first reaches it. Each
-// word's strokes move with it. Glyphs in a family with no stroke font
-// (TextStrokeFont.h) give no strokes. All three are cleared first.
+// as a pen would. `segments` receives every straight piece of the strokes in
+// the order a pen draws them, reading order, each word's moving with it.
+// `coverage`, a byte a pixel, holds the strokes drawn thin, for a distance
+// field to find the nearest stroke from any pixel; `earliest` and `latest`,
+// two bytes a pixel, the number of the segment drawn there, counting from 1,
+// so the shaders can measure the exact distance to it. Where strokes cross,
+// `earliest` keeps the segment the pen reaches first and `latest` the one it
+// reaches last, so a pixel near a crossing measures both strokes. Glyphs in a
+// family with no stroke font (TextStrokeFont.h) give no strokes. All three
+// planes are cleared first.
 BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                          uint16_t *progress, uint16_t *direction);
+                          uint16_t *earliest, uint16_t *latest, NSData *_Nullable *_Nonnull segments);
 
 NS_ASSUME_NONNULL_END

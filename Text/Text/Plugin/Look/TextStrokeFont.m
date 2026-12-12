@@ -8,10 +8,10 @@
 // How many segments a curve in a stroke is drawn with.
 static const int TextStrokeCurveSteps = 8;
 // Single-line fonts store their curves as a few straight segments, which
-// show as corners once drawn wide. Strokes are drawn through their points as
-// smooth curves, sampled every few font units, keeping as corners only the
-// points where the pen turns back by more than this angle, such as the top of
-// an n. scripts/fonts/build-stroke-font.py smooths the same way.
+// show as corners once drawn wide. Strokes are drawn as B-splines over their
+// points, smooth curves sampled every few font units that keep as corners only
+// the points where the pen turns back by more than this angle, such as the top
+// of an n. scripts/fonts/build-stroke-font.py smooths the same way.
 static const double TextStrokeCornerDegrees = 90;
 static const double TextStrokeSampleUnits = 6;
 
@@ -63,21 +63,11 @@ static NSMutableDictionary<NSString *, TextStrokeFont *> *TextStrokeFonts(void) 
     _glyphs[attributes[@"unicode"]] = TextStrokesFromPath(attributes[@"d"]);
 }
 
-static CGPoint TextPointBetween(CGPoint a, CGPoint b, double t) {
-  return CGPointMake(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-}
-
-// The point at t of the centripetal Catmull-Rom curve from p1 to p2, which
-// neither overshoots nor loops where the points are unevenly spaced.
-static CGPoint TextCatmullRom(CGPoint p0, CGPoint p1, CGPoint p2, CGPoint p3, double t) {
-  double t0 = 0, t1 = t0 + sqrt(hypot(p1.x - p0.x, p1.y - p0.y)), t2 = t1 + sqrt(hypot(p2.x - p1.x, p2.y - p1.y));
-  double t3 = t2 + sqrt(hypot(p3.x - p2.x, p3.y - p2.y));
-  if (t1 - t0 < 1e-9 || t2 - t1 < 1e-9 || t3 - t2 < 1e-9) return TextPointBetween(p1, p2, t);
-  double s = t1 + (t2 - t1) * t;
-  CGPoint a1 = TextPointBetween(p0, p1, (s - t0) / (t1 - t0)), a2 = TextPointBetween(p1, p2, (s - t1) / (t2 - t1));
-  CGPoint a3 = TextPointBetween(p2, p3, (s - t2) / (t3 - t2));
-  CGPoint b1 = TextPointBetween(a1, a2, (s - t0) / (t2 - t0)), b2 = TextPointBetween(a2, a3, (s - t1) / (t3 - t1));
-  return TextPointBetween(b1, b2, (s - t1) / (t2 - t1));
+// The point at t of the uniform cubic B-spline span over q0 to q3, whose
+// curvature runs on unbroken from span to span.
+static CGPoint TextBSpline(CGPoint q0, CGPoint q1, CGPoint q2, CGPoint q3, double t) {
+  double u = 1 - t, w0 = u * u * u, w1 = 3 * t * t * t - 6 * t * t + 4, w2 = -3 * t * t * t + 3 * t * t + 3 * t + 1, w3 = t * t * t;
+  return CGPointMake((w0 * q0.x + w1 * q1.x + w2 * q2.x + w3 * q3.x) / 6, (w0 * q0.y + w1 * q1.y + w2 * q2.y + w3 * q3.y) / 6);
 }
 
 static BOOL TextStrokeTurnsBack(CGPoint a, CGPoint b, CGPoint c) {
@@ -100,13 +90,20 @@ static NSData *TextStrokeSmoothed(NSData *stroke) {
   for (NSUInteger from = 0; from + 1 < count;) {
     NSUInteger to = from + 1;
     while (to + 1 < count && !TextStrokeTurnsBack(p[to - 1], p[to], p[to + 1])) ++to;
-    // Each piece runs corner to corner, its ends continued straight on.
-    for (NSUInteger i = from; i < to; ++i) {
-      CGPoint before = i > from ? p[i - 1] : TextPointBetween(p[i + 1], p[i], 2);
-      CGPoint after = i + 1 < to ? p[i + 2] : TextPointBetween(p[i], p[i + 1], 2);
-      int steps = (int)MIN(32.0, MAX(1.0, ceil(hypot(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y) / TextStrokeSampleUnits)));
+    // Each piece is a B-spline from corner to corner, its end points
+    // repeated so it starts and ends on them.
+    NSUInteger pieceCount = to - from + 1;
+    CGPoint (^control)(NSInteger) = ^CGPoint(NSInteger i) {
+      return p[from + (NSUInteger)MIN(MAX(i - 2, (NSInteger)0), (NSInteger)pieceCount - 1)];
+    };
+    for (NSInteger span = 0; span + 3 < (NSInteger)pieceCount + 4; ++span) {
+      CGPoint q0 = control(span), q1 = control(span + 1), q2 = control(span + 2), q3 = control(span + 3);
+      // The end spans repeat their end point, so each span is sampled by its
+      // longest step between control points.
+      double reach = MAX(hypot(q1.x - q0.x, q1.y - q0.y), MAX(hypot(q2.x - q1.x, q2.y - q1.y), hypot(q3.x - q2.x, q3.y - q2.y)));
+      int steps = (int)MIN(32.0, MAX(1.0, ceil(reach / TextStrokeSampleUnits)));
       for (int step = 1; step <= steps; ++step) {
-        CGPoint point = TextCatmullRom(before, p[i], p[i + 1], after, (double)step / steps);
+        CGPoint point = TextBSpline(q0, q1, q2, q3, (double)step / steps);
         [smooth appendBytes:&point length:sizeof point];
       }
     }
