@@ -34,6 +34,8 @@ static const CGFloat TextRowVisibleRows = 2.5;
   __weak KFInspectorClock *_clock;
   ICFadingScrollView *_grid;
   ICSearchField *_search;
+  NSStackView *_noResults;
+  NSTextField *_noResultsLabel;
   NSArray<TextTemplateTile *> *_tiles;
   NSInteger _selectedNumber;
 }
@@ -86,12 +88,37 @@ static const CGFloat TextRowVisibleRows = 2.5;
   _grid.autoresizingMask = NSViewWidthSizable;
   _grid.documentView = [[TextTemplateGrid alloc] initWithFrame:NSZeroRect];
   [self addSubview:_grid];
+  [self addNoResultsOver:_grid.frame];
   [self rebuildTiles];
   [NSNotificationCenter.defaultCenter addObserver:self
                                          selector:@selector(libraryDidChange:)
                                              name:TextTemplateLibraryDidChangeNotification
                                            object:nil];
   return self;
+}
+
+// Shown in the grid's place when a search matches nothing.
+- (void)addNoResultsOver:(NSRect)frame {
+  NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:18
+                                                                                     weight:NSFontWeightRegular];
+  NSImageView *icon = [NSImageView imageViewWithImage:[[NSImage imageWithSystemSymbolName:@"magnifyingglass"
+                                                                 accessibilityDescription:nil]
+                                                          imageWithSymbolConfiguration:size]];
+  icon.contentTintColor = ICInspectorTokens.labelColor;
+  _noResultsLabel = [NSTextField labelWithString:@""];
+  _noResultsLabel.font = ICInspectorTokens.labelFont;
+  _noResultsLabel.textColor = ICInspectorTokens.labelColor;
+  _noResultsLabel.alignment = NSTextAlignmentCenter;
+  _noResultsLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+  _noResults = [[NSStackView alloc] initWithFrame:frame];
+  _noResults.orientation = NSUserInterfaceLayoutOrientationVertical;
+  [_noResults setViews:@[ icon, _noResultsLabel ] inGravity:NSStackViewGravityCenter];
+  _noResults.spacing = 6;
+  _noResults.alignment = NSLayoutAttributeCenterX;
+  _noResults.frame = frame;
+  _noResults.autoresizingMask = NSViewWidthSizable;
+  _noResults.hidden = YES;
+  [self addSubview:_noResults];
 }
 
 - (void)dealloc {
@@ -132,6 +159,9 @@ static const CGFloat TextRowVisibleRows = 2.5;
                             TextTemplateTileSize.height);
     ++shown;
   }
+  _noResults.hidden = shown > 0 || !_tiles.count;
+  NSString *shownQuery = [query stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+  _noResultsLabel.stringValue = [NSString stringWithFormat:@"No templates match “%@”", shownQuery];
   NSUInteger rows = (shown + columns - 1) / columns;
   CGFloat height = rows ? rows * TextTemplateTileSize.height + (rows - 1) * TextRowTileGap : 0;
   _grid.documentView.frameSize = NSMakeSize(width, height);
