@@ -46,11 +46,15 @@ static const CGFloat TextRowVisibleRows = 2.5;
   _clock = clock;
   self.autoresizingMask = NSViewWidthSizable;
 
+  // The header's label, search and button share its line's middle, where the
+  // inspector's own rows centre their labels.
+  CGFloat middle = height - TextRowHeaderHeight + ICInspectorLabelY + ICInspectorTextHeight / 2;
   NSTextField *title = [NSTextField labelWithString:@"Template"];
   title.font = ICInspectorTokens.labelFont;
   title.textColor = ICInspectorTokens.labelColor;
-  title.frame = NSMakeRect(ICInspectorLabelInset, height - TextRowHeaderHeight + ICInspectorLabelY, 120,
-                           ICInspectorTextHeight);
+  [title sizeToFit];
+  title.frame = NSMakeRect(ICInspectorLabelInset, round(middle - NSHeight(title.frame) / 2), NSWidth(title.frame),
+                           NSHeight(title.frame));
   title.autoresizingMask = NSViewMinYMargin;
   [self addSubview:title];
 
@@ -59,18 +63,20 @@ static const CGFloat TextRowVisibleRows = 2.5;
   creator.bezelStyle = NSBezelStyleRounded;
   creator.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
   [creator sizeToFit];
-  creator.frame = NSMakeRect(320 - NSWidth(creator.frame) - 8, height - TextRowHeaderHeight + 1,
+  creator.frame = NSMakeRect(320 - NSWidth(creator.frame) - 8, round(middle - NSHeight(creator.frame) / 2),
                              NSWidth(creator.frame), NSHeight(creator.frame));
   creator.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
   [self addSubview:creator];
 
   // The search shares the header line, between the label and the button, so
   // the row's height stays what the host was first told.
-  CGFloat searchX = ICInspectorLabelColumnWidth(320, 180);
-  _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(searchX, height - TextRowHeaderHeight + 2,
-                                                            NSMinX(creator.frame) - 8 - searchX, 20)];
+  CGFloat searchX = NSMaxX(title.frame) + 10;
+  _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
   _search.controlSize = NSControlSizeSmall;
   _search.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+  [_search sizeToFit];
+  _search.frame = NSMakeRect(searchX, round(middle - NSHeight(_search.frame) / 2), NSMinX(creator.frame) - 8 - searchX,
+                             NSHeight(_search.frame));
   _search.placeholderString = @"Search";
   _search.delegate = self;
   _search.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
