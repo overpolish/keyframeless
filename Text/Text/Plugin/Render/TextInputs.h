@@ -20,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 // sits in frame space, for the shaders to find it.
 @interface TextInputs : NSObject
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
+// How far each pixel is from the text's pen strokes and how far along them
+// the pen is at the nearest (TextStrokes.h), in x and y.
+@property(nonatomic, readonly) id<MTLTexture> strokeField;
 @property(nonatomic, readonly) CGRect frame;
 @end
 
@@ -37,11 +40,11 @@ NS_ASSUME_NONNULL_BEGIN
 // cannot make room.
 //
 // Only the distance fields some layer reads are measured, `measureText` for
-// the glyphs' and `measureSaid` for the said word's; one not measured is a
-// single empty pixel.
+// the glyphs', `measureSaid` for the said word's and `measureStrokes` for the
+// pen strokes'; one not measured is a single empty pixel.
 TextInputs *_Nullable TextInputsFor(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile,
                                     RSMetal *metal, id<MTLCommandBuffer> commands, BOOL measureText,
-                                    BOOL measureSaid, BOOL *fresh);
+                                    BOOL measureSaid, BOOL measureStrokes, BOOL *fresh);
 void TextInputsKeep(TextInputs *inputs);
 
 // Notes that a frame was drawn on `metal`. Once nothing has been drawn for a

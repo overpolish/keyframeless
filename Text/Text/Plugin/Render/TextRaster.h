@@ -26,4 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL TextRasterizeInputs(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
                          uint8_t *opacity, uint8_t *words);
 
+// The transform from frame space to a bitmap of `region`, `height` rows tall,
+// whose first stored row is the region's bottom edge, as FxPlug textures are.
+CGAffineTransform TextFrameToRegion(CGSize frame, CGRect image, CGRect region, size_t height);
+
 NS_ASSUME_NONNULL_END

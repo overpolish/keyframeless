@@ -5,6 +5,8 @@
 
 #import "TextFonts.h"
 
+#import "TextStrokeFont.h"
+
 #import <CoreText/CoreText.h>
 
 @interface TextFontsBundleMarker : NSObject
@@ -23,6 +25,8 @@ void TextRegisterFontsInDirectory(NSURL *directory) {
   }
   // A font already registered fails harmlessly, so registering twice is safe.
   for (NSURL *font in fonts) CTFontManagerRegisterFontsForURL((__bridge CFURLRef)font, kCTFontManagerScopeProcess, NULL);
+  // Single-line fonts beside them give their families pen strokes.
+  TextRegisterStrokeFontsInDirectory(directory);
 }
 
 void TextRegisterBundledFonts(void) {

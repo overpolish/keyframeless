@@ -9,6 +9,7 @@
 
 #import "TextChain.h"
 #import "TextRaster.h"
+#import "TextStrokes.h"
 
 // How much memory kept inputs may take while titles play: a frame of many
 // large titles at 4K fits, and it all goes once nothing has drawn for a few
@@ -19,7 +20,7 @@ static const NSUInteger TextInputsBudget = 512u << 20;
 static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 
 @interface TextInputs ()
-@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField;
+@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField, strokeField;
 @property(nonatomic) CGRect frame;
 @property(nonatomic, copy) NSData *key;
 @property(nonatomic) NSUInteger cost;
@@ -79,7 +80,8 @@ static CGRect TextInputRegion(TextScene *scene, CGSize frame, CGRect image, CGRe
 }
 
 TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                          id<MTLCommandBuffer> commands, BOOL measureText, BOOL measureSaid, BOOL *fresh) {
+                          id<MTLCommandBuffer> commands, BOOL measureText, BOOL measureSaid, BOOL measureStrokes,
+                          BOOL *fresh) {
   *fresh = NO;
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
   CGFloat reach = scene ? (TextInputReach + scene.state.look.outlineWidth) * scene.em : 0;
@@ -87,7 +89,7 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   NSMutableData *key = scene ? [scene.inputKey mutableCopy] : [NSMutableData data];
   const double placed[] = {frame.width, frame.height, image.origin.x, image.origin.y, image.size.width, image.size.height,
                            region.origin.x, region.origin.y, region.size.width, region.size.height, reach,
-                           measureText, measureSaid};
+                           measureText, measureSaid, measureStrokes};
   [key appendBytes:placed length:sizeof placed];
   TextInputs *kept = [TextInputsKept() objectForKey:key];
   if (kept) return kept;
@@ -112,7 +114,9 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.opacity = TextUploaded(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.words = TextUploaded(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
   BOOL said = measureSaid && scene && scene.said.word != NSNotFound;
-  id<MTLTexture> unmeasured = (!measureText || !said) ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1] : nil;
+  id<MTLTexture> unmeasured = (!measureText || !said || !measureStrokes)
+                                  ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1]
+                                  : nil;
   inputs.textField = measureText ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
   inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
   float reachPixels = (float)(reach * scaleX);
@@ -122,9 +126,23 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
       (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
                                       inputs.saidField)))
     return nil;
+  inputs.strokeField = unmeasured;
+  if (measureStrokes && !CGRectIsNull(region)) {
+    // The strokes drawn thin, measured like the glyphs, with how far along
+    // them the pen is carried to every pixel from the nearest stroke.
+    NSMutableData *thin = [NSMutableData dataWithLength:width * height];
+    NSMutableData *along = [NSMutableData dataWithLength:width * height * sizeof(uint16_t)];
+    if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, along.mutableBytes)) return nil;
+    id<MTLTexture> coverage = TextUploaded(device, thin.bytes, width, height, MTLPixelFormatR8Unorm, 1);
+    id<MTLTexture> progress = TextUploaded(device, along.bytes, width, height, MTLPixelFormatR16Unorm, 2);
+    inputs.strokeField = [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+    if (!coverage || !progress || !inputs.strokeField ||
+        !RSEncodeDistanceField(metal, commands, coverage, progress, (simd_uint2){0, 0}, reachPixels, inputs.strokeField))
+      return nil;
+  }
   if ([TextInputsSeen() objectForKey:key]) {
     inputs.key = key;
-    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0));
+    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0) + (measureStrokes ? 8 : 0));
   } else {
     [TextInputsSeen() setObject:NSNull.null forKey:key];
   }

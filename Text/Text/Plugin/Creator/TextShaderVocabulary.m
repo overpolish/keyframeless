@@ -25,6 +25,8 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iChannel0", @"sampler2D: the layers below", @"iChannel0" ], @[ @"below", @"vec4 below(vec2 p)", @"below(" ],
     @[ @"textWord", @"int textWord(vec2 p): -1 between words", @"textWord(" ], @[ @"iWordCount", @"int: how many words", @"iWordCount" ],
     @[ @"iInEnd", @"float: seconds when the in motion has finished", @"iInEnd" ],
+    @[ @"strokeDistance", @"float strokeDistance(vec2 p): to the pen strokes", @"strokeDistance(" ],
+    @[ @"strokeProgress", @"float strokeProgress(vec2 p): 0 to 1 along the strokes", @"strokeProgress(" ],
     @[ @"iOutStart", @"float: seconds when the out motion starts", @"iOutStart" ],
     @[ @"random", @"float random(vec2 p): 0 to 1", @"random(" ], @[ @"noise", @"float noise(vec2 p): smooth, 0 to 1", @"noise(" ],
     @[ @"textMasks", @"vec4 textMasks(vec2 p): all, accent, said, before", @"textMasks(" ],

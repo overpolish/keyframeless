@@ -12,17 +12,21 @@ static CGContextRef TextPlaneContext(CGSize frame, CGRect image, CGRect region, 
   memset(plane, 0, width * height);
   CGContextRef context = CGBitmapContextCreate(plane, width, height, 8, width, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
   if (!context) return NULL;
-  // A bitmap context stores its top row first, but FxPlug textures start at the
-  // region's bottom edge (docs/host/coordinates.md). Flipping the CTM makes the
-  // first stored row the bottom one while glyphs stay upright in pixel space.
-  CGContextTranslateCTM(context, 0, height);
-  CGContextScaleCTM(context, 1, -1);
-  // Frame space starts at the image's bottom-left corner and reaches its
-  // top-right one whatever resolution the host renders at.
-  CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(region), CGRectGetMinY(image) - CGRectGetMinY(region));
-  CGContextScaleCTM(context, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
+  CGContextConcatCTM(context, TextFrameToRegion(frame, image, region, height));
   CGContextSetTextDrawingMode(context, kCGTextFill);
   return context;
+}
+
+CGAffineTransform TextFrameToRegion(CGSize frame, CGRect image, CGRect region, size_t height) {
+  // A bitmap context stores its top row first, but FxPlug textures start at the
+  // region's bottom edge (docs/host/coordinates.md). Flipping makes the first
+  // stored row the bottom one while glyphs stay upright in pixel space.
+  CGAffineTransform transform = CGAffineTransformMake(1, 0, 0, -1, 0, (CGFloat)height);
+  // Frame space starts at the image's bottom-left corner and reaches its
+  // top-right one whatever resolution the host renders at.
+  transform = CGAffineTransformTranslate(transform, CGRectGetMinX(image) - CGRectGetMinX(region),
+                                         CGRectGetMinY(image) - CGRectGetMinY(region));
+  return CGAffineTransformScale(transform, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
 }
 
 // Draws one class of glyphs into a one-byte plane, recording how much of each

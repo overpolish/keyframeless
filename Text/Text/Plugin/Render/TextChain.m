@@ -88,16 +88,17 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   commands.label = @"Text Render";
   // Shapes are measured only for the layers that read them.
   NSMutableArray<SSShader *> *shaders = [NSMutableArray array];
-  BOOL measureText = NO, measureSaid = NO;
+  BOOL measureText = NO, measureSaid = NO, measureStrokes = NO;
   for (TextLayer *layer in scene.state.look.layers) {
     SSShader *shader = SSTranspile(layer.source, TextShaderHost.host);
     [shaders addObject:shader];
     measureText |= [shader textureIndexForName:@"iTextDistance"] != NSNotFound;
     measureSaid |= [shader textureIndexForName:@"iSaidDistance"] != NSNotFound;
+    measureStrokes |= [shader textureIndexForName:@"iTextStroke"] != NSNotFound;
   }
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, measureText, measureSaid, &fresh))) {
+  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, measureText, measureSaid, measureStrokes, &fresh))) {
     if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
     return NO;
   }
@@ -148,7 +149,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                        @"iTextOpacity" : inputs.opacity,
                        @"iTextWords" : inputs.words,
                        @"iTextDistance" : inputs.textField,
-                       @"iSaidDistance" : inputs.saidField
+                       @"iSaidDistance" : inputs.saidField,
+                       @"iTextStroke" : inputs.strokeField
                      },
                      sampler);
       [encoder endEncoding];

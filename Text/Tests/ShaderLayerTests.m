@@ -3,8 +3,11 @@
 // controls arrive where the host says, a broken one is passed over, and
 // what a built-in draws around a glyph fades with its word.
 #import "SceneSupport.h"
+#import "TextFonts.h"
 #import "TextInputs.h"
 #import "TextLookJSON.h"
+#import "TextStrokeFont.h"
+#import "TextStrokes.h"
 
 static TextScene *LayersScene(NSString *text, NSArray *layers, TextTiming timing) {
   NSDictionary *json = @{@"layers" : layers};
@@ -183,7 +186,7 @@ static void testStillFramesShareTheirInputs(void) {
   TextInputs *(^draw)(double) = ^TextInputs *(double elapsed) {
     BOOL drawnFresh = NO;
     id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
-    TextInputs *inputs = TextInputsFor(at(elapsed), Frame.size, Frame, Frame, metal, commands, YES, NO, &drawnFresh);
+    TextInputs *inputs = TextInputsFor(at(elapsed), Frame.size, Frame, Frame, metal, commands, YES, NO, NO, &drawnFresh);
     assert(inputs && drawnFresh);
     [commands commit];
     [commands waitUntilCompleted];
@@ -192,9 +195,9 @@ static void testStillFramesShareTheirInputs(void) {
   };
   TextInputs *once = draw(2), *first = draw(2.2);
   assert(once != first);
-  TextInputs *later = TextInputsFor(at(3), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, &fresh);
+  TextInputs *later = TextInputsFor(at(3), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, NO, &fresh);
   assert(later == first && !fresh);
-  TextInputs *moving = TextInputsFor(at(0.1), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, &fresh);
+  TextInputs *moving = TextInputsFor(at(0.1), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, NO, &fresh);
   assert(moving != first && fresh);
   // The first two renders of a text not seen before draw its inputs, keeping
   // them the second time; the third uses the kept ones, and all give the same
@@ -232,10 +235,10 @@ static void testIdleReleasesKeptInputs(void) {
   free(Render(scene, Frame, Frame));
   RSMetal *metal = TestMetal();
   BOOL fresh = YES;
-  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, &fresh);
+  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, NO, &fresh);
   assert(!fresh);
   sleep(8);
-  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, &fresh);
+  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, NO, &fresh);
   assert(fresh);
 }
 
@@ -257,6 +260,43 @@ static void testWritingRevealsInReadingOrder(void) {
   assert(Near(at((TextTiming){0.4, 4, {NO, YES}}).right, whole.right, 1));
 }
 
+// EMS Allure's strokes register under its family, beside the font built
+// from them; drawn for a title, the pen's
+// progress runs left to right through the text; the Pen layer writes the
+// strokes in that order, whole on a still, and a font without strokes gives
+// nothing to draw.
+static void testPenWritesAlongTheStrokes(void) {
+  TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
+  TextStrokeFont *strokes = [TextStrokeFont strokeFontForFamily:@"EMS Allure"];
+  assert(strokes && strokes.unitsPerEm == 1000 && [strokes strokesForCharacter:@"a"].count >= 1);
+  assert([strokes strokesForCharacter:@"a"].firstObject.length >= 2 * sizeof(CGPoint) && ![TextStrokeFont strokeFontForFamily:@"Helvetica"]);
+  TextScene *(^scene)(NSString *, TextTiming) = ^TextScene *(NSString *font, TextTiming timing) {
+    NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"pen", @"values" : @{@"uWriteTime" : @1}} ]};
+    return [TextScene sceneWithState:MakeState(@"Hello there", MakeStyle(font, 200), At(Centre), [TextLook lookWithJSONObject:json], timing)
+                               frame:Frame.size];
+  };
+  TextScene *still = scene(@"EMSAllure-Regular", TextTimingStill);
+  // The region is in the host's pixels, where the frame starts at Frame's corner.
+  CGRect region = CGRectIntegral(CGRectOffset(CGRectInset(still.glyphBounds, -40, -40), CGRectGetMinX(Frame), CGRectGetMinY(Frame)));
+  size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
+  NSMutableData *thin = [NSMutableData dataWithLength:width * height], *along = [NSMutableData dataWithLength:width * height * 2];
+  assert(TextRasterizeStrokes(still, Frame.size, Frame, region, thin.mutableBytes, along.mutableBytes));
+  const uint8_t *covered = thin.bytes;
+  const uint16_t *progress = along.bytes;
+  double left = 0, right = 0;
+  size_t leftCount = 0, rightCount = 0;
+  for (size_t y = 0; y < height; ++y)
+    for (size_t x = 0; x < width; ++x) {
+      if (covered[y * width + x] < 128 || !progress[y * width + x]) continue;
+      if (x < width / 3) left += progress[y * width + x], ++leftCount;
+      if (x > 2 * width / 3) right += progress[y * width + x], ++rightCount;
+    }
+  assert(leftCount && rightCount && left / leftCount < 20000 && right / rightCount > 45000);
+  Ink whole = SceneInk(still), partway = SceneInk(scene(@"EMSAllure-Regular", (TextTiming){0.4, 4, {YES, YES}}));
+  assert(!whole.empty && !partway.empty && Near(partway.left, whole.left, 30) && partway.right < whole.right - 150);
+  assert(SceneInk(scene(@"Helvetica Neue", TextTimingStill)).empty);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -267,6 +307,7 @@ int main(void) {
     testLayersRunNearTheTextUnlessWholeFrame();
     testIdleReleasesKeptInputs();
     testWritingRevealsInReadingOrder();
+    testPenWritesAlongTheStrokes();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

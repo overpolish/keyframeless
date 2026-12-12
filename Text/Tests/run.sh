@@ -41,11 +41,11 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
-  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextSpeech.m $sources/Look/TextShaderLibrary.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
+  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextSpeech.m $sources/Look/TextShaderLibrary.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m $sources/Look/TextStrokeFont.m"
 layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m
   $sources/Layout/TextArrangement.m"
 render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $sources/Render/TextRaster.m
-  $sources/Render/TextShaderHost.m $sources/Render/TextChain.m $sources/Render/TextInputs.m
+  $sources/Render/TextShaderHost.m $sources/Render/TextChain.m $sources/Render/TextInputs.m $sources/Render/TextStrokes.m
   $sources/Render/TextPreview.m $render/RSPasses.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 

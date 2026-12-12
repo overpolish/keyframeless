@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "id": "pen",
+  "number": 24,
+  "name": "Pen",
+  "summary": "A hand written in stroke by stroke as a pen draws it, in reading order, fading out at the end.",
+  "style": {
+    "font": "EMSAllure-Regular",
+    "textColor": "#ffffff",
+    "layers": [
+      {
+        "shader": "pen"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [],
+        "wordDelayMs": 0
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 300,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

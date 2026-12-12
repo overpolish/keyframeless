@@ -46,6 +46,10 @@ NS_ASSUME_NONNULL_BEGIN
 //   saidDistance(p), saidNearOpacity(p), previousDistance(p), previousNearOpacity(p)
 //                                    how far p is from those shapes (0 inside, far past 2
 //                                    ems), and the opacity of the nearest part
+//   strokeDistance(p), strokeProgress(p)
+//                                    how far p is from the text's pen strokes, for a
+//                                    font with a stroke font, and how far along all of
+//                                    them, 0 to 1 in reading order, the nearest lies
 //   wholeRest(p), saidRest(p)        p moved back to where the text or the said word rests
 //   over(top, under), premultiplied(c), edge(d), boxDistance(p, box, radius), grow(box, by)
 @interface TextShaderHost : NSObject

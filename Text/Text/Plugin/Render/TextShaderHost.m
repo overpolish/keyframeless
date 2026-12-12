@@ -68,6 +68,8 @@ static NSString *const TextPrelude =
      "float saidNearOpacity(vec2 p) { return ssField(iSaidDistance, p).y; }\n"
      "float previousDistance(vec2 p) { return ssField(iSaidDistance, p).z; }\n"
      "float previousNearOpacity(vec2 p) { return ssField(iSaidDistance, p).w; }\n"
+     "float strokeDistance(vec2 p) { return ssField(iTextStroke, p).x; }\n"
+     "float strokeProgress(vec2 p) { return ssField(iTextStroke, p).y; }\n"
      "vec2 ssMove(vec4 m, vec4 t, vec2 p) { return vec2(m.x * p.x + m.z * p.y + t.x, m.y * p.x + m.w * p.y + t.y); }\n"
      "vec2 wholeRest(vec2 p) { return ssMove(ssLanes[11], ssLanes[12], p); }\n"
      "vec2 saidRest(vec2 p) { return ssMove(ssLanes[13], ssLanes[14], p); }\n"
@@ -88,7 +90,8 @@ static NSString *const TextPrelude =
     host = [[SSHost alloc] initWithUniformCount:TextHostLaneCount
                                    declarations:TextPrelude
                                        textures:@[
-                                         @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance"
+                                         @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance",
+                                         @"iTextStroke"
                                        ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });

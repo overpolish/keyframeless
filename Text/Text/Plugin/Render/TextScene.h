@@ -54,6 +54,8 @@ typedef struct {
 // Whether every word shows at full opacity, so what shows of the glyphs is
 // their whole shape.
 @property(nonatomic, readonly) BOOL wordsShowWhole;
+// Word `index`'s pose as a transform of frame space; none for NSNotFound.
+- (CGAffineTransform)transformOfWord:(NSUInteger)index;
 // Draws the `which` glyphs of the `pick` words into `context`, whose
 // transform maps frame space to its pixels, in its current text drawing mode:
 // each word in its pose and at its opacity, or with `shape` at full strength,

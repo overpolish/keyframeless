@@ -82,4 +82,34 @@
   }
 }
 
+- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger, NSString *, CTFontRef, CGPoint))block {
+  NSArray<TextWord *> *words = self.words;
+  NSMutableData *map = [self wordIndexOfCharacters:words];
+  const NSUInteger *wordOf = map.bytes;
+  NSString *text = self.text;
+  NSUInteger length = text.length;
+  for (TextLine *line in self.lines) {
+    for (id runObject in (__bridge NSArray *)CTLineGetGlyphRuns(line.line)) {
+      CTRunRef run = (__bridge CTRunRef)runObject;
+      CFIndex count = CTRunGetGlyphCount(run);
+      CTFontRef font = (__bridge CTFontRef)[(__bridge NSDictionary *)CTRunGetAttributes(run)
+          objectForKey:(__bridge NSString *)kCTFontAttributeName];
+      if (!count || !font) continue;
+      NSMutableData *positions = [NSMutableData dataWithLength:(NSUInteger)count * sizeof(CGPoint)];
+      NSMutableData *indices = [NSMutableData dataWithLength:(NSUInteger)count * sizeof(CFIndex)];
+      CTRunGetPositions(run, CFRangeMake(0, 0), positions.mutableBytes);
+      CTRunGetStringIndices(run, CFRangeMake(0, 0), indices.mutableBytes);
+      const CGPoint *position = positions.bytes;
+      const CFIndex *index = indices.bytes;
+      for (CFIndex i = 0; i < count; ++i) {
+        NSUInteger at = (NSUInteger)index[i];
+        if (at >= length) continue;
+        NSString *characters = [text substringWithRange:[text rangeOfComposedCharacterSequenceAtIndex:at]];
+        block(wordOf[at], characters, font,
+              CGPointMake(line.baseline.x + position[i].x, line.baseline.y + position[i].y));
+      }
+    }
+  }
+}
+
 @end

@@ -146,4 +146,9 @@ static CGPoint TextCentre(CGRect rect) {
   return YES;
 }
 
+- (CGAffineTransform)transformOfWord:(NSUInteger)index {
+  if (index == NSNotFound || (index + 1) * sizeof(CGAffineTransform) > _transforms.length) return CGAffineTransformIdentity;
+  return ((const CGAffineTransform *)_transforms.bytes)[index];
+}
+
 @end
