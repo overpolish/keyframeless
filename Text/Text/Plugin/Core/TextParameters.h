@@ -22,6 +22,8 @@
 // - Line Spacing is in frame pixels; Tracking is a percentage of the size.
 // - Look holds the rest of the style as JSON (TextLookJSON.h), and Template
 //   the number of the template it came from, 0 for none.
+// - Word is keyframed by FCPXML with when each word is said: a keyframe as
+//   each word starts, valued its number from 1, 0 for none (TextSpeech.h).
 //
 // Retired IDs stay unused so an old project's value is never read as
 // something else: 3 was a font menu, which crashes FCPXML import and export
@@ -45,6 +47,7 @@ enum {
   TextParameterAnimateIn = 18,
   TextParameterAnimateOut = 19,
   TextParameterTextRow = 20,
+  TextParameterWord = 21,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

@@ -148,6 +148,58 @@ static void testWordsRoundTrip(void) {
   assert([TextLook lookWithJSONString:@"{\"words\": {\"visible\": 99}}"].words.visible == TextWordsVisibleLimit);
 }
 
+// Word timings say the word their last mark names, from the start of a run
+// of marks naming it, nothing before the first mark, at a 0 or past the
+// text's words; each word starts at its first mark, never when none names it.
+static void testWordTimesSayTheMarkedWord(void) {
+  TextWordTimes *times = [TextWordTimes timesWithSeconds:@[ @2.5, @0.2, @0.9, @1.4, @2.0 ] words:@[ @9, @1, @3, @3, @0 ]];
+  assert([times.seconds.firstObject doubleValue] == 0.2 && [times.words.lastObject integerValue] == 9);
+  assert([times saidAt:0.1 count:3].word == NSNotFound);
+  TextSaid first = [times saidAt:0.5 count:3], third = [times saidAt:1.6 count:3];
+  assert(first.word == 0 && Near(first.since, 0.3, 1e-9) && third.word == 2 && Near(third.since, 0.7, 1e-9));
+  assert([times saidAt:2.2 count:3].word == NSNotFound && [times saidAt:2.6 count:3].word == NSNotFound);
+  assert([times startOfWord:2] == 0.9 && isinf([times startOfWord:1]));
+  assert(![TextWordTimes timesWithSeconds:@[] words:@[]]);
+}
+
+// Timed words move the marks and bring words on when their marks say, not at
+// the even pace, and the timings reach the render with the rest of the state.
+static void testTimedWordsDriveTheMarks(void) {
+  TextWordTimes *times = [TextWordTimes timesWithSeconds:@[ @0.1, @0.8 ] words:@[ @1, @3 ]];
+  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\", \"values\": {\"uPadding\": 0.1}}], \"words\": {\"reveal\": true}}";
+  TextState *state = [[TextState alloc] initWithText:@"one two three"
+                                               style:MakeStyle(@"Helvetica Neue", 108)
+                                           placement:At(Centre)
+                                                look:[TextLook lookWithJSONString:pill]
+                                              timing:(TextTiming){1.2, 3, Both}
+                                           wordTimes:times];
+  TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
+  assert(scene.said.word == 2);
+  CGRect box = InkRect(scene), third = scene.layout.words[2].bounds;
+  assert(Near(CGRectGetMinX(box), CGRectGetMinX(third) - 10.8, 2));
+  // The second word is never said, so it never comes on.
+  NSString *reveal = @"{\"words\": {\"reveal\": true}}";
+  TextState *revealed = [[TextState alloc] initWithText:@"one two three"
+                                                  style:MakeStyle(@"Helvetica Neue", 108)
+                                              placement:At(Centre)
+                                                   look:[TextLook lookWithJSONString:reveal]
+                                                 timing:(TextTiming){1.2, 3, Both}
+                                              wordTimes:times];
+  TextScene *shown = [TextScene sceneWithState:revealed frame:Frame.size];
+  uint8_t *coverage = Paint(shown, Frame, Frame);
+  NSArray<TextWord *> *words = shown.layout.words;
+  BOOL second = NO, last = NO;
+  for (int x = (int)CGRectGetMinX(words[1].bounds); x < (int)CGRectGetMaxX(words[1].bounds); ++x)
+    second |= coverage[(int)CGRectGetMidY(words[1].bounds) * 1920 + x] > 0;
+  for (int x = (int)CGRectGetMinX(words[2].bounds); x < (int)CGRectGetMaxX(words[2].bounds); ++x)
+    last |= coverage[(int)CGRectGetMidY(words[2].bounds) * 1920 + x] > 0;
+  free(coverage);
+  assert(!second && last);
+  TextState *carried = [TextState stateWithData:state.data];
+  assert([carried.wordTimes.seconds isEqualToArray:times.seconds] && [carried.wordTimes.words isEqualToArray:times.words]);
+  assert(![TextState stateWithData:[[TextState alloc] initWithText:@"x" style:MakeStyle(@"Helvetica Neue", 10) placement:At(Centre) look:[TextLook plain] timing:TextTimingStill].data].wordTimes);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreSaidEvenly();
@@ -158,6 +210,8 @@ int main(void) {
     testWordGlowsHandOver();
     testRevealedWordsComeAndGo();
     testWordsRoundTrip();
+    testWordTimesSayTheMarkedWord();
+    testTimedWordsDriveTheMarks();
     puts("SpeechTests passed");
   }
   return 0;

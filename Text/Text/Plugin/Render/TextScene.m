@@ -43,10 +43,13 @@ static CGPoint TextCentre(CGRect rect) {
   NSArray<TextWord *> *words = layout.words;
   NSUInteger count = words.count;
   _words = words;
-  // The words are said over the clip up to where its out motion starts.
+  // The words are said when the clip's word timings say, or else one after
+  // another over the clip up to where its out motion starts.
+  TextWordTimes *times = state.wordTimes;
   double span = timing.duration - (timing.play.out ? [motion.out durationForWords:count] : 0);
   if (span <= 0) span = timing.duration;
-  _said = look.followsSpeech ? TextSaidAt(timing.elapsed, count, span) : (TextSaid){NSNotFound, 0};
+  TextSaid said = times ? [times saidAt:timing.elapsed count:count] : TextSaidAt(timing.elapsed, count, span);
+  _said = look.followsSpeech ? said : (TextSaid){NSNotFound, 0};
   TextWords *settings = look.words;
   BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
   NSUInteger visible = timing.duration > 0 ? settings.visible : 0;
@@ -58,7 +61,8 @@ static CGPoint TextCentre(CGRect rect) {
   for (NSUInteger i = 0; i < count; ++i) {
     TextPose pose;
     if (reveal) {
-      pose = [motion wordInPoseAt:timing.elapsed - TextWordSaidAt(i, count, span)];
+      double start = times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
+      pose = [motion wordInPoseAt:timing.elapsed - start];
       TextMotionPlay outOnly = {NO, timing.play.out};
       pose = TextPoseCombined(pose, [motion poseOfWord:i of:count at:timing.elapsed duration:timing.duration play:outOnly]);
     } else {
@@ -66,8 +70,10 @@ static CGPoint TextCentre(CGRect rect) {
     }
     // Showing only the latest words, each goes off as the word `visible`
     // after it is said.
-    if (visible && i + visible < count)
-      pose = TextPoseCombined(pose, [motion wordOutPoseAt:timing.elapsed - TextWordSaidAt(i + visible, count, span)]);
+    if (visible && i + visible < count) {
+      double later = times ? [times startOfWord:i + visible] : TextWordSaidAt(i + visible, count, span);
+      pose = TextPoseCombined(pose, [motion wordOutPoseAt:timing.elapsed - later]);
+    }
     transforms[i] = TextPoseTransform(pose, TextCentre(words[i].bounds), _em);
     alphas[i] = pose.opacity * whole.opacity;
     if (alphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(words[i].bounds, transforms[i]));

@@ -28,6 +28,33 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
   return (TextTiming){elapsed, length, play};
 }
 
+// The Word parameter's keyframes as word timings: each keyframe's time into
+// the clip and the parameter's value there. Only times and values are read,
+// so any interpolation FCPXML gives the keyframes works.
+static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager) {
+  id<FxKeyframeAPI_v3> keyframes = [apiManager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
+  id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+  id<FxTimingAPI_v4> timing = [apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];
+  NSUInteger count = 0;
+  if (!keyframes || !get || !timing || [keyframes keyframeCount:&count forParameter:TextParameterWord andChannel:0] || !count)
+    return nil;
+  CMTime start = kCMTimeInvalid;
+  [timing startTimeForEffect:&start];
+  if (!CMTIME_IS_VALID(start)) return nil;
+  NSMutableArray<NSNumber *> *seconds = [NSMutableArray array], *words = [NSMutableArray array];
+  for (NSUInteger i = 0; i < count; ++i) {
+    FxKeyframe keyframe;
+    FxInitKeyframe(keyframe, 1);
+    double word = 0;
+    if ([keyframes keyframe:&keyframe forParameter:TextParameterWord channel:0 andIndex:i] ||
+        ![get getFloatValue:&word fromParameter:TextParameterWord atTime:keyframe.time])
+      continue;
+    [seconds addObject:@(CMTimeGetSeconds(CMTimeSubtract(keyframe.time, start)))];
+    [words addObject:@(word)];
+  }
+  return [TextWordTimes timesWithSeconds:seconds words:words];
+}
+
 @implementation TextState
 
 + (instancetype)stateFromAPIManager:(id<PROAPIAccessing>)apiManager atTime:(CMTime)time {
@@ -62,7 +89,8 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
                               style:style
                           placement:placement
                                look:[TextLook lookWithJSONString:look]
-                             timing:TextTimingAt(apiManager, time, (TextMotionPlay){animateIn, animateOut})];
+                             timing:TextTimingAt(apiManager, time, (TextMotionPlay){animateIn, animateOut})
+                          wordTimes:TextWordTimesFrom(apiManager)];
 }
 
 // A property list keeps the state readable as fields are added, at a cost
@@ -96,11 +124,16 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
   TextTiming timing = {[plist[@"elapsed"] doubleValue],
                        [plist[@"duration"] doubleValue],
                        {[plist[@"animateIn"] boolValue], [plist[@"animateOut"] boolValue]}};
+  NSArray *seconds = plist[@"wordSeconds"], *words = plist[@"words"];
+  TextWordTimes *wordTimes = [seconds isKindOfClass:NSArray.class] && [words isKindOfClass:NSArray.class]
+                                 ? [TextWordTimes timesWithSeconds:seconds words:words]
+                                 : nil;
   return [[self alloc] initWithText:text
                               style:style
                           placement:placement
                                look:[TextLook lookWithJSONString:look]
-                             timing:timing];
+                             timing:timing
+                          wordTimes:wordTimes];
 }
 
 - (instancetype)initWithText:(NSString *)text
@@ -108,7 +141,17 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
                    placement:(TextPlacement)placement
                         look:(TextLook *)look
                       timing:(TextTiming)timing {
+  return [self initWithText:text style:style placement:placement look:look timing:timing wordTimes:nil];
+}
+
+- (instancetype)initWithText:(NSString *)text
+                       style:(TextStyle *)style
+                   placement:(TextPlacement)placement
+                        look:(TextLook *)look
+                      timing:(TextTiming)timing
+                   wordTimes:(TextWordTimes *)wordTimes {
   if ((self = [super init])) {
+    _wordTimes = wordTimes;
     _markup = [TextMarkup markupWithString:text];
     _text = _markup.plainText;
     _style = style;
@@ -140,7 +183,7 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
 
 - (NSData *)data {
   TextColour colour = self.style.colour;
-  NSDictionary *plist = @{
+  NSMutableDictionary *plist = [@{
     @"text" : self.markup.string,
     @"font" : self.style.fontName,
     @"look" : self.look.JSONString,
@@ -157,7 +200,11 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
     @"duration" : @(self.timing.duration),
     @"animateIn" : @(self.timing.play.in),
     @"animateOut" : @(self.timing.play.out),
-  };
+  } mutableCopy];
+  if (self.wordTimes) {
+    plist[@"wordSeconds"] = self.wordTimes.seconds;
+    plist[@"words"] = self.wordTimes.words;
+  }
   return [NSPropertyListSerialization dataWithPropertyList:plist
                                                     format:NSPropertyListBinaryFormat_v1_0
                                                    options:0

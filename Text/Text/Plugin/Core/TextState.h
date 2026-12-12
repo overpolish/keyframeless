@@ -10,6 +10,7 @@
 #import "TextLayout.h"
 #import "TextLook.h"
 #import "TextMarkup.h"
+#import "TextSpeech.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -36,6 +37,16 @@ static const TextTiming TextTimingStill = {0, 0, {NO, NO}};
                    placement:(TextPlacement)placement
                         look:(TextLook *)look
                       timing:(TextTiming)timing;
+// The same with when each word is said, from the Word parameter's keyframes.
+- (instancetype)initWithText:(NSString *)text
+                       style:(TextStyle *)style
+                   placement:(TextPlacement)placement
+                        look:(TextLook *)look
+                      timing:(TextTiming)timing
+                   wordTimes:(nullable TextWordTimes *)wordTimes;
+// When each word is said, nil when no timings were given and the words are
+// paced evenly instead.
+@property(nonatomic, readonly, nullable) TextWordTimes *wordTimes;
 // The text and the words it accents.
 @property(nonatomic, readonly) TextMarkup *markup;
 // The text without its markup, as typing edits it.

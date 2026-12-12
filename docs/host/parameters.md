@@ -60,3 +60,9 @@ Text now sets `kFxParameterFlag_DONT_REMAP_COLORS` on its hidden Color, keeps ev
 A custom parameter's value is decoded with secure coding through `classesForCustomParameterID:`, and the host asks whichever object it is calling back: the plugin or its on-screen control. Both must return the same classes, or a value written by one fails to decode in the other.
 
 Verified: MagicMove's plugin and on-screen control share one class table for this reason (`MagicMove/MagicMove/Plugin/Core/Plugin.m` on the `magicmove-next` branch). Host versions were not recorded.
+
+## Reading a parameter's keyframes
+
+`FxKeyframeAPI_v3` lists a parameter's keyframes by index, each with its time and segment style but no value; the value comes from reading the parameter at that time. Text reads the hidden Word parameter's keyframes this way in `pluginState`, for word timings set by FCPXML (`Text/Text/Plugin/Core/TextState.m`).
+
+From the SDK: `FxKeyframeAPI.h`, `FxTypes.h`. Unverified: that FCP 13 offers the API to a generator while it asks for plugin state, that keyframes imported from FCPXML onto a hidden parameter are listed, and that their times share the render's clock as `startTimeForEffect:` does.

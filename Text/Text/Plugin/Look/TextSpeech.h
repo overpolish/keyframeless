@@ -24,6 +24,23 @@ typedef struct {
 } TextSaid;
 TextSaid TextSaidAt(double elapsed, NSUInteger count, double span);
 
+// When each word is said, from data such as a transcript's timings: marks
+// at times in seconds into the clip, each the number of the word that starts
+// there, from 1, or 0 for nothing being said. A word repeated in a run of
+// marks keeps saying from the first of them. Marks naming a word the text
+// does not have say nothing.
+@interface TextWordTimes : NSObject
+// Sorted by time; nil with no marks.
++ (nullable instancetype)timesWithSeconds:(NSArray<NSNumber *> *)seconds words:(NSArray<NSNumber *> *)words;
+@property(nonatomic, readonly, copy) NSArray<NSNumber *> *seconds, *words;
+// The word being said `elapsed` seconds in, for a text of `count` words, and
+// how long ago it started; NSNotFound before the first mark and while a mark
+// says nothing.
+- (TextSaid)saidAt:(double)elapsed count:(NSUInteger)count;
+// When word `index` (from 0) is first said, INFINITY when it never is.
+- (double)startOfWord:(NSUInteger)index;
+@end
+
 // How far a mark has moved from the word before to the said word `since`
 // seconds after it was said, from 0 to 1: eased out over `TextSaidSlide`, as
 // Screenwide's underline moves.

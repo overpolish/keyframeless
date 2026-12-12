@@ -130,14 +130,24 @@ static TextTemplate *TextDefaultTemplate(void) {
                                  defaultBlue:colour.blue
                                 defaultAlpha:colour.alpha
                               // Text keeps every colour as sRGB, as templates and the
-                              // Creator write them, and converts to the output's space
-                              // when it renders (Render/TextChain.h).
+                              // Creator write them, and decodes it to linear light when
+                              // it renders (Render/TextChain.h).
                               parameterFlags:hidden | kFxParameterFlag_DONT_REMAP_COLORS] &&
          [creation addPointParameterWithName:@"Position"
                                  parameterID:TextParameterPosition
                                     defaultX:0.5
                                     defaultY:0.5
-                              parameterFlags:hidden];
+                              parameterFlags:hidden] &&
+         // A number so FCPXML can keyframe it with when each word is said.
+         [creation addFloatSliderWithName:@"Word"
+                              parameterID:TextParameterWord
+                             defaultValue:0
+                             parameterMin:0
+                             parameterMax:10000
+                                sliderMin:0
+                                sliderMax:100
+                                    delta:1
+                           parameterFlags:hidden];
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {
