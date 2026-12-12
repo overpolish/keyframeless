@@ -44,4 +44,11 @@ static const NSUInteger TextStrokeSegmentLimit = 65534;
 BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
                           uint16_t *earliest, uint16_t *latest, simd_float2 *owner, NSData *_Nullable *_Nonnull segments);
 
+// Gives every pixel of the glyphs the strokes do not cover, such as the ends
+// and corners of a heavy letter, the owner of the nearest pixel they do,
+// spreading through the glyphs from those, so each part of a letter is
+// written with the stroke it joins. `shape` is TextRaster.h's plane, four
+// bytes a pixel with all the glyphs first, in the same rows as `owner`.
+void TextFillOwners(simd_float2 *owner, const uint8_t *shape, size_t width, size_t height);
+
 NS_ASSUME_NONNULL_END

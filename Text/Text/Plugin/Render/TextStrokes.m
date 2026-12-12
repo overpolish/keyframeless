@@ -154,3 +154,23 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
   TextStampOwners(segment, count, toRegion, width, height, owner);
   return YES;
 }
+
+void TextFillOwners(simd_float2 *owner, const uint8_t *shape, size_t width, size_t height) {
+  NSMutableData *queueData = [NSMutableData dataWithLength:width * height * sizeof(uint32_t)];
+  uint32_t *queue = queueData.mutableBytes;
+  size_t head = 0, tail = 0;
+  for (size_t i = 0; i < width * height; ++i)
+    if (owner[i].x >= 0) queue[tail++] = (uint32_t)i;
+  while (head < tail) {
+    size_t at = queue[head++], x = at % width, y = at / width;
+    for (long dy = -1; dy <= 1; ++dy)
+      for (long dx = -1; dx <= 1; ++dx) {
+        long nx = (long)x + dx, ny = (long)y + dy;
+        if ((!dx && !dy) || nx < 0 || ny < 0 || (size_t)nx >= width || (size_t)ny >= height) continue;
+        size_t next = (size_t)ny * width + (size_t)nx;
+        if (owner[next].x >= 0 || !shape[4 * next]) continue;
+        owner[next] = owner[at];
+        queue[tail++] = (uint32_t)next;
+      }
+  }
+}

@@ -154,6 +154,7 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
     if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, earliest.mutableBytes, latest.mutableBytes,
                               owners.mutableBytes, &segments))
       return nil;
+    TextFillOwners(owners.mutableBytes, shape.bytes, width, height);
     inputs.strokeOwner = TextUploaded(device, owners.bytes, width, height, MTLPixelFormatRG32Float, sizeof(simd_float2));
     NSMutableData *twice = [NSMutableData dataWithLength:pixels * 2], *both = [NSMutableData dataWithLength:pixels * 4];
     const uint8_t *cover = thin.bytes;
