@@ -5,19 +5,8 @@
 
 #import "TextOSC_Private.h"
 
-#import <os/log.h>
-
 #import "TextLookJSON.h"
 #import "TextParameters.h"
-
-// Diagnostics for point drags in the host, while dragging is being checked:
-// `log stream --predicate 'subsystem == "com.keyframeless.Text"'`.
-static os_log_t TextPointLog(void) {
-  static os_log_t log;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ log = os_log_create("com.keyframeless.Text", "points"); });
-  return log;
-}
 
 // A point a layer declares: which layer, which control, and where it sits.
 typedef struct {
@@ -81,7 +70,6 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
                                                  parameter:points[index].parameter
                                                     centre:CGPointMake(CGRectGetMidX(layout.box), CGRectGetMidY(layout.box))
                                                         em:state.style.size];
-  os_log(TextPointLog(), "begin part %ld index %lu begun %d", (long)drag.part, (unsigned long)index, begun);
   return begun;
 }
 
@@ -97,9 +85,7 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
                                               (float)((drag.point.y - press.centre.y) / press.em), 0, 0}
                    forParameter:press.parameter];
   id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-  BOOL wrote = set && [set setStringParameterValue:[press.look lookWithLayers:layers].JSONString toParameter:TextParameterLook];
-  os_log(TextPointLog(), "continue to (%.1f, %.1f) set %d wrote %d", drag.point.x, drag.point.y, set != nil, wrote);
-  return wrote;
+  return set && [set setStringParameterValue:[press.look lookWithLayers:layers].JSONString toParameter:TextParameterLook];
 }
 
 @end
