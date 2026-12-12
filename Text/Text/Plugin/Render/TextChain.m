@@ -97,8 +97,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   BOOL empty = CGRectIsNull(work) || CGRectGetWidth(work) < 1 || CGRectGetHeight(work) < 1;
   if (empty) work = CGRectMake(CGRectGetMinX(tile), CGRectGetMinY(tile), 1, 1);
   NSUInteger width = (NSUInteger)CGRectGetWidth(work), height = (NSUInteger)CGRectGetHeight(work);
-  id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
-  id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+  id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height forCommands:commands];
+  id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height forCommands:commands];
   if (!current || !next) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;

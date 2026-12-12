@@ -34,9 +34,17 @@ NS_ASSUME_NONNULL_BEGIN
                                                            format:(MTLPixelFormat)format;
 // A compute pipeline from the library, nil for a missing function.
 - (nullable id<MTLComputePipelineState>)computePipelineWithFunction:(NSString *)function;
-// A texture only the GPU touches, for intermediate passes to render into,
-// sample and write from compute kernels.
-- (nullable id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height;
+// A texture only the GPU touches, for passes to render into, sample and write
+// from compute kernels, kept by whoever asked for it.
+- (nullable id<MTLTexture>)textureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height;
+// The same for work within `commands` alone: once `commands` completes, the
+// texture goes back to be handed out again, so frames reuse the same few
+// rather than allocating their own. What was in it before is undefined. The
+// textures waiting stay within a memory budget.
+- (nullable id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format
+                                              width:(NSUInteger)width
+                                             height:(NSUInteger)height
+                                        forCommands:(id<MTLCommandBuffer>)commands;
 @end
 
 NS_ASSUME_NONNULL_END

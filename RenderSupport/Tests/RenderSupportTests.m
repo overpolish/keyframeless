@@ -6,6 +6,7 @@
 #import <assert.h>
 #import <math.h>
 #import <stdio.h>
+#import <unistd.h>
 
 enum { Width = 32, Height = 24 };
 
@@ -127,6 +128,29 @@ static void testCopiesLandAtTheirOrigin(RSMetal *metal) {
   assert(full[0][0][3] == 0 && full[4][10][3] == 0 && full[9][10][3] == 0 && full[5][18][3] == 0 && full[23][31][3] == 0);
 }
 
+// A scratch texture goes back once the commands it served complete and is
+// handed out again for the same format and size, never for another.
+static void testScratchTexturesAreReused(RSMetal *metal) {
+  id<MTLCommandBuffer> first = [metal.queue commandBuffer];
+  id<MTLTexture> texture = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:40 height:30 forCommands:first];
+  id<MTLTexture> alongside = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:40 height:30 forCommands:first];
+  assert(texture && alongside && texture != alongside);
+  [first commit];
+  [first waitUntilCompleted];
+  // Completion handlers run just after the wait returns, on Metal's thread.
+  id<MTLTexture> again = nil;
+  for (int i = 0; i < 100; ++i) {
+    id<MTLCommandBuffer> next = [metal.queue commandBuffer];
+    again = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:40 height:30 forCommands:next];
+    if (again == texture || again == alongside) break;
+    usleep(10000);
+  }
+  assert(again == texture || again == alongside);
+  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:41 height:30
+                                             forCommands:[metal.queue commandBuffer]];
+  assert(other && other != texture && other != alongside && other.width == 41);
+}
+
 // Pipelines are built once per function and format, blending ones apart, and
 // a missing function builds none.
 static void testPipelinesAreBuiltOnce(RSMetal *metal) {
@@ -156,6 +180,7 @@ int main(int argc, const char *argv[]) {
     testDistanceFieldsMeasureEachChannel(metal);
     testCopiesLandInAnyFormat(metal);
     testCopiesLandAtTheirOrigin(metal);
+    testScratchTexturesAreReused(metal);
     testPipelinesAreBuiltOnce(metal);
   }
   puts("RenderSupportTests passed");

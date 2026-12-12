@@ -104,9 +104,9 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.shape = TextUploaded(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.opacity = TextUploaded(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.words = TextUploaded(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
-  inputs.textField = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+  inputs.textField = [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
   BOOL said = scene && scene.said.word != NSNotFound;
-  inputs.saidField = said ? [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : inputs.textField;
+  inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : inputs.textField;
   float reachPixels = (float)(reach * scaleX);
   if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.saidField ||
       !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||

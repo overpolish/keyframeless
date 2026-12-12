@@ -5,10 +5,16 @@
 
 #import "RSMetal.h"
 
+// How much memory textures waiting to be handed out again may take.
+static const NSUInteger RSPoolBudget = 256u << 20;
+
 @implementation RSMetal {
   id<MTLLibrary> _library;
   NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *_pipelines;
   NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *_kernels;
+  // Scratch textures waiting, by format and size, and the memory they take.
+  NSMutableDictionary<NSString *, NSMutableArray<id<MTLTexture>> *> *_pool;
+  NSUInteger _pooledBytes;
 }
 
 + (instancetype)metalForRegistryID:(uint64_t)registryID {
@@ -96,7 +102,7 @@
   }
 }
 
-- (id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height {
+- (id<MTLTexture>)textureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height {
   if (!width || !height) return nil;
   MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
                                                                                        width:width
@@ -105,6 +111,45 @@
   descriptor.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
   descriptor.storageMode = MTLStorageModePrivate;
   return [_device newTextureWithDescriptor:descriptor];
+}
+
+static NSString *RSPoolKey(MTLPixelFormat format, NSUInteger width, NSUInteger height) {
+  return [NSString stringWithFormat:@"%lu %lu %lu", (unsigned long)format, (unsigned long)width, (unsigned long)height];
+}
+
+- (id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format
+                                     width:(NSUInteger)width
+                                    height:(NSUInteger)height
+                               forCommands:(id<MTLCommandBuffer>)commands {
+  if (!width || !height) return nil;
+  NSString *key = RSPoolKey(format, width, height);
+  id<MTLTexture> texture = nil;
+  @synchronized(self) {
+    NSMutableArray<id<MTLTexture>> *waiting = _pool[key];
+    texture = waiting.lastObject;
+    if (texture) {
+      [waiting removeLastObject];
+      _pooledBytes -= texture.allocatedSize;
+    }
+  }
+  if (!texture) texture = [self textureWithFormat:format width:width height:height];
+  if (!texture) return nil;
+  __weak RSMetal *weakSelf = self;
+  [commands addCompletedHandler:^(id<MTLCommandBuffer> __unused done) {
+    [weakSelf returnTexture:texture key:key];
+  }];
+  return texture;
+}
+
+- (void)returnTexture:(id<MTLTexture>)texture key:(NSString *)key {
+  @synchronized(self) {
+    NSUInteger size = texture.allocatedSize;
+    if (_pooledBytes + size > RSPoolBudget) return;
+    if (!_pool) _pool = [NSMutableDictionary dictionary];
+    NSMutableArray<id<MTLTexture>> *waiting = _pool[key] ?: (_pool[key] = [NSMutableArray array]);
+    [waiting addObject:texture];
+    _pooledBytes += size;
+  }
 }
 
 @end

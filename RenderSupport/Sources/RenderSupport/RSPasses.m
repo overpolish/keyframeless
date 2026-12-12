@@ -22,8 +22,14 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
   id<MTLComputePipelineState> seed = [metal computePipelineWithFunction:@"RSJumpFloodSeed"];
   id<MTLComputePipelineState> step = [metal computePipelineWithFunction:@"RSJumpFloodStep"];
   id<MTLComputePipelineState> measure = [metal computePipelineWithFunction:@"RSJumpFloodDistance"];
-  id<MTLTexture> seeds = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float width:coverage.width height:coverage.height];
-  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float width:coverage.width height:coverage.height];
+  id<MTLTexture> seeds = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float
+                                                   width:coverage.width
+                                                  height:coverage.height
+                                             forCommands:commands];
+  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float
+                                                   width:coverage.width
+                                                  height:coverage.height
+                                             forCommands:commands];
   if (!seed || !step || !measure || !seeds || !other || channels.x > 3 || channels.y > 3) return NO;
   RSDistanceUniforms uniforms = {channels, MAX(reach, 1.0f)};
   id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
