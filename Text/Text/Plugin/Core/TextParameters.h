@@ -22,8 +22,9 @@
 // - Line Spacing is in frame pixels; Tracking is a percentage of the size.
 // - Look holds the rest of the style as JSON (TextLookJSON.h), and Template
 //   the number of the template it came from, 0 for none.
-// - Word is keyframed by FCPXML with when each word is said: a keyframe as
-//   each word starts, valued its number from 1, 0 for none (TextSpeech.h).
+// - Word is keyframed by FCPXML with when each word is said, counting the
+//   words: below 1 before the first, each word's number from 1 as it starts,
+//   one past the last once the marks clear (Core/TextState.m).
 //
 // Retired IDs stay unused so an old project's value is never read as
 // something else: 3 was a font menu, which crashes FCPXML import and export

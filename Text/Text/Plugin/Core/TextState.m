@@ -31,28 +31,35 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
 // The Word parameter's keyframes as word timings: each keyframe's time into
 // the clip and the parameter's value there. Only times and values are read,
 // so any interpolation FCPXML gives the keyframes works.
-static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager) {
-  id<FxKeyframeAPI_v3> keyframes = [apiManager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
+// How many words the clip's text has, as the layout finds them.
+static NSUInteger TextWordCount(NSString *markup) {
+  NSString *text = [TextMarkup markupWithString:markup].plainText;
+  __block NSUInteger count = 0;
+  [text enumerateSubstringsInRange:NSMakeRange(0, text.length)
+                           options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
+                        usingBlock:^(NSString *__unused word, NSRange __unused range, NSRange __unused enclosing, BOOL *__unused stop) {
+                          ++count;
+                        }];
+  return count;
+}
+
+// The Word parameter's keyframes are read through its value at times on the
+// render's own clock, because FCP lists keyframe times on another, scaled
+// clock (docs/host/parameters.md).
+static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime time, NSUInteger count, TextLook *look) {
   id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   id<FxTimingAPI_v4> timing = [apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];
-  NSUInteger count = 0;
-  if (!keyframes || !get || !timing || [keyframes keyframeCount:&count forParameter:TextParameterWord andChannel:0] || !count)
-    return nil;
-  CMTime start = kCMTimeInvalid;
+  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid;
   [timing startTimeForEffect:&start];
-  if (!CMTIME_IS_VALID(start)) return nil;
-  NSMutableArray<NSNumber *> *seconds = [NSMutableArray array], *words = [NSMutableArray array];
-  for (NSUInteger i = 0; i < count; ++i) {
-    FxKeyframe keyframe;
-    FxInitKeyframe(keyframe, 1);
-    double word = 0;
-    if ([keyframes keyframe:&keyframe forParameter:TextParameterWord channel:0 andIndex:i] ||
-        ![get getFloatValue:&word fromParameter:TextParameterWord atTime:keyframe.time])
-      continue;
-    [seconds addObject:@(CMTimeGetSeconds(CMTimeSubtract(keyframe.time, start)))];
-    [words addObject:@(word)];
-  }
-  return [TextWordTimes timesWithSeconds:seconds words:words];
+  [timing durationTimeForEffect:&duration];
+  if (!get || !CMTIME_IS_VALID(start) || !CMTIME_IS_VALID(duration)) return nil;
+  CMTimeScale scale = time.timescale ?: 60000;
+  double first = CMTimeGetSeconds(start);
+  return TextWordTimesCounted(^double(double seconds) {
+    double value = 0;
+    [get getFloatValue:&value fromParameter:TextParameterWord atTime:CMTimeMakeWithSeconds(first + seconds, scale)];
+    return value;
+  }, CMTimeGetSeconds(duration), CMTimeGetSeconds(time) - first, count, look.words.visible);
 }
 
 @implementation TextState
@@ -85,12 +92,13 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager) {
                                              lineSpacing:spacing
                                                 tracking:tracking];
   TextPlacement placement = {{x, y}, width, TextChoice(alignment), TextChoice(anchor)};
+  TextLook *parsedLook = [TextLook lookWithJSONString:look];
   return [[self alloc] initWithText:text ?: @""
                               style:style
                           placement:placement
-                               look:[TextLook lookWithJSONString:look]
+                               look:parsedLook
                              timing:TextTimingAt(apiManager, time, (TextMotionPlay){animateIn, animateOut})
-                          wordTimes:TextWordTimesFrom(apiManager)];
+                          wordTimes:TextWordTimesFrom(apiManager, time, TextWordCount(text ?: @""), parsedLook)];
 }
 
 // A property list keeps the state readable as fields are added, at a cost

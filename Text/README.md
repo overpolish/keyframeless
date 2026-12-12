@@ -23,7 +23,7 @@ Everything else is hidden and set by a template, the Creator or the on-screen co
 - **Position**: the box's anchor point, as a point parameter.
 - **Look**: the rest of the style as JSON: capitals, accent, arrangement, words, the layer stack with each layer's shader and values, and motion (`Plugin/Look/TextLookJSON.h`). A clip keeps its look whole, so it renders the same wherever its template went. FCPXML imports it but, as with Text, does not export it.
 - **Template**: the number of the template the clip came from, 0 for a style made in the Creator and not saved. It is a number so FCPXML export keeps it.
-- **Word**: when each word is said, as keyframes FCPXML sets from a transcript's timings: a keyframe as each word starts, valued its number from 1, or 0 for nothing being said. Only the keyframes' times and values are read, so their interpolation does not matter. With no keyframes the words are paced evenly.
+- **Word**: when each word is said, as keyframes FCPXML sets from a transcript's timings. The value counts the words said: below 1 before the first, each word's number from 1 as it starts, and one past the last word once the marks clear, so it only ever rises. The word being said is the value rounded down, read on the render's clock, so any interpolation that does not overshoot works. With no keyframes the words are paced evenly.
 
 A new clip takes the first bundled template's style.
 
@@ -35,7 +35,7 @@ Every shader sees the frame in full-resolution frame pixels, y up, whatever reso
 
 A look can set marked words apart in an accent: their own face, a multiple of the type size, and their own colour or the clip's. The face shader paints a coloured accent's words in its colour. It can also arrange the lines: wrapped as written; stacked a couple of words to a line, each accented run on a line of its own; or as a staircase, each line starting a step further along, the box growing to hold the steps while its anchor stays at Position.
 
-A look can follow the words as they are said. The word being said is the one the last Word keyframe names, from the first of a run of keyframes naming it, and each word starts at its first keyframe; with no keyframes the words are said one after another at an even pace over the clip, up to where its out motion starts. Each word can come on as it is said, playing the word in motion from that moment; with a number of words showing, each goes off with the word out motion as the word that many after it is said; the said word can take a colour of its own; and pill, underline and word glow layers mark it. A pill and an underline slide and stretch from the word before over 150 ms, eased out, while the two share a line, and move at once to a word on another line; a word on a pill takes black or white, whichever reads on it, unless the look gives the said word a colour; a word's glow comes up over 120 ms as the one on the word before dies away. Words come on as said only while Animate In is on, and a still picture, as the gallery shows, has every word showing and the first one said.
+A look can follow the words as they are said. The word being said is the Word parameter's value rounded down, and each word starts where the value first reaches its number; with no keyframes the words are said one after another at an even pace over the clip, up to where its out motion starts. Each word can come on as it is said, playing the word in motion from that moment; with a number of words showing, each goes off with the word out motion as the word that many after it is said; the said word can take a colour of its own; and pill, underline and word glow layers mark it. A pill and an underline slide and stretch from the word before over 150 ms, eased out, while the two share a line, and move at once to a word on another line; a word on a pill takes black or white, whichever reads on it, unless the look gives the said word a colour; a word's glow comes up over 120 ms as the one on the word before dies away. Words come on as said only while Animate In is on, and a still picture, as the gallery shows, has every word showing and the first one said.
 
 Motion is data too: tracks of keyframes over opacity, scale, offsets and rotation, eased, for the whole text and for each word. Rotation about the horizontal and vertical axes turns a piece as a card flips; a flat transform has no perspective, so the piece narrows by the turn's cosine. The in phase runs from the clip's start, each word a delay after the one before, since a title has no word timings; the out phase is timed to finish as the clip does. A frame's pose depends only on its time in the clip, so out-of-order renders agree.
 
@@ -77,11 +77,11 @@ The generated title pins the plugin node's ID, so FCPXML reaches each parameter 
 | Anchor | 11 | 0 top, 1 middle, 2 bottom |
 | Line Spacing | 12 | frame pixels |
 | Tracking | 13 | percentage of the type size |
-| Word | 21 | keyframed: each word's number from 1 as it starts, 0 for none |
+| Word | 21 | keyframed: 0 before the first word, each word's number from 1 as it starts, one past the last to clear |
 
 ## Word timings
 
-`scripts/word-timing-fcpxml.py` writes `scripts/word-timing.fcpxml`, one Text title per template that marks the said word, back to back, each with a sentence and the Word parameter keyframed with uneven word timings and a pause in the middle. Import it into Final Cut Pro with the Motion template installed. `--text`, `--times` (seconds into the clip at which each word starts) and `--templates` (identifiers) change what it writes.
+`scripts/word-timing-fcpxml.py` writes `scripts/word-timing.fcpxml`, one Text title per template that marks the said word, back to back, each with a sentence and the Word parameter keyframed with uneven word timings and a pause in the middle, counting from 0 at the clip's start to one past the last word. Import it into Final Cut Pro with the Motion template installed. `--text`, `--times` (seconds into the clip at which each word starts) and `--templates` (identifiers) change what it writes.
 
 ## Layout
 

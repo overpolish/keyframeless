@@ -57,6 +57,45 @@ TextSaid TextSaidAt(double elapsed, NSUInteger count, double span) {
 
 @end
 
+// Enough halvings to place a word within a millisecond in a minute's clip.
+static const int TextWordSearchSteps = 16;
+
+static NSInteger TextWordCounted(double (^countAt)(double), double seconds) {
+  return (NSInteger)floor(countAt(seconds) + 1e-4);
+}
+
+TextWordTimes *TextWordTimesCounted(double (^countAt)(double seconds), double duration, double elapsed, NSUInteger count,
+                                    NSUInteger visible) {
+  if (!count) return nil;
+  NSInteger now = TextWordCounted(countAt, elapsed);
+  if (now < 1 && TextWordCounted(countAt, duration) < 1) return nil;
+  NSInteger reach = MIN(now, (NSInteger)count + 1);
+  NSInteger from = MAX(reach - (NSInteger)visible - 1, 1);
+  NSMutableArray<NSNumber *> *seconds = [NSMutableArray array], *words = [NSMutableArray array];
+  for (NSInteger word = 1; word < from; ++word) {
+    [seconds addObject:@(-1e6)];
+    [words addObject:@(word)];
+  }
+  for (NSInteger word = from; word <= reach; ++word) {
+    double low = 0, high = MAX(elapsed, 0);
+    if (TextWordCounted(countAt, 0) >= word) high = 0;
+    for (int step = 0; step < TextWordSearchSteps && high - low > 1e-4; ++step) {
+      double middle = (low + high) / 2;
+      if (TextWordCounted(countAt, middle) >= word) high = middle;
+      else low = middle;
+    }
+    [seconds addObject:@(high)];
+    [words addObject:@(word)];
+  }
+  // Before the first word nothing is said or shown yet, which a first word
+  // far off says.
+  if (!seconds.count) {
+    [seconds addObject:@(1e6)];
+    [words addObject:@1];
+  }
+  return [TextWordTimes timesWithSeconds:seconds words:words];
+}
+
 CGFloat TextSaidSlideAt(double since) {
   double t = MIN(MAX(since / TextSaidSlide, 0), 1);
   return (CGFloat)(1 - pow(1 - t, 3));

@@ -4,9 +4,9 @@
 """Writes an FCPXML that tests Text's word timings.
 
 One Text title per template, back to back in a 1080p project, each with a
-sentence and the Word parameter keyframed with when each word is said: a
-keyframe as each word starts, valued its number from 1, and a 0 after the last
-word so the marks clear. Import it into Final Cut Pro with Text's Motion
+sentence and the Word parameter keyframed with when each word is said. The
+value counts the words: 0 at the clip's start, each word's number from 1 as
+it starts, and one past the last word once the marks clear. Import it into Final Cut Pro with Text's Motion
 template installed (scripts/motion-template.py install Text).
 
     scripts/word-timing-fcpxml.py [--out FILE] [--text TEXT] [--times SECONDS,...]
@@ -58,10 +58,11 @@ def title(manifest, text, times, offset):
     style = manifest.get("style", {})
     look = {key: value for key, value in style.items() if key not in STYLE_ONLY}
     start = START + offset
-    keyframes = [(seconds, index + 1) for index, seconds in enumerate(times)]
-    keyframes.append((times[-1] + 0.8, 0))
+    keyframes = [(0, 0)] + [(seconds, index + 1) for index, seconds in enumerate(times)]
+    keyframes.append((times[-1] + 0.8, len(times) + 1))
     word = "".join(
-        f'<keyframe time="{time(start + seconds)}" value="{number}"/>' for seconds, number in keyframes
+        f'<keyframe time="{time(start + seconds)}" value="{number}" interp="linear" curve="linear"/>'
+        for seconds, number in keyframes
     )
     return (
         f'<title ref="r2" lane="1" offset="{time(start)}" name={quoteattr(manifest["name"])} '

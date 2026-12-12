@@ -63,6 +63,8 @@ Verified: MagicMove's plugin and on-screen control share one class table for thi
 
 ## Reading a parameter's keyframes
 
-`FxKeyframeAPI_v3` lists a parameter's keyframes by index, each with its time and segment style but no value; the value comes from reading the parameter at that time. Text reads the hidden Word parameter's keyframes this way in `pluginState`, for word timings set by FCPXML (`Text/Text/Plugin/Core/TextState.m`).
+`FxKeyframeAPI_v3` lists a parameter's keyframes by index, each with its time and segment style but no value.
 
-From the SDK: `FxKeyframeAPI.h`, `FxTypes.h`. Unverified: that FCP 13 offers the API to a generator while it asks for plugin state, that keyframes imported from FCPXML onto a hidden parameter are listed, and that their times share the render's clock as `startTimeForEffect:` does.
+Verified in FCP (2026-12-12, from Text's log reading a title imported from FCPXML): the API listed all ten of the Word parameter's keyframes, but on a clock of its own. The clip started at 3606.000 on the render clock while its first keyframes came back at 7929.357, 7929.776 and 7930.076, their spacing 1.2 times the 0.35 and 0.25 seconds written. Reading the parameter at those times returned 1 for each, not the keyframes' values. The API was also missing in some calls.
+
+Text therefore does not use it. It reads the Word parameter's value at times on the render's own clock, which `getFloatValue:fromParameter:atTime:` answers correctly, and has the value count the words so that rounding it down gives the word being said and halving the stretch before now finds when a word started (`Text/Text/Plugin/Core/TextState.m`). Unverified: that this reads the imported timings correctly in FCP.

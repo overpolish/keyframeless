@@ -41,6 +41,20 @@ TextSaid TextSaidAt(double elapsed, NSUInteger count, double span);
 - (double)startOfWord:(NSUInteger)index;
 @end
 
+// Word timings from a value that counts the words said, read through
+// `countAt` at seconds into a clip `duration` long: below 1 before the first
+// word, each word's number from 1 as it starts, and past the last word once
+// the marks clear. Rounding it down gives the word being said whatever the
+// interpolation between its keyframes, and since it only rises, when a word
+// started is found by halving the stretch before `elapsed`. Only the words
+// whose start still shows are searched: the one being said, the one before
+// it, and the `visible` before those that a visible-words window needs;
+// earlier words were said long before. Nil when the count stays below 1 now
+// and at the clip's end, as it does with no keyframes, for words paced
+// evenly.
+TextWordTimes *_Nullable TextWordTimesCounted(double (^countAt)(double seconds), double duration, double elapsed,
+                                              NSUInteger count, NSUInteger visible);
+
 // How far a mark has moved from the word before to the said word `since`
 // seconds after it was said, from 0 to 1: eased out over `TextSaidSlide`, as
 // Screenwide's underline moves.

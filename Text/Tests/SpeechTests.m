@@ -200,6 +200,33 @@ static void testTimedWordsDriveTheMarks(void) {
   assert(![TextState stateWithData:[[TextState alloc] initWithText:@"x" style:MakeStyle(@"Helvetica Neue", 10) placement:At(Centre) look:[TextLook plain] timing:TextTimingStill].data].wordTimes);
 }
 
+// Read from a count rising linearly between keyframes, the times land where
+// each word's keyframe is, only recent words need searching, nothing is said
+// before the first word or once the count passes the last, and a count that
+// never rises gives no timings.
+static void testCountedWordsFindTheirKeyframes(void) {
+  // Keyframes: 0 at 0s, 1 at 0.4s, 2 at 0.75s, 3 at 1.6s, 4 (one past) at 2.4s.
+  double (^count)(double) = ^double(double t) {
+    const double at[] = {0, 0.4, 0.75, 1.6, 2.4}, value[] = {0, 1, 2, 3, 4};
+    if (t <= 0) return 0;
+    for (int i = 0; i < 4; ++i)
+      if (t < at[i + 1]) return value[i] + (value[i + 1] - value[i]) * (t - at[i]) / (at[i + 1] - at[i]);
+    return 4;
+  };
+  TextWordTimes *before = TextWordTimesCounted(count, 3, 0.2, 3, 0);
+  assert(before && [before saidAt:0.2 count:3].word == NSNotFound && isinf([before startOfWord:1]));
+  assert([before startOfWord:0] > 1000);
+  TextWordTimes *third = TextWordTimesCounted(count, 3, 1.9, 3, 0);
+  TextSaid said = [third saidAt:1.9 count:3];
+  assert(said.word == 2 && Near(said.since, 0.3, 1e-3) && Near([third startOfWord:1], 0.75, 1e-3));
+  assert([third startOfWord:0] < -1000);
+  TextWordTimes *window = TextWordTimesCounted(count, 3, 1.9, 3, 3);
+  assert(Near([window startOfWord:0], 0.4, 1e-3));
+  TextWordTimes *after = TextWordTimesCounted(count, 3, 2.6, 3, 0);
+  assert([after saidAt:2.6 count:3].word == NSNotFound && [after startOfWord:2] < 2);
+  assert(!TextWordTimesCounted(^double(double __unused t) { return 0; }, 3, 1, 3, 0));
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreSaidEvenly();
@@ -212,6 +239,7 @@ int main(void) {
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();
+    testCountedWordsFindTheirKeyframes();
     puts("SpeechTests passed");
   }
   return 0;
