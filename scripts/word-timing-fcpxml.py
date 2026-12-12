@@ -26,7 +26,7 @@ TEMPLATES = ROOT / "Text/Text/Plugin/Resources/Templates"
 KEY = "9999/103028/103006/2/1/{}"
 UID = "~/Titles.localized/Keyframeless/Text/Text.moti"
 SOURCE = Path.home() / "Movies/Motion Templates.localized/Titles.localized/Keyframeless/Text/Text.moti"
-PARAMETERS = {"Text": 1, "Size": 4, "Color": 5, "Font Name": 7, "Look": 15, "Template": 17, "Word": 21}
+PARAMETERS = {"Text": 1, "Size": 4, "Color": 5, "Font Name": 7, "Look": 15, "Template": 17, "Said Word": 21}
 # What a template's style holds beyond its look, which lives in its own
 # parameters.
 STYLE_ONLY = {"font", "textColor", "alignment", "anchor", "lineSpacing", "tracking"}
@@ -85,7 +85,7 @@ def title(manifest, text, times, offset):
         + param("Look", json.dumps(look, separators=(",", ":")))
         + param("Template", manifest["number"])
         + param("Size", 90)
-        + f'<param name="Word" key="{KEY.format(PARAMETERS["Word"])}" value="0">'
+        + f'<param name="Said Word" key="{KEY.format(PARAMETERS["Said Word"])}" value="0">'
         + f"<keyframeAnimation>{word}</keyframeAnimation></param>"
         + "</title>"
     )

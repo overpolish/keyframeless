@@ -138,16 +138,17 @@ static TextTemplate *TextDefaultTemplate(void) {
                                     defaultX:0.5
                                     defaultY:0.5
                               parameterFlags:hidden] &&
-         // A number so FCPXML can keyframe it with when each word is said.
-         [creation addFloatSliderWithName:@"Word"
+         // A number, so FCPXML or the editor can keyframe when each word is
+         // said; at 0 with no keyframes the words are paced evenly.
+         [creation addFloatSliderWithName:@"Said Word"
                               parameterID:TextParameterWord
                              defaultValue:0
                              parameterMin:0
                              parameterMax:10000
                                 sliderMin:0
-                                sliderMax:100
+                                sliderMax:50
                                     delta:1
-                           parameterFlags:hidden];
+                           parameterFlags:kFxParameterFlag_DEFAULT];
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {

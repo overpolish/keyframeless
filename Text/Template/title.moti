@@ -162,6 +162,7 @@
 		<target object="103006" channel="./2/1/8" name=""/>
 		<target object="103006" channel="./2/1/18" name="Animate In"/>
 		<target object="103006" channel="./2/1/19" name="Animate Out"/>
+		<target object="103006" channel="./2/1/21" name="Said Word"/>
 	</publishSettings>
 	<currentFrame>0 1 1 0</currentFrame>
 	<currentObject>103006</currentObject>
