@@ -223,6 +223,22 @@ static void testLayersRunNearTheTextUnlessWholeFrame(void) {
   free(everywhere);
 }
 
+// Kept inputs go once nothing has been drawn for a few seconds, so an idle
+// title holds no memory: the same still frame is then drawn fresh.
+static void testIdleReleasesKeptInputs(void) {
+  TextState *state = MakeState(@"Idle text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook plain], TextTimingStill);
+  TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
+  free(Render(scene, Frame, Frame));
+  free(Render(scene, Frame, Frame));
+  RSMetal *metal = TestMetal();
+  BOOL fresh = YES;
+  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, &fresh);
+  assert(!fresh);
+  sleep(8);
+  TextInputsFor(scene, Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], NO, NO, &fresh);
+  assert(fresh);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -231,6 +247,7 @@ int main(void) {
     testPaddingGrowsTheBox();
     testStillFramesShareTheirInputs();
     testLayersRunNearTheTextUnlessWholeFrame();
+    testIdleReleasesKeptInputs();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

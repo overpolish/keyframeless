@@ -44,4 +44,11 @@ TextInputs *_Nullable TextInputsFor(TextScene *_Nullable scene, CGSize frame, CG
                                     BOOL measureSaid, BOOL *fresh);
 void TextInputsKeep(TextInputs *inputs);
 
+// Notes that a frame was drawn on `metal`. Once nothing has been drawn for a
+// few seconds, the kept inputs and `metal`'s scratch textures are let go, so
+// a title sitting idle in a project costs no memory beyond its own.
+void TextInputsNoteRender(RSMetal *metal);
+// Lets go of every kept input now.
+void TextInputsRelease(void);
+
 NS_ASSUME_NONNULL_END

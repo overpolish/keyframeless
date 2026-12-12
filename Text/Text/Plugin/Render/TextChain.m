@@ -169,5 +169,6 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     return NO;
   }
   if (fresh) TextInputsKeep(inputs);
+  TextInputsNoteRender(metal);
   return YES;
 }

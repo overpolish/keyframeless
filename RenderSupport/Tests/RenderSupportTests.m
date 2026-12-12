@@ -129,7 +129,8 @@ static void testCopiesLandAtTheirOrigin(RSMetal *metal) {
 }
 
 // A scratch texture goes back once the commands it served complete and is
-// handed out again for the same format and size, never for another.
+// handed out again for the same format and size, never for another, until the
+// waiting ones are released.
 static void testScratchTexturesAreReused(RSMetal *metal) {
   id<MTLCommandBuffer> first = [metal.queue commandBuffer];
   id<MTLTexture> texture = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:40 height:30 forCommands:first];
@@ -149,6 +150,15 @@ static void testScratchTexturesAreReused(RSMetal *metal) {
   id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:41 height:30
                                              forCommands:[metal.queue commandBuffer]];
   assert(other && other != texture && other != alongside && other.width == 41);
+  // Once released, waiting textures are gone and new ones are made.
+  id<MTLCommandBuffer> last = [metal.queue commandBuffer];
+  id<MTLTexture> held = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:50 height:20 forCommands:last];
+  [last commit];
+  [last waitUntilCompleted];
+  usleep(50000);
+  [metal releaseScratchTextures];
+  assert([metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:50 height:20
+                             forCommands:[metal.queue commandBuffer]] != held);
 }
 
 // Pipelines are built once per function and format, blending ones apart, and

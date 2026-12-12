@@ -45,11 +45,15 @@ NS_ASSUME_NONNULL_BEGIN
 // The same for work within `commands` alone: once `commands` completes, the
 // texture goes back to be handed out again, so frames reuse the same few
 // rather than allocating their own. What was in it before is undefined. The
-// textures waiting stay within a memory budget.
+// textures waiting stay within a memory budget, and are let go when the
+// system runs short of memory or releaseScratchTextures is called.
 - (nullable id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format
                                               width:(NSUInteger)width
                                              height:(NSUInteger)height
                                         forCommands:(id<MTLCommandBuffer>)commands;
+// Lets go of every scratch texture waiting to be handed out again, as a host
+// does once nothing has drawn for a while.
+- (void)releaseScratchTextures;
 @end
 
 NS_ASSUME_NONNULL_END

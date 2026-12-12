@@ -6,7 +6,7 @@
 #import "RSMetal.h"
 
 // How much memory textures waiting to be handed out again may take.
-static const NSUInteger RSPoolBudget = 256u << 20;
+static const NSUInteger RSPoolBudget = 128u << 20;
 // How many queues renders take in turn.
 static const NSUInteger RSQueueCount = 8;
 
@@ -19,6 +19,7 @@ static const NSUInteger RSQueueCount = 8;
   NSUInteger _pooledBytes;
   NSArray<id<MTLCommandQueue>> *_queues;
   NSUInteger _nextQueue;
+  dispatch_source_t _pressure;
 }
 
 + (instancetype)metalForRegistryID:(uint64_t)registryID {
@@ -160,11 +161,39 @@ static NSString *RSPoolKey(MTLPixelFormat format, NSUInteger width, NSUInteger h
   return texture;
 }
 
+- (void)dealloc {
+  if (_pressure) dispatch_source_cancel(_pressure);
+}
+
+- (void)releaseScratchTextures {
+  @synchronized(self) {
+    [_pool removeAllObjects];
+    _pooledBytes = 0;
+  }
+}
+
+// The pool empties when the system warns that memory is short, as an NSCache
+// does; it is made with the first texture waiting.
+- (void)watchMemoryPressure {
+  if (_pressure) return;
+  _pressure = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
+                                     DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
+                                     dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+  __weak RSMetal *weakSelf = self;
+  dispatch_source_set_event_handler(_pressure, ^{
+    [weakSelf releaseScratchTextures];
+  });
+  dispatch_resume(_pressure);
+}
+
 - (void)returnTexture:(id<MTLTexture>)texture key:(NSString *)key {
   @synchronized(self) {
     NSUInteger size = texture.allocatedSize;
     if (_pooledBytes + size > RSPoolBudget) return;
-    if (!_pool) _pool = [NSMutableDictionary dictionary];
+    if (!_pool) {
+      _pool = [NSMutableDictionary dictionary];
+      [self watchMemoryPressure];
+    }
     NSMutableArray<id<MTLTexture>> *waiting = _pool[key] ?: (_pool[key] = [NSMutableArray array]);
     [waiting addObject:texture];
     _pooledBytes += size;

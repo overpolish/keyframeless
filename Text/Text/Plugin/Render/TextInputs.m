@@ -5,12 +5,17 @@
 
 #import "TextInputs.h"
 
+#import <os/lock.h>
+
 #import "TextChain.h"
 #import "TextRaster.h"
 
-// How much memory kept inputs may take. Twenty large titles at 4K fit, which is
-// more text than a frame usually holds.
-static const NSUInteger TextInputsBudget = 512u << 20;
+// How much memory kept inputs may take: twenty titles of caption size at 4K, a
+// busy frame, fit.
+static const NSUInteger TextInputsBudget = 256u << 20;
+// How long nothing has to be drawn before kept inputs and scratch textures go,
+// and how often that is checked.
+static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 
 @interface TextInputs ()
 @property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField;
@@ -128,4 +133,54 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
 
 void TextInputsKeep(TextInputs *inputs) {
   if (inputs.key) [TextInputsKept() setObject:inputs forKey:inputs.key cost:inputs.cost];
+}
+
+void TextInputsRelease(void) {
+  [TextInputsKept() removeAllObjects];
+  [TextInputsSeen() removeAllObjects];
+}
+
+static struct {
+  os_unfair_lock lock;
+  CFAbsoluteTime last;
+  BOOL holding;
+  dispatch_source_t timer;
+} TextInputsIdle = {OS_UNFAIR_LOCK_INIT, 0, NO, NULL};
+
+static NSHashTable<RSMetal *> *TextInputsDevices(void) {
+  static NSHashTable *devices;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ devices = [NSHashTable weakObjectsHashTable]; });
+  return devices;
+}
+
+static void TextInputsCheckIdle(void) {
+  os_unfair_lock_lock(&TextInputsIdle.lock);
+  BOOL idle = TextInputsIdle.holding && CFAbsoluteTimeGetCurrent() - TextInputsIdle.last >= TextInputsIdleSeconds;
+  NSArray<RSMetal *> *devices = nil;
+  if (idle) {
+    TextInputsIdle.holding = NO;
+    devices = TextInputsDevices().allObjects;
+    [TextInputsDevices() removeAllObjects];
+  }
+  os_unfair_lock_unlock(&TextInputsIdle.lock);
+  if (!idle) return;
+  TextInputsRelease();
+  for (RSMetal *metal in devices) [metal releaseScratchTextures];
+}
+
+void TextInputsNoteRender(RSMetal *metal) {
+  os_unfair_lock_lock(&TextInputsIdle.lock);
+  TextInputsIdle.last = CFAbsoluteTimeGetCurrent();
+  TextInputsIdle.holding = YES;
+  [TextInputsDevices() addObject:metal];
+  if (!TextInputsIdle.timer) {
+    dispatch_source_t timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    uint64_t interval = (uint64_t)(TextInputsIdleCheck * NSEC_PER_SEC);
+    dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)interval), interval, interval / 4);
+    dispatch_source_set_event_handler(timer, ^{ TextInputsCheckIdle(); });
+    dispatch_resume(timer);
+    TextInputsIdle.timer = timer;
+  }
+  os_unfair_lock_unlock(&TextInputsIdle.lock);
 }
