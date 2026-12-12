@@ -39,7 +39,8 @@ static void ScrollTo(ICFadingScrollView *scroll, CGFloat y) {
 }
 
 // A scroll view masks its clip view only while there is more to scroll,
-// fading the end that has more, and drops the mask once everything fits.
+// fading the end that has more, keeps the mask over what the clip view shows
+// as it scrolls, and drops it once everything fits.
 static void testScrollViewMasksTheEndsWithMore(void) {
   ICFadingScrollView *scroll = [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
   FlippedView *content = [[FlippedView alloc] initWithFrame:NSMakeRect(0, 0, 200, 300)];
@@ -51,6 +52,8 @@ static void testScrollViewMasksTheEndsWithMore(void) {
   assert(fabs([mask.locations[2] doubleValue] - 0.84) < 1e-9);
   ScrollTo(scroll, 100);
   assert(Same(scroll.edgeFades, 16, 16));
+  // The clip view's layer moves its bounds as it scrolls; the mask moves too.
+  assert(CGRectEqualToRect(mask.frame, scroll.contentView.layer.bounds));
   ScrollTo(scroll, 200);
   assert(Same(scroll.edgeFades, 16, 0) && [mask.locations[2] doubleValue] == 1);
   content.frameSize = NSMakeSize(200, 80);

@@ -66,7 +66,9 @@ ICEdgeFades ICEdgeFadesAt(CGFloat position, CGFloat maximum, CGFloat length) {
   }
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
-  _mask.frame = CGRectMake(0, 0, NSWidth(clip.bounds), height);
+  // A clip view's layer moves its bounds origin as it scrolls, so the mask
+  // follows the layer's bounds rather than sitting at its zero.
+  _mask.frame = layer.bounds;
   // The gradient runs top to bottom in the clip view's own orientation.
   BOOL topFirst = layer.geometryFlipped || clip.isFlipped;
   _mask.startPoint = CGPointMake(0.5, topFirst ? 0 : 1);
