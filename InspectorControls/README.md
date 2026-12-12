@@ -73,7 +73,7 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 ## Cards
 
-`ICCardGrid` shows choices as cards in a grid that scrolls down and fades at its edges, sized once by the rows it shows, since a host sizes an inspector view only once. Its columns follow its width: as many as fit at `ICInspectorCardMinimumWidth`, widened so each row spans the grid exactly, with column edges rounded one by one (`ICCardColumnsForWidth`, `ICCardFrame`). An `isShown` block filters the cards, and when cards exist but none show, an `ICEmptyState` (an SF Symbol over a message) stands in their place. Each `ICCard` is a picture the consumer draws through `imageProvider`, asked again only when its size or scale changes, on a rounded card that fills its frame, with its title beneath and a ring in the host's accent inside its edge when selected.
+`ICCardGrid` shows choices as cards in a grid that scrolls down and fades at its edges, sized once by the rows it shows, since a host sizes an inspector view only once. Its columns follow its width: as many as fit at `ICInspectorCardMinimumWidth`, widened so each row spans the grid exactly, with column edges rounded one by one (`ICCardColumnsForWidth`, `ICCardFrame`). An `isShown` block filters the cards, and when cards exist but none show, an `ICEmptyState` (an SF Symbol over a message) stands in their place. Each `ICCard` is a picture the consumer draws through `imageProvider`, asked again only when its size or scale changes, on a rounded card that fills its frame, with its title beneath and a ring in the host's accent inside its edge when selected. A `menuProvider` gives a card a context menu on a right-click or Control-click; a Control-click opens it rather than picking the card.
 
 ## Forms
 

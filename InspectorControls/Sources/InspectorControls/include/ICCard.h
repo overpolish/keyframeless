@@ -23,6 +23,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) NSImage *_Nullable (^imageProvider)(NSSize points, CGFloat scale);
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic, copy, nullable) void (^onPick)(ICCard *card);
+// The card's context menu, shown on a right-click or Control-click; no menu
+// when nil or when it returns nil. A host-facing item should defer its host
+// work to the main run loop, as context menu items are delivered while the
+// menu is still tracking.
+@property(nonatomic, copy, nullable) NSMenu *_Nullable (^menuProvider)(ICCard *card);
 // The face's rect: everything above the title line.
 @property(nonatomic, readonly) NSRect face;
 @end

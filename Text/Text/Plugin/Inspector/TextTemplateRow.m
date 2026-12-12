@@ -101,7 +101,32 @@ static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = 
   card.onPick = ^(ICCard *picked) {
     [weakSelf applyTemplate:picked.representedObject];
   };
+  if ([[TextTemplateLibrary shared] canDeleteTemplate:textTemplate])
+    card.menuProvider = ^NSMenu *(ICCard *__unused shown) {
+      return [weakSelf menuForTemplate:textTemplate];
+    };
   return card;
+}
+
+// A saved template's menu. Delete moves its file to the Trash, and the
+// library's notification redraws every gallery.
+- (NSMenu *)menuForTemplate:(TextTemplate *)textTemplate {
+  ICContextMenu *menu = [[ICContextMenu alloc] initWithTitle:textTemplate.name];
+  NSString *title = [NSString stringWithFormat:@"Delete “%@”", textTemplate.name];
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(deleteFromMenu:) keyEquivalent:@""];
+  item.target = self;
+  item.representedObject = textTemplate;
+  [menu addItem:item];
+  return menu;
+}
+
+// Context menu items arrive while the menu still tracks, so the delete waits
+// for the run loop, as host work from a context menu must (docs/host/inspector.md).
+- (void)deleteFromMenu:(NSMenuItem *)item {
+  TextTemplate *textTemplate = item.representedObject;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [[TextTemplateLibrary shared] deleteTemplate:textTemplate error:NULL];
+  });
 }
 
 - (void)rebuildCards {

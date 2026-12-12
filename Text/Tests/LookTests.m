@@ -167,7 +167,8 @@ static void testBundledTemplates(void) {
 }
 
 // A saved template joins the library after the bundled ones, replaces one
-// with its identifier, and announces the change.
+// with its identifier, and announces the change; deleting a saved one moves
+// it to the Trash, and bundled ones cannot be.
 static void testSavedTemplatesReload(void) {
   NSURL *user = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
   NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
@@ -182,6 +183,15 @@ static void testSavedTemplatesReload(void) {
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
   assert(library.templates.count == 23 && library.templates.lastObject.number == 4242 && notices == 2);
+  // Only the saved one can go: to the Trash, out of the library, announced.
+  TextTemplate *saved = library.templates.lastObject, *bundled = library.templates.firstObject;
+  assert([library canDeleteTemplate:saved] && ![library canDeleteTemplate:bundled]);
+  NSError *refused = nil;
+  assert(![library deleteTemplate:bundled error:&refused] && refused && library.templates.count == 23);
+  NSURL *trashed = [library deleteTemplate:saved error:NULL];
+  assert(trashed && [NSFileManager.defaultManager fileExistsAtPath:trashed.path]);
+  assert(library.templates.count == 22 && ![library templateWithNumber:4242] && notices == 3);
+  [NSFileManager.defaultManager removeItemAtURL:trashed error:NULL];
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
 }

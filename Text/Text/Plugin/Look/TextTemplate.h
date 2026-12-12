@@ -63,7 +63,8 @@ BOOL TextTemplateMatches(TextTemplate *textTemplate, NSString *query);
 // the plain look.
 NSDictionary<NSString *, id> *TextTemplateBaseStyle(void);
 
-// Posted on the library after a template is saved, so galleries redraw.
+// Posted on the library after a template is saved or deleted, so galleries
+// redraw.
 extern NSNotificationName const TextTemplateLibraryDidChangeNotification;
 
 // Where templates come from: the ones bundled with the plugin, then the ones
@@ -81,6 +82,14 @@ extern NSNotificationName const TextTemplateLibraryDidChangeNotification;
 // Writes `textTemplate` to the user directory, replacing one with its
 // identifier.
 - (BOOL)saveTemplate:(TextTemplate *)textTemplate error:(NSError **)error;
+// Whether `textTemplate` is one the user saved, read from the user
+// directory. Bundled ones ship inside the signed plugin and stay.
+- (BOOL)canDeleteTemplate:(TextTemplate *)textTemplate;
+// Moves a saved template's file to the Trash, where it can be got back from,
+// since no undo reaches a file, and answers where it went; nil when it could
+// not. Clips styled from it keep their look, which each holds in its own Look
+// parameter.
+- (nullable NSURL *)deleteTemplate:(TextTemplate *)textTemplate error:(NSError **)error;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -86,7 +86,20 @@
   self.needsDisplay = YES;
 }
 
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+  return self.menuProvider ? self.menuProvider(self) : nil;
+}
+
+// A Control-click reaches mouseDown: rather than the menu, so it is turned
+// into the menu here instead of picking the card.
 - (void)mouseDown:(NSEvent *)event {
+  if (event.modifierFlags & NSEventModifierFlagControl) {
+    NSMenu *menu = [self menuForEvent:event];
+    if (menu) {
+      [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+      return;
+    }
+  }
   if (self.onPick) self.onPick(self);
 }
 

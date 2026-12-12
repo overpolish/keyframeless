@@ -66,6 +66,16 @@ static void testCardsPickAndDrawOnce(void) {
   };
   [card mouseDown:[NSEvent new]];
   assert(picked == card);
+  // A card offers the menu it is given, and none without one; a plain click
+  // still picks a card that has a menu.
+  assert(![card menuForEvent:[NSEvent new]]);
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Box"];
+  card.menuProvider = ^NSMenu *(ICCard *which) {
+    return which == card ? menu : nil;
+  };
+  picked = nil;
+  [card mouseDown:[NSEvent new]];
+  assert([card menuForEvent:[NSEvent new]] == menu && picked == card);
   __block NSUInteger draws = 0;
   __block NSSize asked = NSZeroSize;
   card.imageProvider = ^NSImage *(NSSize points, CGFloat __unused scale) {

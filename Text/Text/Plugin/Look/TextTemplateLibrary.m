@@ -12,6 +12,8 @@ NSNotificationName const TextTemplateLibraryDidChangeNotification = @"TextTempla
 @implementation TextTemplateLibrary {
   NSURL *_bundled, *_user;
   NSArray<TextTemplate *> *_templates;
+  // Each saved template's file, as read on the last reload.
+  NSMapTable<TextTemplate *, NSURL *> *_savedFiles;
 }
 
 - (instancetype)initWithBundledDirectory:(NSURL *)bundled userDirectory:(NSURL *)user {
@@ -36,34 +38,38 @@ NSNotificationName const TextTemplateLibraryDidChangeNotification = @"TextTempla
   return shared;
 }
 
-static NSArray<TextTemplate *> *TextTemplatesIn(NSURL *directory) {
+static NSArray<TextTemplate *> *TextTemplatesIn(NSURL *directory, NSMapTable<TextTemplate *, NSURL *> *files) {
   NSMutableArray<TextTemplate *> *templates = [NSMutableArray array];
   if (!directory) return templates;
-  NSArray<NSURL *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtURL:directory
+  NSArray<NSURL *> *contents = [NSFileManager.defaultManager contentsOfDirectoryAtURL:directory
                                                         includingPropertiesForKeys:nil
                                                                            options:NSDirectoryEnumerationSkipsHiddenFiles
                                                                              error:NULL];
-  for (NSURL *file in files) {
+  for (NSURL *file in contents) {
     if (![file.pathExtension isEqualToString:TextTemplateExtension]) continue;
     NSData *data = [NSData dataWithContentsOfURL:file];
     TextTemplate *read = data ? [TextTemplate templateWithData:data] : nil;
-    if (read) [templates addObject:read];
+    if (!read) continue;
+    [templates addObject:read];
+    [files setObject:file forKey:read];
   }
   return templates;
 }
 
 - (void)reload {
-  NSArray<TextTemplate *> *bundled = [TextTemplatesIn(_bundled)
+  NSMapTable<TextTemplate *, NSURL *> *saved = [NSMapTable strongToStrongObjectsMapTable];
+  NSArray<TextTemplate *> *bundled = [TextTemplatesIn(_bundled, nil)
       sortedArrayUsingComparator:^NSComparisonResult(TextTemplate *a, TextTemplate *b) {
         return [@(a.number) compare:@(b.number)];
       }];
-  NSArray<TextTemplate *> *user = [TextTemplatesIn(_user)
+  NSArray<TextTemplate *> *user = [TextTemplatesIn(_user, saved)
       sortedArrayUsingComparator:^NSComparisonResult(TextTemplate *a, TextTemplate *b) {
         return [a.name localizedStandardCompare:b.name];
       }];
   NSArray<TextTemplate *> *templates = [bundled arrayByAddingObjectsFromArray:user];
   @synchronized(self) {
     _templates = templates;
+    _savedFiles = saved;
   }
 }
 
@@ -94,6 +100,32 @@ static NSArray<TextTemplate *> *TextTemplatesIn(NSURL *directory) {
   [self reload];
   [NSNotificationCenter.defaultCenter postNotificationName:TextTemplateLibraryDidChangeNotification object:self];
   return YES;
+}
+
+- (NSURL *)fileForTemplate:(TextTemplate *)textTemplate {
+  @synchronized(self) {
+    return [_savedFiles objectForKey:textTemplate];
+  }
+}
+
+- (BOOL)canDeleteTemplate:(TextTemplate *)textTemplate {
+  return [self fileForTemplate:textTemplate] != nil;
+}
+
+- (NSURL *)deleteTemplate:(TextTemplate *)textTemplate error:(NSError **)error {
+  NSURL *file = [self fileForTemplate:textTemplate];
+  if (!file) {
+    if (error)
+      *error = [NSError errorWithDomain:NSCocoaErrorDomain
+                                   code:NSFileNoSuchFileError
+                               userInfo:@{NSLocalizedDescriptionKey : @"Only saved templates can be deleted."}];
+    return nil;
+  }
+  NSURL *trashed = nil;
+  if (![NSFileManager.defaultManager trashItemAtURL:file resultingItemURL:&trashed error:error]) return nil;
+  [self reload];
+  [NSNotificationCenter.defaultCenter postNotificationName:TextTemplateLibraryDidChangeNotification object:self];
+  return trashed ?: file;
 }
 
 @end
