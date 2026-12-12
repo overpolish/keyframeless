@@ -58,6 +58,44 @@ static void testFilteringAndTheEmptyState(void) {
 
 // A card reports a pick with itself, and asks for its picture at its face's
 // size once until that size changes.
+// A badge draws white on a dark disc in the face's top-right corner, and the
+// rest of the face stays as it was.
+static void testBadgesMarkTheCorner(void) {
+  ICCard *card = Card(@"Mine");
+  NSColor *(^pixel)(NSPoint) = ^NSColor *(NSPoint point) {
+    NSBitmapImageRep *bitmap = [card bitmapImageRepForCachingDisplayInRect:card.bounds];
+    [card cacheDisplayInRect:card.bounds toBitmapImageRep:bitmap];
+    CGFloat scale = bitmap.pixelsWide / NSWidth(card.bounds);
+    return [[bitmap colorAtX:(NSInteger)(point.x * scale) y:(NSInteger)((NSHeight(card.bounds) - point.y) * scale)]
+        colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+  };
+  NSRect face = card.face;
+  NSPoint corner = NSMakePoint(NSMaxX(face) - 5 - 9, NSMaxY(face) - 5 - 3), middle = NSMakePoint(NSMidX(face), NSMidY(face));
+  NSColor *plainCorner = pixel(corner), *plainMiddle = pixel(middle);
+  card.badgeSymbolName = @"person.fill";
+  NSColor *badgedCorner = pixel(corner), *badgedMiddle = pixel(middle);
+  assert(fabs(badgedCorner.redComponent - plainCorner.redComponent) > 0.05);
+  assert(fabs(badgedMiddle.redComponent - plainMiddle.redComponent) < 0.01);
+}
+
+// Resting the pointer on a card plays its moving picture from the start, and
+// leaving it shows the still picture again; a card that cannot move stays
+// still.
+static void testCardsPlayWhileHovered(void) {
+  ICCard *card = Card(@"Rise");
+  [card mouseEntered:[NSEvent new]];
+  assert(!card.playing);
+  __block double asked = -1;
+  card.movingImageProvider = ^NSImage *(NSSize points, CGFloat __unused scale, double seconds) {
+    asked = seconds;
+    return [[NSImage alloc] initWithSize:points];
+  };
+  [card mouseEntered:[NSEvent new]];
+  assert(card.playing && asked >= 0 && asked < 0.1);
+  [card mouseExited:[NSEvent new]];
+  assert(!card.playing);
+}
+
 static void testCardsPickAndDrawOnce(void) {
   ICCard *card = Card(@"Box");
   __block ICCard *picked = nil;
@@ -100,7 +138,9 @@ int main(void) {
     testColumnsSpanTheWidth();
     testFilteringAndTheEmptyState();
     testCardsPickAndDrawOnce();
+    testBadgesMarkTheCorner();
+    testCardsPlayWhileHovered();
   }
-  puts("CardGridTests: columns spanning the width, filtering and the empty state, picks and one draw per size passed");
+  puts("CardGridTests: columns spanning the width, filtering and the empty state, picks and one draw per size, badges, hover playback passed");
   return 0;
 }

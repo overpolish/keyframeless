@@ -13,7 +13,6 @@
 // off, or long enough to say each word at this many seconds a word.
 static const CGSize TextPreviewFrame = {1920, 1080};
 static const CGFloat TextPreviewFill = 0.7;
-static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 
 @implementation TextCreatorPreview
 - (void)drawRect:(NSRect)dirtyRect {
@@ -113,19 +112,7 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 // The preview plays the in motion, holds, plays the out motion, and loops.
 - (TextTiming)timing {
   if (!_timer) return TextTimingStill;
-  TextTemplate *style = [self currentStyle];
-  __block NSUInteger words = 0;
-  [_text enumerateSubstringsInRange:NSMakeRange(0, _text.length)
-                            options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
-                         usingBlock:^(NSString *__unused word, NSRange __unused range, NSRange __unused enclosing, BOOL *__unused stop) {
-                           ++words;
-                         }];
-  // A look that follows the words being said holds long enough to say each
-  // one at a speaking pace.
-  double hold = style.look.followsSpeech ? MAX(TextPreviewHold, words * TextPreviewWordPace) : TextPreviewHold;
-  double duration = [style.look.motion.in durationForWords:words] + hold + [style.look.motion.out durationForWords:words];
-  double elapsed = fmod(NSProcessInfo.processInfo.systemUptime - _playStart, duration + 0.4);
-  return (TextTiming){elapsed, duration, {YES, YES}};
+  return TextPreviewLoopTiming([self currentStyle].look, _text, NSProcessInfo.processInfo.systemUptime - _playStart);
 }
 
 - (void)refreshPreview {
@@ -135,11 +122,7 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
   CGSize frame;
   TextState *fitted = TextPreviewFitted(still, TextPreviewFrame, TextPreviewFill, &frame);
   _preview.pictureFrame = frame;
-  _preview.state = [[TextState alloc] initWithText:fitted.markup.string
-                                              style:fitted.style
-                                          placement:fitted.placement
-                                               look:fitted.look
-                                             timing:[self timing]];
+  _preview.state = TextPreviewAtTiming(fitted, [self timing]);
   _preview.needsDisplay = YES;
 }
 

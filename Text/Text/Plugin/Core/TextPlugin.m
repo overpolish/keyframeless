@@ -51,11 +51,12 @@ static NSError *TextPluginError(NSString *description) {
   return YES;
 }
 
-// A new title takes the first bundled template's style, so it looks like a
-// template from the start; without one, the base style.
+// A new title takes Box's style, the first bundled template, so it looks like
+// a template from the start; without it, the base style. It is found by
+// number, as the gallery's order is by name and takes in saved templates.
 static TextTemplate *TextDefaultTemplate(void) {
-  TextTemplate *first = [TextTemplateLibrary shared].templates.firstObject;
-  return first ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
+  TextTemplate *box = [[TextTemplateLibrary shared] templateWithNumber:1];
+  return box ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
 }
 
 // Everything but the Template row, Text, the Font row and the motion switches

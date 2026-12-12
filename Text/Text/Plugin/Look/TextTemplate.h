@@ -75,7 +75,8 @@ extern NSNotificationName const TextTemplateLibraryDidChangeNotification;
 // The plugin's resources and ~/Library/Application Support/Keyframeless/Text
 // Templates.
 + (instancetype)shared;
-// Bundled ones by number, then saved ones by name. Read again on reload.
+// Bundled and saved ones together by name, then number. Read again on
+// reload.
 @property(nonatomic, readonly, copy) NSArray<TextTemplate *> *templates;
 - (void)reload;
 - (nullable TextTemplate *)templateWithNumber:(NSInteger)number;

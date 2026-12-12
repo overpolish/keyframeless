@@ -21,6 +21,15 @@ NS_ASSUME_NONNULL_BEGIN
 // Draws the picture for the card's face, `points` big at `scale` pixels a
 // point. Asked again only when the size or scale changes.
 @property(nonatomic, copy, nullable) NSImage *_Nullable (^imageProvider)(NSSize points, CGFloat scale);
+// Draws the face `seconds` into its motion. While the pointer rests on the
+// card it plays at 30 frames a second from when the pointer arrived, drawn at
+// once, since a host may run no draw cycle of its own; the still picture
+// shows otherwise. A card without one stays still.
+@property(nonatomic, copy, nullable) NSImage *_Nullable (^movingImageProvider)(NSSize points, CGFloat scale, double seconds);
+@property(nonatomic, readonly, getter=isPlaying) BOOL playing;
+// An SF Symbol shown white on a small dark disc in the face's top-right
+// corner, marking the card; none when nil.
+@property(nonatomic, copy, nullable) NSString *badgeSymbolName;
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic, copy, nullable) void (^onPick)(ICCard *card);
 // The card's context menu, shown on a right-click or Control-click; no menu

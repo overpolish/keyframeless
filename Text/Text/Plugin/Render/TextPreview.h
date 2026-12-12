@@ -29,6 +29,15 @@ void TextPreviewUseMetal(RSMetal *metal);
 // the frame and standing still, as a gallery tile shows it.
 TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat size);
 
+// Where a preview that plays `look`'s motion on `text` is `seconds` after it
+// started: the in motion, a hold, the out motion and a short pause, looping.
+// A look that follows the words being said holds long enough to say each one
+// at a speaking pace.
+TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds);
+
+// `state` at `timing`, everything else kept.
+TextState *TextPreviewAtTiming(TextState *state, TextTiming timing);
+
 // `state` moved so its box, with any points its layers declare, sits in the
 // middle of a picture shaped like `aspect`, with `frame` set to a frame
 // zoomed until they, with room for an outline and glow around them, fill

@@ -6,6 +6,8 @@
 #import "TextPreview.h"
 
 #import "TextChain.h"
+#import "TextMarkup.h"
+#import "TextMotion.h"
 
 TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat size) {
   TextStyle *style = [[TextStyle alloc] initWithFontName:textTemplate.fontName
@@ -15,6 +17,23 @@ TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat 
                                                 tracking:textTemplate.tracking];
   TextPlacement placement = {{0.5, 0.5}, 0, textTemplate.alignment, TextAnchorMiddle};
   return [[TextState alloc] initWithText:text style:style placement:placement look:textTemplate.look timing:TextTimingStill];
+}
+
+static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4, TextPreviewPause = 0.4;
+
+TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds) {
+  NSUInteger words = [TextMarkup markupWithString:text].wordCount;
+  double hold = look.followsSpeech ? MAX(TextPreviewHold, words * TextPreviewWordPace) : TextPreviewHold;
+  double duration = [look.motion.in durationForWords:words] + hold + [look.motion.out durationForWords:words];
+  return (TextTiming){fmod(MAX(seconds, 0), duration + TextPreviewPause), duration, {YES, YES}};
+}
+
+TextState *TextPreviewAtTiming(TextState *state, TextTiming timing) {
+  return [[TextState alloc] initWithText:state.markup.string
+                                   style:state.style
+                               placement:state.placement
+                                    look:state.look
+                                  timing:timing];
 }
 
 // The text's box with every point its layers declare, so a label's tail

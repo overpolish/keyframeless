@@ -115,7 +115,13 @@ static void testBundledTemplates(void) {
   NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
   TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
   TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil];
-  NSArray<TextTemplate *> *bundled = library.templates;
+  // The gallery lists them by name; checked here by number.
+  for (NSUInteger i = 1; i < library.templates.count; ++i)
+    assert([library.templates[i - 1].name localizedStandardCompare:library.templates[i].name] != NSOrderedDescending);
+  assert([library.templates.firstObject.identifier isEqualToString:@"box"]);
+  NSArray<TextTemplate *> *bundled = [library.templates sortedArrayUsingComparator:^NSComparisonResult(TextTemplate *a, TextTemplate *b) {
+    return [@(a.number) compare:@(b.number)];
+  }];
   NSArray *identifiers =
       @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase",
          @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip", @"label",
@@ -166,8 +172,8 @@ static void testBundledTemplates(void) {
   assert(TextTemplateMatches(bundled[0], @"  dark   rounded "));
 }
 
-// A saved template joins the library after the bundled ones, replaces one
-// with its identifier, and announces the change; deleting a saved one moves
+// A saved template joins the library among the bundled ones by name,
+// replaces one with its identifier, and announces the change; deleting a saved one moves
 // it to the Trash, and bundled ones cannot be.
 static void testSavedTemplatesReload(void) {
   NSURL *user = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
@@ -182,9 +188,13 @@ static void testSavedTemplatesReload(void) {
                                                             }];
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
-  assert(library.templates.count == 23 && library.templates.lastObject.number == 4242 && notices == 2);
+  TextTemplate *mineRead = [library templateWithNumber:4242];
+  NSUInteger at = [library.templates indexOfObject:mineRead];
+  assert(library.templates.count == 23 && mineRead && notices == 2);
+  // It sorts by name among the bundled ones: after Label, before Neon.
+  assert([library.templates[at - 1].name isEqualToString:@"Label"] && [library.templates[at + 1].name isEqualToString:@"Neon"]);
   // Only the saved one can go: to the Trash, out of the library, announced.
-  TextTemplate *saved = library.templates.lastObject, *bundled = library.templates.firstObject;
+  TextTemplate *saved = mineRead, *bundled = [library templateWithNumber:1];
   assert([library canDeleteTemplate:saved] && ![library canDeleteTemplate:bundled]);
   NSError *refused = nil;
   assert(![library deleteTemplate:bundled error:&refused] && refused && library.templates.count == 23);

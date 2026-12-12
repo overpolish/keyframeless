@@ -69,15 +69,12 @@ static NSArray<TextTemplate *> *TextTemplatesIn(NSURL *directory, NSMapTable<Tex
 
 - (void)reload {
   NSMapTable<TextTemplate *, NSURL *> *saved = [NSMapTable strongToStrongObjectsMapTable];
-  NSArray<TextTemplate *> *bundled = [TextTemplatesIn(_bundled, nil)
+  NSArray<TextTemplate *> *bundled = TextTemplatesIn(_bundled, nil), *user = TextTemplatesIn(_user, saved);
+  NSArray<TextTemplate *> *templates = [[bundled arrayByAddingObjectsFromArray:user]
       sortedArrayUsingComparator:^NSComparisonResult(TextTemplate *a, TextTemplate *b) {
-        return [@(a.number) compare:@(b.number)];
+        NSComparisonResult byName = [a.name localizedStandardCompare:b.name];
+        return byName != NSOrderedSame ? byName : [@(a.number) compare:@(b.number)];
       }];
-  NSArray<TextTemplate *> *user = [TextTemplatesIn(_user, saved)
-      sortedArrayUsingComparator:^NSComparisonResult(TextTemplate *a, TextTemplate *b) {
-        return [a.name localizedStandardCompare:b.name];
-      }];
-  NSArray<TextTemplate *> *templates = [bundled arrayByAddingObjectsFromArray:user];
   @synchronized(self) {
     _templates = templates;
     _savedFiles = saved;

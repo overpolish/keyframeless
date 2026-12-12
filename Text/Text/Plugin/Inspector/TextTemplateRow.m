@@ -27,6 +27,27 @@ static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = 
 @interface TextTemplateRow () <NSSearchFieldDelegate>
 @end
 
+static NSString *TextCardSampleFor(TextLook *look) {
+  return look.arrangement == TextArrangementStaircase ? TextCardStairsSample
+         : look.accent                                ? TextCardAccentSample
+         : look.followsSpeech                         ? TextCardSpeechSample
+                                                      : TextCardSample;
+}
+
+// A card's picture: its sample in the template's style at `timing`, zoomed on
+// the still text so playing the motion never changes the zoom.
+static NSImage *TextCardPicture(TextTemplate *textTemplate, NSSize points, CGFloat scale, TextTiming timing) {
+  CGSize frame;
+  TextState *still = TextPreviewFitted(TextPreviewState(textTemplate, TextCardSampleFor(textTemplate.look), TextCardTypeSize),
+                                       points, TextCardFill, &frame);
+  CGImageRef image = TextPreviewCreateImage(TextPreviewAtTiming(still, timing), frame,
+                                            CGSizeMake(points.width * scale, points.height * scale));
+  if (!image) return nil;
+  NSImage *picture = [[NSImage alloc] initWithCGImage:image size:points];
+  CGImageRelease(image);
+  return picture;
+}
+
 @implementation TextTemplateRow {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
@@ -84,28 +105,23 @@ static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = 
   card.toolTip = textTemplate.summary.length ? textTemplate.summary : textTemplate.name;
   card.selected = textTemplate.number == _selectedNumber;
   card.imageProvider = ^NSImage *(NSSize points, CGFloat scale) {
-    TextLook *look = textTemplate.look;
-    NSString *sample = look.arrangement == TextArrangementStaircase ? TextCardStairsSample
-                       : look.accent                                ? TextCardAccentSample
-                       : look.followsSpeech                         ? TextCardSpeechSample
-                                                                    : TextCardSample;
-    CGSize frame;
-    TextState *state = TextPreviewFitted(TextPreviewState(textTemplate, sample, TextCardTypeSize), points,
-                                         TextCardFill, &frame);
-    CGImageRef image = TextPreviewCreateImage(state, frame, CGSizeMake(points.width * scale, points.height * scale));
-    if (!image) return nil;
-    NSImage *picture = [[NSImage alloc] initWithCGImage:image size:points];
-    CGImageRelease(image);
-    return picture;
+    return TextCardPicture(textTemplate, points, scale, TextTimingStill);
+  };
+  // Resting the pointer on a card plays the template's motion on its sample.
+  card.movingImageProvider = ^NSImage *(NSSize points, CGFloat scale, double seconds) {
+    return TextCardPicture(textTemplate, points, scale,
+                           TextPreviewLoopTiming(textTemplate.look, TextCardSampleFor(textTemplate.look), seconds));
   };
   __weak TextTemplateRow *weakSelf = self;
   card.onPick = ^(ICCard *picked) {
     [weakSelf applyTemplate:picked.representedObject];
   };
-  if ([[TextTemplateLibrary shared] canDeleteTemplate:textTemplate])
+  if ([[TextTemplateLibrary shared] canDeleteTemplate:textTemplate]) {
+    card.badgeSymbolName = @"person.fill";
     card.menuProvider = ^NSMenu *(ICCard *__unused shown) {
       return [weakSelf menuForTemplate:textTemplate];
     };
+  }
   return card;
 }
 
