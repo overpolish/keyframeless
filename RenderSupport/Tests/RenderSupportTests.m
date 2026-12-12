@@ -66,7 +66,8 @@ static void testDistanceFieldsMeasureEachChannel(RSMetal *metal) {
   assert(!RSEncodeDistanceField(metal, [metal.queue commandBuffer], coverage, values, (simd_uint2){0, 4}, 6, field));
 }
 
-// A copy lands pixel for pixel in a byte output and a float one alike.
+// A copy lands pixel for pixel in a float output and an sRGB-format one; a
+// plain byte output takes the linear values encoded with the sRGB curve.
 static void testCopiesLandInAnyFormat(RSMetal *metal) {
   id<MTLTexture> source = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
   float values[Height][Width][4];
@@ -85,7 +86,10 @@ static void testCopiesLandInAnyFormat(RSMetal *metal) {
   });
   uint8_t copied[Height][Width][4];
   [bytes getBytes:copied bytesPerRow:Width * 4 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
-  assert(Near(copied[5][16][0], 128, 1) && Near(copied[12][3][1], 128, 1) && Near(copied[0][0][2], 64, 1));
+  // Linear 0.5 encodes to 188 and 0.25 to 137.
+  assert(Near(copied[5][16][0], 188, 1) && Near(copied[12][3][1], 188, 1) && Near(copied[0][0][2], 137, 1));
+  assert(RSCopyEncodesSRGB(MTLPixelFormatBGRA8Unorm) && !RSCopyEncodesSRGB(MTLPixelFormatRGBA16Float) &&
+         !RSCopyEncodesSRGB(MTLPixelFormatBGRA8Unorm_sRGB));
   __fp16 halves[Height][Width][4];
   [floats getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
   assert(Near(halves[23][31][0], 31 / 32.0, 1e-3) && Near(halves[23][31][1], 23 / 24.0, 1e-3));

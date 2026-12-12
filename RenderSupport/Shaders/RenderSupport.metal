@@ -24,6 +24,16 @@ fragment float4 RSCopyFragment(RSVertexOut in [[stage_in]], texture2d<float, acc
   return source.read(uint2(in.position.xy));
 }
 
+// Premultiplied linear in, premultiplied sRGB out: the colour is taken out
+// of its coverage, encoded, and multiplied back, as a gamma buffer holds it.
+fragment float4 RSCopySRGBFragment(RSVertexOut in [[stage_in]], texture2d<float, access::read> source [[texture(0)]]) {
+  float4 colour = source.read(uint2(in.position.xy));
+  float alpha = saturate(colour.a);
+  float3 linear = alpha > 0.0 ? saturate(colour.rgb / alpha) : float3(0.0);
+  float3 encoded = select(1.055 * pow(linear, float3(1.0 / 2.4)) - 0.055, linear * 12.92, linear <= 0.0031308);
+  return float4(encoded * alpha, alpha);
+}
+
 // Matches RSDistanceUniforms in RSPasses.m.
 struct RSDistanceUniforms {
   uint2 channels;

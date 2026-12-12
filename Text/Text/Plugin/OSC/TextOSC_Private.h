@@ -14,6 +14,16 @@ NS_ASSUME_NONNULL_BEGIN
 // The text's box, then each point a layer's shader declares, in stack order.
 enum { TextOSCPartText = 1, TextOSCPartFirstPoint = 2 };
 
+// What a point drag measures from, kept at the press.
+@interface TextPointPress : NSObject
+- (instancetype)initWithLook:(TextLook *)look layer:(NSUInteger)layer parameter:(SSParameter *)parameter centre:(CGPoint)centre em:(CGFloat)em;
+@property(nonatomic, readonly) TextLook *look;
+@property(nonatomic, readonly) NSUInteger layer;
+@property(nonatomic, readonly) SSParameter *parameter;
+@property(nonatomic, readonly) CGPoint centre;
+@property(nonatomic, readonly) CGFloat em;
+@end
+
 // Editing state. Control callbacks arrive on several threads, so every read
 // and write of it holds @synchronized(self). The host keeps a control per
 // viewer, so each edits on its own.
@@ -22,6 +32,8 @@ enum { TextOSCPartText = 1, TextOSCPartFirstPoint = 2 };
 // The current press places the caret or selects rather than moving the box.
 @property(nonatomic) BOOL selecting;
 @property(nonatomic) TextSelection selection;
+// The point drag under way, if any.
+@property(atomic, nullable) TextPointPress *pointPress;
 @end
 
 @interface TextOSC (Editing)

@@ -54,10 +54,15 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
   return YES;
 }
 
+BOOL RSCopyEncodesSRGB(MTLPixelFormat format) {
+  return format == MTLPixelFormatBGRA8Unorm || format == MTLPixelFormatRGBA8Unorm;
+}
+
 BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
                   id<MTLTexture> destination) {
+  NSString *fragment = RSCopyEncodesSRGB(destination.pixelFormat) ? @"RSCopySRGBFragment" : @"RSCopyFragment";
   id<MTLRenderPipelineState> pipeline = [metal pipelineWithVertex:@"RSFullScreenVertex"
-                                                         fragment:@"RSCopyFragment"
+                                                         fragment:fragment
                                                            format:destination.pixelFormat];
   if (!pipeline) return NO;
   MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];

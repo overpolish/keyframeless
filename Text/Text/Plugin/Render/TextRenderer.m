@@ -43,8 +43,7 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
   // Parameter colours arrive in the output's colour space, so they go to the
   // GPU unconverted (docs/host/parameters.md).
   NSError *problem = nil;
-  if (!TextRenderScene([TextScene sceneWithState:state frame:frame], frame, imageRect, tileRect, destination.colorSpace, metal,
-                       output, &problem)) {
+  if (!TextRenderScene([TextScene sceneWithState:state frame:frame], frame, imageRect, tileRect, metal, output, &problem)) {
     if (error) *error = TextRenderError(problem.localizedDescription ?: @"The GPU could not draw the text.");
     return NO;
   }

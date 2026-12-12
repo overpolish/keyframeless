@@ -41,6 +41,21 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
   return count;
 }
 
+@implementation TextPointPress
+
+- (instancetype)initWithLook:(TextLook *)look layer:(NSUInteger)layer parameter:(SSParameter *)parameter centre:(CGPoint)centre em:(CGFloat)em {
+  if ((self = [super init])) {
+    _look = look;
+    _layer = layer;
+    _parameter = parameter;
+    _centre = centre;
+    _em = em;
+  }
+  return self;
+}
+
+@end
+
 @implementation TextOSC (Points)
 
 // Each point is a disc, as a box's corners are.
@@ -53,41 +68,37 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
   return count;
 }
 
+// Reading the clip again mid-drag gives no usable state in Final Cut Pro, so
+// the press keeps what the drag needs, as the box's own drags do: the look,
+// which point, and the box's centre and type size it is measured from.
 - (BOOL)beginPointDrag:(OSCDrag)drag state:(TextState *)state layout:(TextLayout *)layout {
   TextPoint points[OSCMaximumBoxes];
   NSUInteger index = (NSUInteger)(drag.part - TextOSCPartFirstPoint);
-  BOOL begun = index < TextPoints(state, layout, points, OSCMaximumBoxes);
+  BOOL begun = index < TextPoints(state, layout, points, OSCMaximumBoxes) && state.style.size > 0;
+  if (begun)
+    self.pointPress = [[TextPointPress alloc] initWithLook:state.look
+                                                     layer:points[index].layer
+                                                 parameter:points[index].parameter
+                                                    centre:CGPointMake(CGRectGetMidX(layout.box), CGRectGetMidY(layout.box))
+                                                        em:state.style.size];
   os_log(TextPointLog(), "begin part %ld index %lu begun %d", (long)drag.part, (unsigned long)index, begun);
   return begun;
 }
 
 // The point moves with the pointer, its value kept in ems so it follows the
-// text when Position or Size change later. The look is re-read each tick and
-// written whole, as it lives in one hidden parameter.
+// text when Position or Size change later. The look lives whole in one hidden
+// parameter, so it is written whole.
 - (BOOL)continuePointDrag:(OSCDrag)drag atTime:(CMTime)time {
-  TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
-  TextLayout *layout = [state layoutForFrame:drag.frame];
-  TextPoint points[OSCMaximumBoxes];
-  NSUInteger index = (NSUInteger)(drag.part - TextOSCPartFirstPoint);
-  if (!layout || index >= TextPoints(state, layout, points, OSCMaximumBoxes)) {
-    os_log(TextPointLog(), "continue found no point %lu (state %d layout %d)", (unsigned long)index, state != nil, layout != nil);
-    return NO;
-  }
-  CGFloat em = state.style.size;
-  if (em <= 0) return NO;
+  TextPointPress *press = self.pointPress;
+  if (!press) return NO;
   NSMutableArray<TextLayer *> *layers = [NSMutableArray array];
-  for (TextLayer *layer in state.look.layers) [layers addObject:[layer copy]];
-  [layers[points[index].layer] setValue:(simd_float4){(float)((drag.point.x - CGRectGetMidX(layout.box)) / em),
-                                                      (float)((drag.point.y - CGRectGetMidY(layout.box)) / em), 0, 0}
-                           forParameter:points[index].parameter];
+  for (TextLayer *layer in press.look.layers) [layers addObject:[layer copy]];
+  [layers[press.layer] setValue:(simd_float4){(float)((drag.point.x - press.centre.x) / press.em),
+                                              (float)((drag.point.y - press.centre.y) / press.em), 0, 0}
+                   forParameter:press.parameter];
   id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-  NSString *look = [state.look lookWithLayers:layers].JSONString;
-  BOOL wrote = set && [set setStringParameterValue:look toParameter:TextParameterLook];
-  NSString *reread = nil;
-  [[self.apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)] getStringParameterValue:&reread
-                                                                                    fromParameter:TextParameterLook];
-  os_log(TextPointLog(), "continue point %lu to (%.1f, %.1f) set %d wrote %d kept %d", (unsigned long)index, drag.point.x,
-         drag.point.y, set != nil, wrote, [reread isEqualToString:look]);
+  BOOL wrote = set && [set setStringParameterValue:[press.look lookWithLayers:layers].JSONString toParameter:TextParameterLook];
+  os_log(TextPointLog(), "continue to (%.1f, %.1f) set %d wrote %d", drag.point.x, drag.point.y, set != nil, wrote);
   return wrote;
 }
 

@@ -60,15 +60,13 @@ typedef struct {
   // their size in pixels.
   CGRect inputFrame;
   CGSize inputPixels;
-  // The output's colour space, which Text's sRGB colours are converted
-  // into; NULL passes them as they are.
-  CGColorSpaceRef _Nullable space;
 } TextRenderPlacement;
 
 // Fills the host's lanes for `scene` drawn as `placement` says.
 void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement placement);
 
-// A straight-alpha sRGB colour in `space`, alpha kept; unchanged for NULL.
-simd_float4 TextWorkingColour(simd_float4 colour, CGColorSpaceRef _Nullable space);
+// A straight-alpha sRGB colour in linear light, decoded with the sRGB curve,
+// alpha kept.
+simd_float4 TextLinearColour(simd_float4 colour);
 
 NS_ASSUME_NONNULL_END

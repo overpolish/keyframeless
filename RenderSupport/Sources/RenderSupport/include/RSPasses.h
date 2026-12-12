@@ -27,8 +27,14 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
                            id<MTLTexture> values, simd_uint2 channels, float reach, id<MTLTexture> field);
 
 // Encodes a copy of `source` into `destination`, the same size, as a draw so
-// it lands in whatever pixel format the destination has.
+// it lands in whatever pixel format the destination has. A premultiplied
+// linear source copied into an 8-bit destination that does not encode itself
+// is encoded with the sRGB curve on the way, as an 8-bit host buffer holds
+// sRGB; a float or sRGB-format destination takes the values as they are.
 BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
                   id<MTLTexture> destination);
+
+// Whether RSEncodeCopy encodes into a destination of `format`.
+BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 
 NS_ASSUME_NONNULL_END

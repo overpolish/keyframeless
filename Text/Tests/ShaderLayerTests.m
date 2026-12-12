@@ -82,24 +82,18 @@ static void testOutlinesFadeWithTheirWord(void) {
   free(pixels);
 }
 
-// Rendered into a linear output, Text's sRGB colours arrive as the same
-// colours in linear light: the face's #ffcc00 green is 0.6 there, and a
-// layer's colour control converts alike.
+// The layers work in linear light: Text's sRGB colours, the face's and a
+// layer's colour control alike, arrive decoded, #ffcc00's green as 0.6.
 static void testColoursMeetTheOutputsSpace(void) {
   TextStyle *style = [[TextStyle alloc] initWithFontName:@"Helvetica Neue" size:108 colour:(TextColour){1, 0.8, 0, 1}];
   NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"background", @"values" : @{@"uColor" : @"#ffcc00", @"uPadding" : @1}}, @{@"shader" : @"face"} ]};
   TextState *state = MakeState(@"Text", style, At(Centre), [TextLook lookWithJSONObject:json], TextTimingStill);
   TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
-  CGColorSpaceRef linear = CGColorSpaceCreateWithName(kCGColorSpaceLinearSRGB);
-  float *pixels = RenderIn(scene, Frame, Frame, linear);
+  float *pixels = Render(scene, Frame, Frame);
   CGRect box = scene.layout.box;
   simd_float4 beside = PixelAt(pixels, (int)CGRectGetMinX(box) - 20, (int)CGRectGetMidY(box));
   assert(Near(beside.x, 1, 0.01) && Near(beside.y, 0.6038, 0.01) && Near(beside.w, 1, 0.01));
   free(pixels);
-  pixels = Render(scene, Frame, Frame);
-  assert(Near(PixelAt(pixels, (int)CGRectGetMinX(box) - 20, (int)CGRectGetMidY(box)).y, 0.8, 0.01));
-  free(pixels);
-  CGColorSpaceRelease(linear);
 }
 
 int main(void) {

@@ -91,10 +91,7 @@ CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels)
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
   CGRect image = CGRectMake(0, 0, width, height);
-  static CGColorSpaceRef linear;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{ linear = CGColorSpaceCreateWithName(kCGColorSpaceLinearSRGB); });
-  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, linear, metal, output, NULL))
+  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, metal, output, NULL))
     return NULL;
   // The render stores its bottom row first and images their top row.
   size_t bytesPerRow = width * 4;

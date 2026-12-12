@@ -82,3 +82,6 @@ A control gets no click count, but two presses on the same spot within `NSEvent.
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with temporary logging in `OSCControl`: double-clicks on Text's box 0.13 to 0.25 s apart, the keys above logged and claimed, Space claimed without playback, and nothing logged for Escape, ⌘Z or ⌥E E. Also verified there the same day: Text's editing on the picture, built on these keys, types, deletes, moves the caret and undoes a key at a time; and a press outside the box, which the hit test did not claim, never reached `mouseDown`, so editing did not end. Unverified: that claiming the canvas in the hit test passes those presses on. Unverified: Motion 7.0, the up and down arrows, forward delete, and whether a key repeats while held.
 
+## Reading parameters during a drag
+
+Verified in FCP (2026-12-12, from Text's point-drag log): reading Text's whole state again inside `mouseDragged` returned a state whose text or size was empty, so its layout failed on every tick, while the press had read it fine. Text's box drags never read during a drag; they keep what they need from the press, and point drags now do the same (`Text/Text/Plugin/OSC/TextOSC+Points.m`). Which parameter read comes back empty has not been narrowed down.

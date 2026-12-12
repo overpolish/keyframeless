@@ -51,7 +51,9 @@ From the SDK: `FxParameterAPI.h` and `FxTypes.h`. The host converts a colour par
 
 Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), text filled with the remapped values unconverted matched a Motion rectangle given the same colour. Verified by the user in FCP (2026-12): with the values unconverted, a template's #111111 text came out #494949 and #FFCC00 came out #FFE700, a linear working space reading sRGB numbers as linear light.
 
-Text now sets `kFxParameterFlag_DONT_REMAP_COLORS` on its hidden Color, keeps every colour as sRGB, and converts each into the output tile's `colorSpace` when it renders (`Text/Text/Plugin/Render/TextChain.h`). Unverified: that FCP's tile `colorSpace` names its linear working space in both Rec. 709 and wide-gamut HDR projects, and Motion with the flag.
+Verified by the user in FCP (2026-12-12): converting colours into the output tile's `colorSpace` left them unchanged, so the tile's colour space does not say the buffer is linear.
+
+Text now sets `kFxParameterFlag_DONT_REMAP_COLORS` on its hidden Color, keeps every colour as sRGB, decodes each with the sRGB curve when it renders, and encodes the result back only into an 8-bit output, as Mirage did (`Text/Text/Plugin/Render/TextChain.h`). Unverified: the result in FCP, wide-gamut HDR projects (the primaries are not converted), and Motion with the flag.
 
 ## Custom parameter classes
 

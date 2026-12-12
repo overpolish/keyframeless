@@ -24,10 +24,11 @@ static const CGFloat TextInputReach = 2;
 // on the GPU, then each layer's shader runs over the whole tile, reading what
 // the layers below drew and replacing it. A layer whose shader does not
 // compile is passed over. A nil scene clears the output. Waits for the GPU.
-// Text's colours are sRGB, its own and every layer's; each is converted into
-// `space`, the output's colour space, so the layers work in it, or passed as
-// it is when `space` is NULL.
-BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, CGColorSpaceRef _Nullable space,
-                     RSMetal *metal, id<MTLTexture> output, NSError **error);
+// The layers work in linear light, as Final Cut Pro's float buffers hold it:
+// Text's colours, its own and every layer's, are sRGB and decoded with the
+// sRGB curve on the way in, and an 8-bit output gets the result encoded back
+// (RSEncodeCopy), as Mirage does.
+BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
+                     id<MTLTexture> output, NSError **error);
 
 NS_ASSUME_NONNULL_END
