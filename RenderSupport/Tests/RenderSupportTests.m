@@ -82,7 +82,8 @@ static void testCopiesLandInAnyFormat(RSMetal *metal) {
   id<MTLTexture> bytes = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageRenderTarget);
   id<MTLTexture> floats = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget);
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
-    return RSEncodeCopy(metal, commands, source, bytes) && RSEncodeCopy(metal, commands, source, floats);
+    return RSEncodeCopy(metal, commands, source, bytes, (simd_uint2){0, 0}) &&
+           RSEncodeCopy(metal, commands, source, floats, (simd_uint2){0, 0});
   });
   uint8_t copied[Height][Width][4];
   [bytes getBytes:copied bytesPerRow:Width * 4 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
@@ -93,6 +94,37 @@ static void testCopiesLandInAnyFormat(RSMetal *metal) {
   __fp16 halves[Height][Width][4];
   [floats getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
   assert(Near(halves[23][31][0], 31 / 32.0, 1e-3) && Near(halves[23][31][1], 23 / 24.0, 1e-3));
+}
+
+// A smaller source copied in at an origin lands there pixel for pixel, and the
+// rest of the destination is cleared, whatever it held.
+static void testCopiesLandAtTheirOrigin(RSMetal *metal) {
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
+                                                                                       width:8
+                                                                                      height:4
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> source = [metal.device newTextureWithDescriptor:descriptor];
+  float block[4][8][4];
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 8; ++x) {
+      block[y][x][0] = x / 8.0f;
+      block[y][x][1] = y / 4.0f;
+      block[y][x][2] = 0;
+      block[y][x][3] = 1;
+    }
+  [source replaceRegion:MTLRegionMake2D(0, 0, 8, 4) mipmapLevel:0 withBytes:block bytesPerRow:8 * 16];
+  id<MTLTexture> destination = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageRenderTarget);
+  float full[Height][Width][4];
+  for (int i = 0; i < Height * Width * 4; ++i) ((float *)full)[i] = 9;
+  [destination replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:full bytesPerRow:Width * 16];
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeCopy(metal, commands, source, destination, (simd_uint2){10, 5});
+  });
+  [destination getBytes:full bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(full[5][10][3] == 1 && full[5][10][0] == 0 && Near(full[8][17][0], 7 / 8.0, 1e-6) && Near(full[8][17][1], 0.75, 1e-6));
+  assert(full[0][0][3] == 0 && full[4][10][3] == 0 && full[9][10][3] == 0 && full[5][18][3] == 0 && full[23][31][3] == 0);
 }
 
 // Pipelines are built once per function and format, blending ones apart, and
@@ -123,6 +155,7 @@ int main(int argc, const char *argv[]) {
     assert(metal);
     testDistanceFieldsMeasureEachChannel(metal);
     testCopiesLandInAnyFormat(metal);
+    testCopiesLandAtTheirOrigin(metal);
     testPipelinesAreBuiltOnce(metal);
   }
   puts("RenderSupportTests passed");

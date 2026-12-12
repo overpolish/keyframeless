@@ -77,4 +77,8 @@ TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMot
 // surrounds and previews frame.
 CGRect TextPaddedBox(TextState *state, TextLayout *layout);
 
+// The padded box with every point the look's layers declare, such as a
+// label's tip: as far from the text as its layers place anything.
+CGRect TextReachedBox(TextState *state, TextLayout *layout);
+
 NS_ASSUME_NONNULL_END

@@ -10,6 +10,10 @@
 #import "TextInputs.h"
 #import "TextShaderHost.h"
 
+// How far past the reached box the layers run, in ems, for the round end of a
+// label's tail or an extrusion past its handle.
+static const CGFloat TextWorkMargin = 0.5;
+
 static NSError *TextChainError(NSString *description) {
   return [NSError errorWithDomain:@"TextRender" code:1 userInfo:@{NSLocalizedDescriptionKey : description}];
 }
@@ -53,31 +57,59 @@ static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const s
   return lanes;
 }
 
+// Where the layers run, in the host's pixels: within reach of the text, its
+// padded box and the points its layers declare, as the text moves, kept to
+// the tile; the whole tile when a layer draws across the frame. Shading only
+// there spares the frame's empty pixels, most of a 4K frame.
+static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable inputs, CGSize frame, CGRect image,
+                             CGRect tile) {
+  if (!scene || !inputs) return CGRectNull;
+  for (TextLayer *layer in scene.state.look.layers)
+    if (layer.drawsWholeFrame) return tile;
+  CGFloat margin = TextWorkMargin * scene.em;
+  CGRect reached = CGRectInset(TextReachedBox(scene.state, scene.layout), -margin, -margin);
+  reached = CGRectUnion(reached, CGRectApplyAffineTransform(reached, scene.wholeTransform));
+  // Inputs with no glyphs sit far off the frame and reach nothing.
+  if (CGRectGetMinX(inputs.frame) > -1e5) reached = CGRectUnion(reached, inputs.frame);
+  CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  CGRect host = CGRectIntegral(CGRectMake(CGRectGetMinX(image) + CGRectGetMinX(reached) * scaleX,
+                                          CGRectGetMinY(image) + CGRectGetMinY(reached) * scaleY,
+                                          CGRectGetWidth(reached) * scaleX, CGRectGetHeight(reached) * scaleY));
+  return CGRectIntersection(host, tile);
+}
+
 BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
                      NSError **error) {
-  NSUInteger width = output.width, height = output.height;
-  id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
-  id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
   id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
-  if (!current || !next || !commands || frame.width <= 0 || frame.height <= 0) {
+  if (!commands || frame.width <= 0 || frame.height <= 0) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;
   }
   commands.label = @"Text Render";
-  TextClear(commands, current);
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (scene) {
+  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, &fresh))) {
+    if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
+    return NO;
+  }
+  CGRect work = TextWorkRegion(scene, inputs, frame, image, tile);
+  // Nothing to draw still clears the output, through a single clear pixel.
+  BOOL empty = CGRectIsNull(work) || CGRectGetWidth(work) < 1 || CGRectGetHeight(work) < 1;
+  if (empty) work = CGRectMake(CGRectGetMinX(tile), CGRectGetMinY(tile), 1, 1);
+  NSUInteger width = (NSUInteger)CGRectGetWidth(work), height = (NSUInteger)CGRectGetHeight(work);
+  id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+  id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+  if (!current || !next) {
+    if (error) *error = TextChainError(@"The GPU could not make room for the text.");
+    return NO;
+  }
+  TextClear(commands, current);
+  if (scene && !empty) {
     CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
-    inputs = TextInputsFor(scene, frame, image, tile, metal, commands, &fresh);
-    if (!inputs) {
-      if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
-      return NO;
-    }
     TextRenderPlacement placement = {frame,
                                      CGSizeMake(1 / scaleX, 1 / scaleY),
-                                     CGPointMake((CGRectGetMinX(tile) - CGRectGetMinX(image)) / scaleX,
-                                                 (CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY),
+                                     CGPointMake((CGRectGetMinX(work) - CGRectGetMinX(image)) / scaleX,
+                                                 (CGRectGetMinY(work) - CGRectGetMinY(image)) / scaleY),
                                      CGSizeMake(width, height),
                                      inputs.frame,
                                      CGSizeMake(inputs.shape.width, inputs.shape.height)};
@@ -114,7 +146,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
       next = swap;
     }
   }
-  if (!RSEncodeCopy(metal, commands, current, output)) {
+  simd_uint2 origin = {(unsigned)(CGRectGetMinX(work) - CGRectGetMinX(tile)), (unsigned)(CGRectGetMinY(work) - CGRectGetMinY(tile))};
+  if (!RSEncodeCopy(metal, commands, current, output, origin)) {
     if (error) *error = TextChainError(@"The GPU could not draw into the output.");
     return NO;
   }

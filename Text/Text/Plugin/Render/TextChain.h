@@ -22,7 +22,8 @@ static const CGFloat TextInputReach = 2;
 // pixels, y up, the output's first row its bottom one. The glyphs are drawn
 // on the CPU once into inputs covering where they land, their shapes measured
 // on the GPU, and kept for later frames that hold still (TextInputs.h); then
-// each layer's shader runs over the whole tile, reading what
+// each layer's shader runs over the part of the tile within reach of the text,
+// or the whole tile when a layer draws across the frame (TextLayer.h), reading what
 // the layers below drew and replacing it. A layer whose shader does not
 // compile is passed over. A nil scene clears the output. Waits for the GPU.
 // The layers work in linear light, as Final Cut Pro's float buffers hold it:

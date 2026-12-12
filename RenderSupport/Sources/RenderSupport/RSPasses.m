@@ -59,7 +59,7 @@ BOOL RSCopyEncodesSRGB(MTLPixelFormat format) {
 }
 
 BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
-                  id<MTLTexture> destination) {
+                  id<MTLTexture> destination, simd_uint2 origin) {
   NSString *fragment = RSCopyEncodesSRGB(destination.pixelFormat) ? @"RSCopySRGBFragment" : @"RSCopyFragment";
   id<MTLRenderPipelineState> pipeline = [metal pipelineWithVertex:@"RSFullScreenVertex"
                                                          fragment:fragment
@@ -67,12 +67,23 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
   if (!pipeline) return NO;
   MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
   pass.colorAttachments[0].texture = destination;
-  pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+  BOOL covers = origin.x == 0 && origin.y == 0 && source.width >= destination.width && source.height >= destination.height;
+  pass.colorAttachments[0].loadAction = covers ? MTLLoadActionDontCare : MTLLoadActionClear;
+  pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0);
   pass.colorAttachments[0].storeAction = MTLStoreActionStore;
   id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
   encoder.label = @"Copy";
   [encoder setRenderPipelineState:pipeline];
+  NSUInteger width = MIN(source.width, destination.width - MIN(origin.x, destination.width));
+  NSUInteger height = MIN(source.height, destination.height - MIN(origin.y, destination.height));
+  if (!width || !height) {
+    [encoder endEncoding];
+    return YES;
+  }
+  [encoder setViewport:(MTLViewport){origin.x, origin.y, width, height, 0, 1}];
+  [encoder setScissorRect:(MTLScissorRect){origin.x, origin.y, width, height}];
   [encoder setFragmentTexture:source atIndex:0];
+  [encoder setFragmentBytes:&origin length:sizeof origin atIndex:0];
   [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
   [encoder endEncoding];
   return YES;

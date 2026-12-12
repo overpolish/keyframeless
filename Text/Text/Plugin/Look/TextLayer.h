@@ -38,6 +38,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, copy) NSString *title;
 // The controls its source declares; empty while the directives are broken.
 @property(nonatomic, readonly, copy) NSArray<SSParameter *> *parameters;
+// Whether its source says, with a `// #wholeframe` line, that it draws across
+// the whole frame. Layers run only over the part of the frame within reach of
+// the text, the padded box and the points layers declare, unless one says so.
+@property(nonatomic, readonly) BOOL drawsWholeFrame;
 // A control's value as the shader receives it (SSParameter.h): the stored one
 // kept to what the control allows, or the default.
 - (simd_float4)valueForParameter:(SSParameter *)parameter;

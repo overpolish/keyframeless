@@ -209,6 +209,20 @@ static void testStillFramesShareTheirInputs(void) {
   free(kept);
 }
 
+// Layers run within reach of the text, so a shader that fills everything
+// leaves the frame's far corner clear, unless it says it draws across the
+// whole frame.
+static void testLayersRunNearTheTextUnlessWholeFrame(void) {
+  NSString *fill = @"void mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+  NSString *whole = [@"// #wholeframe\n" stringByAppendingString:fill];
+  float *near = Render(LayersScene(@"Text", @[ @{@"source" : fill} ], TextTimingStill), Frame, Frame);
+  float *everywhere = Render(LayersScene(@"Text", @[ @{@"source" : whole} ], TextTimingStill), Frame, Frame);
+  assert(PixelAt(near, 960, 540).w == 1 && PixelAt(near, 5, 5).w == 0 && PixelAt(near, 1910, 1070).w == 0);
+  assert(PixelAt(everywhere, 5, 5).w == 1 && PixelAt(everywhere, 1910, 1070).w == 1);
+  free(near);
+  free(everywhere);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -216,6 +230,7 @@ int main(void) {
     testLabelTailsDrawOutAndBack();
     testPaddingGrowsTheBox();
     testStillFramesShareTheirInputs();
+    testLayersRunNearTheTextUnlessWholeFrame();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

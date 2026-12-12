@@ -219,3 +219,16 @@ CGRect TextPaddedBox(TextState *state, TextLayout *layout) {
   CGFloat padding = state.look.boxPadding * state.style.size;
   return CGRectInset(layout.box, -padding, -padding);
 }
+
+CGRect TextReachedBox(TextState *state, TextLayout *layout) {
+  CGRect bounds = TextPaddedBox(state, layout), box = layout.box;
+  CGFloat em = state.style.size;
+  for (TextLayer *layer in state.look.layers)
+    for (SSParameter *parameter in layer.parameters)
+      if (parameter.kind == SSParameterPoint) {
+        simd_float4 value = [layer valueForParameter:parameter];
+        CGPoint point = CGPointMake(CGRectGetMidX(box) + value.x * em, CGRectGetMidY(box) + value.y * em);
+        bounds = CGRectUnion(bounds, CGRectMake(point.x, point.y, 0, 0));
+      }
+  return bounds;
+}

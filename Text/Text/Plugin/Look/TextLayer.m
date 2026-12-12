@@ -64,6 +64,18 @@
   return _shader ? [TextShaderLibrary.shared titleForShader:_shader] : @"Shader";
 }
 
+- (BOOL)drawsWholeFrame {
+  static NSRegularExpression *pattern;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    pattern = [NSRegularExpression regularExpressionWithPattern:@"^[ \\t]*//[ \\t]*#wholeframe\\b"
+                                                        options:NSRegularExpressionAnchorsMatchLines
+                                                          error:NULL];
+  });
+  NSString *source = self.source;
+  return [pattern firstMatchInString:source options:0 range:NSMakeRange(0, source.length)] != nil;
+}
+
 - (NSArray<SSParameter *> *)parameters {
   NSString *source = self.source;
   @synchronized(self) {
