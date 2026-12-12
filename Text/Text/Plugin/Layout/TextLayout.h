@@ -140,8 +140,9 @@ typedef NS_ENUM(NSInteger, TextGlyphs) {
              alpha:(CGFloat)alpha;
 // Calls `block` for every glyph in reading order with the word it belongs to,
 // indexed like `words` and NSNotFound between words, the characters it shows,
-// its font, and its baseline origin in frame space, unmoved.
-- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger word, NSString *characters, CTFontRef font, CGPoint origin))block;
+// its font and glyph, and its baseline origin in frame space, unmoved.
+- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger word, NSString *characters, CTFontRef font, CGGlyph glyph,
+                                            CGPoint origin))block;
 @end
 
 // Caret and selection geometry for editing in place. Insertion points run

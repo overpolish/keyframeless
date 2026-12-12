@@ -29,6 +29,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSArray<NSData *> *)strokesForCharacter:(NSString *)character;
 @end
 
+// A run of CGPoints in thousandths of an em drawn as B-spline curves between
+// its corners, the points where it turns back by more than a right angle,
+// sampled every few thousandths. scripts/fonts/build-stroke-font.py smooths
+// a stroke font's outlines the same way.
+NSData *TextStrokeSmoothed(NSData *stroke);
+
 // Registers every SVG stroke font in `directory` under its family, so text in
 // that family can be drawn as strokes.
 void TextRegisterStrokeFontsInDirectory(NSURL *directory);

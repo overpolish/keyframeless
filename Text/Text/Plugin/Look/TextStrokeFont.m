@@ -75,8 +75,7 @@ static BOOL TextStrokeTurnsBack(CGPoint a, CGPoint b, CGPoint c) {
   return u.x * w.x + u.y * w.y < cos(TextStrokeCornerDegrees * M_PI / 180) * hypot(u.x, u.y) * hypot(w.x, w.y);
 }
 
-// The stroke drawn as smooth curves between its corners.
-static NSData *TextStrokeSmoothed(NSData *stroke) {
+NSData *TextStrokeSmoothed(NSData *stroke) {
   NSMutableData *unique = [NSMutableData data];
   const CGPoint *given = stroke.bytes;
   for (NSUInteger i = 0, count = stroke.length / sizeof(CGPoint); i < count; ++i) {

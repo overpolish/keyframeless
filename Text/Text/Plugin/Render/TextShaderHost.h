@@ -47,13 +47,17 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    how far p is from those shapes (0 inside, far past 2
 //                                    ems), and the opacity of the nearest part
 //   strokeDistance(p), strokeProgress(p), strokeDirection(p)
-//                                    exactly how far p is from the text's pen strokes,
-//                                    for a font with a stroke font, how far along all
+//                                    exactly how far p is from the pen strokes of the
+//                                    text, in any font (TextGlyphStrokes.h), how far along all
 //                                    of them, 0 to 1 in reading order, the nearest
 //                                    point lies, and which way it runs, in radians from
 //                                    0 (level) to just under pi, y up
 //   strokeWrittenDistance(p, upTo)   how far p is from the strokes written up to upTo
 //                                    of their length, ending in a round pen tip
+//   strokeRadius(p)                  half the letter's thickness at the nearest stroke
+//   strokeWritten(p, upTo)           0 to 1, how much of p the pen has written by upTo:
+//                                    the letter and what is drawn around it, revealed
+//                                    along the strokes with a round tip
 //   wholeRest(p), saidRest(p)        p moved back to where the text or the said word rests
 //   over(top, under), premultiplied(c), edge(d), boxDistance(p, box, radius), grow(box, by)
 @interface TextShaderHost : NSObject

@@ -9,6 +9,9 @@
     "textColor": "#ffffff",
     "layers": [
       {
+        "shader": "face"
+      },
+      {
         "shader": "pen"
       }
     ],

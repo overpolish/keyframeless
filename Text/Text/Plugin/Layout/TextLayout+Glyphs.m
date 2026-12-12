@@ -82,7 +82,7 @@
   }
 }
 
-- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger, NSString *, CTFontRef, CGPoint))block {
+- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger, NSString *, CTFontRef, CGGlyph, CGPoint))block {
   NSArray<TextWord *> *words = self.words;
   NSMutableData *map = [self wordIndexOfCharacters:words];
   const NSUInteger *wordOf = map.bytes;
@@ -97,15 +97,18 @@
       if (!count || !font) continue;
       NSMutableData *positions = [NSMutableData dataWithLength:(NSUInteger)count * sizeof(CGPoint)];
       NSMutableData *indices = [NSMutableData dataWithLength:(NSUInteger)count * sizeof(CFIndex)];
+      NSMutableData *glyphs = [NSMutableData dataWithLength:(NSUInteger)count * sizeof(CGGlyph)];
       CTRunGetPositions(run, CFRangeMake(0, 0), positions.mutableBytes);
       CTRunGetStringIndices(run, CFRangeMake(0, 0), indices.mutableBytes);
+      CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs.mutableBytes);
       const CGPoint *position = positions.bytes;
       const CFIndex *index = indices.bytes;
+      const CGGlyph *glyph = glyphs.bytes;
       for (CFIndex i = 0; i < count; ++i) {
         NSUInteger at = (NSUInteger)index[i];
         if (at >= length) continue;
         NSString *characters = [text substringWithRange:[text rangeOfComposedCharacterSequenceAtIndex:at]];
-        block(wordOf[at], characters, font,
+        block(wordOf[at], characters, font, glyph[i],
               CGPointMake(line.baseline.x + position[i].x, line.baseline.y + position[i].y));
       }
     }

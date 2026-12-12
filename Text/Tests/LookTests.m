@@ -132,7 +132,7 @@ static void testBundledTemplates(void) {
     // Every template draws its type, in a face or a shader that fills it.
     BOOL drawsType = NO;
     for (TextLayer *layer in bundled[i].look.layers)
-      drawsType |= [@[ @"face", @"gradient", @"neon", @"pen" ] containsObject:layer.shader ?: @""];
+      drawsType |= [@[ @"face", @"gradient", @"neon" ] containsObject:layer.shader ?: @""];
     assert(drawsType);
     CTFontRef font = TextFontNamed(bundled[i].fontName, 40);
     assert(font);

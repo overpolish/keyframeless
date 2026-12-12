@@ -16,11 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 // One straight piece of a pen stroke, in frame space, two RGBA32Float texels
 // as the shaders read it: where it runs from and to, then where it starts
 // along all the strokes and how much of them it is, both as fractions of
-// their whole length.
+// their whole length, and half the letter's thickness at either end.
 typedef struct {
   simd_float2 from, to;
   float start, length;
-  simd_float2 unused;
+  simd_float2 radius;
 } TextStrokeSegment;
 
 // Segments past this many are left out: their numbers must fit two bytes.
@@ -35,8 +35,8 @@ static const NSUInteger TextStrokeSegmentLimit = 65534;
 // two bytes a pixel, the number of the segment drawn there, counting from 1,
 // so the shaders can measure the exact distance to it. Where strokes cross,
 // `earliest` keeps the segment the pen reaches first and `latest` the one it
-// reaches last, so a pixel near a crossing measures both strokes. Glyphs in a
-// family with no stroke font (TextStrokeFont.h) give no strokes. All three
+// reaches last, so a pixel near a crossing measures both strokes. The
+// strokes are TextGlyphStrokes's, for any font. All three
 // planes are cleared first.
 BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
                           uint16_t *earliest, uint16_t *latest, NSData *_Nullable *_Nonnull segments);

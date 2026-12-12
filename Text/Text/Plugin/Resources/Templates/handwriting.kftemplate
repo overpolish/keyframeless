@@ -3,7 +3,7 @@
   "id": "handwriting",
   "number": 23,
   "name": "Handwriting",
-  "summary": "A joined-up hand written in along each line, with a soft shadow, fading out at the end.",
+  "summary": "A joined-up hand written on stroke by stroke, with a soft shadow, fading out at the end.",
   "style": {
     "font": "DancingScript-Bold",
     "textColor": "#ffffff",
@@ -20,7 +20,7 @@
         "shader": "face"
       },
       {
-        "shader": "write"
+        "shader": "pen"
       }
     ],
     "motion": {
