@@ -70,3 +70,5 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12), from Text's log reading a hidde
 FCPXML also rejects a time that is not on a whole frame of the project ("The item is not on an edit frame boundary"), so every offset, duration and keyframe time is rounded to the frame rate.
 
 Reading past the clip's end returns the value at its end, so a plugin cannot undo the stretch by reading later: on a 6-second clip, words written after 5.005 seconds were never reached. Text reads the Word parameter at the frame's own time, as keyframes set in FCP's inspector expect, and `scripts/word-timing-fcpxml.py` writes a word said t seconds in at t × template length / clip length, inside the template's timeline (`Text/Text/Plugin/Core/TextState.m`). Steno's caption titles used the same clip-relative times on parameters their Motion templates published.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12). `scripts/word-timing-hold.fcpxml`, with times scaled this way, held the first word on a 6-second Highlight title until 4.3 seconds and then stepped through the rest, reaching the last word at 5.2 seconds.
