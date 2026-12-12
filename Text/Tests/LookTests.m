@@ -10,10 +10,11 @@
 #import "TextTemplate.h"
 
 static NSString *const FullLook =
-    @"{\"allCaps\": true, \"outline\": {\"color\": \"#102030\", \"width\": 0.06},"
-     " \"shadow\": {\"color\": \"#00000066\", \"angle\": 135, \"distance\": 0.12, \"softness\": 0.2},"
-     " \"glow\": {\"color\": \"#ffd60a\", \"radius\": 0.4},"
-     " \"background\": {\"shape\": \"lines\", \"color\": \"#0000009e\", \"padding\": 0.25, \"radius\": 0.1},"
+    @"{\"allCaps\": true, \"layers\": ["
+     " {\"kind\": \"background\", \"shape\": \"lines\", \"color\": \"#0000009e\", \"padding\": 0.25, \"radius\": 0.1},"
+     " {\"kind\": \"shadow\", \"color\": \"#00000066\", \"angle\": 135, \"distance\": 0.12, \"softness\": 0.2},"
+     " {\"kind\": \"glow\", \"color\": \"#ffd60a\", \"radius\": 0.4},"
+     " {\"kind\": \"outline\", \"color\": \"#102030\", \"width\": 0.06}, {\"kind\": \"face\"}],"
      " \"motion\": {\"in\": {\"whole\": [], \"word\": [{\"property\": \"scale\", \"keyframes\":"
      " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 220, \"value\": 1, \"easing\": \"back-out\", \"overshoot\": 2}]}],"
      " \"wordDelayMs\": 60}}}";
@@ -29,13 +30,17 @@ static void testHexColours(void) {
   assert([TextHexFromColour((TextColour){1, 0.5, 0, 0.62}) isEqualToString:@"#ff80009e"]);
 }
 
-// Every field survives the trip through JSON, and writing again gives the
-// same JSON.
+// Every layer and field survives the trip through JSON in its order, and
+// writing again gives the same JSON.
 static void testLooksRoundTrip(void) {
   TextLook *look = [TextLook lookWithJSONString:FullLook];
-  assert(look.allCaps && look.outline.on && Near(look.outline.width, 0.06, 1e-9));
-  assert(look.shadow.on && look.shadow.angle == 135 && look.glow.on && Near(look.glow.radius, 0.4, 1e-9));
-  assert(look.background.on && look.background.shape == TextBackgroundLines);
+  NSArray<TextLayer *> *layers = look.layers;
+  assert(look.allCaps && layers.count == 5);
+  assert(layers[0].kind == TextLayerBackground && layers[0].shape == TextBackgroundLines);
+  assert(layers[1].kind == TextLayerShadow && layers[1].angle == 135);
+  assert(layers[2].kind == TextLayerGlow && Near(layers[2].radius, 0.4, 1e-9));
+  assert(layers[3].kind == TextLayerOutline && Near(layers[3].width, 0.06, 1e-9) && layers[4].kind == TextLayerFace);
+  assert(Near(look.outlineWidth, 0.06, 1e-9) && Near(look.reach, 0.06 + 0.4, 1e-9));
   assert(look.motion.in.word.count == 1 && Near(look.motion.in.wordDelay, 0.06, 1e-9));
   TextKeyframe *settle = look.motion.in.word.firstObject.keyframes.lastObject;
   assert(settle.easing == TextEasingBackOut && settle.overshoot == 2);
@@ -43,15 +48,17 @@ static void testLooksRoundTrip(void) {
   assert([again.JSONString isEqualToString:look.JSONString]);
 }
 
-// One bad field never loses the rest: unreadable colours keep the plain
-// look's, lengths stay in range, unknown tracks drop, and null or missing
-// effects are off. Unreadable JSON is the plain look.
+// One bad field never loses the rest: an unreadable colour keeps the kind's
+// default, lengths stay in range, unknown layers and tracks drop, and a look
+// without layers has the face alone. Unreadable JSON is the plain look.
 static void testLooksReadLeniently(void) {
   TextLook *look = [TextLook lookWithJSONString:
-      @"{\"outline\": {\"color\": \"red\", \"width\": 99}, \"shadow\": null, \"glow\": \"bright\","
+      @"{\"layers\": [{\"kind\": \"outline\", \"color\": \"red\", \"width\": 99}, {\"kind\": \"sparkle\"}, 7, {\"kind\": \"face\"}],"
        " \"motion\": {\"in\": {\"whole\": [{\"property\": \"wobble\", \"keyframes\": []}]}}}"];
-  assert(look.outline.on && look.outline.colour.red == 0 && look.outline.width == 4);
-  assert(!look.shadow.on && !look.glow.on && !look.background.on && look.motion.in.isEmpty);
+  assert(look.layers.count == 2 && look.layers[0].kind == TextLayerOutline && look.layers[0].colour.red == 0);
+  assert(look.layers[0].width == 4 && look.motion.in.isEmpty);
+  TextLook *bare = [TextLook lookWithJSONString:@"{\"allCaps\": true}"];
+  assert(bare.layers.count == 1 && bare.layers[0].kind == TextLayerFace);
   assert([[TextLook lookWithJSONString:@"not json"].JSONString isEqualToString:[TextLook plain].JSONString]);
   assert([[TextLook lookWithJSONString:nil].JSONString isEqualToString:[TextLook plain].JSONString]);
 }
@@ -62,12 +69,16 @@ static void testLooksReadLeniently(void) {
 static void testManifestsOverTheBase(void) {
   TextTemplate *plain = [TextTemplate templateWithManifest:@{@"id" : @"plain", @"number" : @7, @"name" : @"Plain"}];
   assert(plain && [plain.fontName isEqualToString:@"HelveticaNeue"] && plain.alignment == TextAlignmentCentre);
-  assert(!plain.look.shadow.on && plain.textColour.red == 1);
+  assert(plain.look.layers.count == 1 && plain.textColour.red == 1);
   TextTemplate *shadowed = [TextTemplate templateWithManifest:@{
     @"id" : @"s", @"number" : @8, @"name" : @"S",
-    @"style" : @{@"shadow" : @{@"distance" : @0.3}, @"alignment" : @"left", @"anchor" : @"bottom", @"lineSpacing" : @0.25}
+    @"style" : @{
+      @"layers" : @[ @{@"kind" : @"shadow", @"distance" : @0.3}, @{@"kind" : @"face"} ],
+      @"alignment" : @"left", @"anchor" : @"bottom", @"lineSpacing" : @0.25
+    }
   }];
-  assert(shadowed.look.shadow.on && Near(shadowed.look.shadow.distance, 0.3, 1e-9) && shadowed.look.shadow.angle == 180);
+  TextLayer *shadow = shadowed.look.layers.firstObject;
+  assert(shadow.kind == TextLayerShadow && Near(shadow.distance, 0.3, 1e-9) && shadow.angle == 180);
   assert(shadowed.alignment == TextAlignmentLeft && shadowed.anchor == TextAnchorBottom && shadowed.lineSpacing == 0.25);
   assert((![TextTemplate templateWithManifest:@{@"id" : @"x", @"name" : @"X"}]));
   assert((![TextTemplate templateWithManifest:@{@"id" : @"x", @"number" : @0, @"name" : @"X"}]));
@@ -75,22 +86,33 @@ static void testManifestsOverTheBase(void) {
   assert([again.manifest isEqual:shadowed.manifest]);
 }
 
-// The bundled templates load in number order, with fonts that resolve once
-// registered, and Rise sets capitals and moves.
+static BOOL HasLayer(TextTemplate *each, TextLayerKind kind) {
+  for (TextLayer *layer in each.look.layers)
+    if (layer.kind == kind) return YES;
+  return NO;
+}
+
+// The bundled templates load in number order, each ending in its face, with
+// fonts that resolve once registered.
 static void testBundledTemplates(void) {
   NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
   TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
   TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil];
   NSArray<TextTemplate *> *bundled = library.templates;
-  assert(bundled.count == 3);
-  assert([bundled[0].identifier isEqualToString:@"box"] && bundled[0].number == 1 && bundled[0].look.background.on);
-  assert([bundled[1].identifier isEqualToString:@"shadow"] && bundled[1].look.shadow.on && bundled[1].look.outline.on);
-  assert([bundled[2].identifier isEqualToString:@"rise"] && bundled[2].look.allCaps && !bundled[2].look.motion.in.isEmpty);
-  for (TextTemplate *each in bundled) {
-    CTFontRef font = TextFontNamed(each.fontName, 40);
+  NSArray *identifiers = @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop" ];
+  assert(bundled.count == identifiers.count);
+  for (NSUInteger i = 0; i < bundled.count; ++i) {
+    assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);
+    assert(bundled[i].look.layers.lastObject.kind == TextLayerFace);
+    CTFontRef font = TextFontNamed(bundled[i].fontName, 40);
     assert(font);
+    NSString *postScript = CFBridgingRelease(CTFontCopyPostScriptName(font));
+    assert([postScript isEqualToString:bundled[i].fontName]);
     CFRelease(font);
   }
+  assert(HasLayer(bundled[0], TextLayerBackground) && HasLayer(bundled[1], TextLayerShadow));
+  assert(bundled[2].look.allCaps && !bundled[2].look.motion.in.isEmpty && HasLayer(bundled[3], TextLayerOutline));
+  assert(HasLayer(bundled[4], TextLayerShadow) && bundled[4].look.layers.firstObject.softness == 0);
   assert([library templateWithNumber:3] == bundled[2] && ![library templateWithNumber:99]);
 }
 
@@ -109,9 +131,13 @@ static void testSavedTemplatesReload(void) {
                                                             }];
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
-  assert(library.templates.count == 4 && library.templates.lastObject.number == 4242 && notices == 2);
+  assert(library.templates.count == 7 && library.templates.lastObject.number == 4242 && notices == 2);
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
+}
+
+static TextTemplate *plainTemplate(void) {
+  return [TextTemplate templateWithManifest:@{@"id" : @"plain", @"number" : @9, @"name" : @"Plain"}];
 }
 
 // The Creator's model gives back the template it started from, and new
@@ -124,6 +150,18 @@ static void testCreatorModelRoundTrip(void) {
   TextCreatorModel *model = [[TextCreatorModel alloc] initWithTemplate:source];
   TextTemplate *made = [model templateWithIdentifier:@"src" number:5];
   assert([made.manifest isEqual:source.manifest]);
+  // New layers go where they usually belong, and moves stop at either end.
+  TextCreatorModel *editing = [[TextCreatorModel alloc] initWithTemplate:plainTemplate()];
+  [editing addLayerOfKind:TextLayerOutline];
+  [editing addLayerOfKind:TextLayerBackground];
+  [editing addLayerOfKind:TextLayerShadow];
+  NSArray *kinds = [editing.layers valueForKey:@"kind"];
+  assert([kinds isEqualToArray:(@[ @(TextLayerBackground), @(TextLayerOutline), @(TextLayerShadow), @(TextLayerFace) ])]);
+  [editing moveLayerAtIndex:3 forward:YES];
+  [editing moveLayerAtIndex:0 forward:NO];
+  [editing moveLayerAtIndex:2 forward:YES];
+  kinds = [editing.layers valueForKey:@"kind"];
+  assert([kinds isEqualToArray:(@[ @(TextLayerBackground), @(TextLayerOutline), @(TextLayerFace), @(TextLayerShadow) ])]);
   NSString *identifier = TextNewTemplateIdentifier(@"  My Big Title! ");
   assert([identifier hasPrefix:@"my-big-title-"] && identifier.length == 17);
   assert(TextNewTemplateNumber() >= 1000);

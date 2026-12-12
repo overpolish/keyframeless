@@ -25,10 +25,14 @@ NS_ASSUME_NONNULL_BEGIN
 // A percentage of the type size.
 @property(nonatomic) CGFloat tracking;
 @property(nonatomic) BOOL allCaps;
-@property(nonatomic) TextOutlineLook outline;
-@property(nonatomic) TextShadowLook shadow;
-@property(nonatomic) TextGlowLook glow;
-@property(nonatomic) TextBackgroundLook background;
+// The look's layers, back to front, edited in place.
+@property(nonatomic, readonly) NSMutableArray<TextLayer *> *layers;
+// Adds a layer of `kind` where it usually belongs: a background at the back,
+// a face at the front, anything else just behind the frontmost face.
+- (void)addLayerOfKind:(TextLayerKind)kind;
+// Moves layer `index` one place towards the front, or the back when
+// `forward` is NO; does nothing at either end.
+- (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward;
 @property(nonatomic) TextMotionPhase *inPhase;
 @property(nonatomic) TextMotionPhase *outPhase;
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number;

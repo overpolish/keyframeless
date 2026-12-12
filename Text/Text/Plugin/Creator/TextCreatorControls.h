@@ -46,6 +46,14 @@ static const CGFloat TextCreatorRowWidth = 380;
 @property(nonatomic, copy, nullable) void (^onChange)(BOOL on);
 @end
 
+// A layer's heading in the Creator's stack: its kind, with buttons that move
+// it towards the front or back and remove it.
+@interface TextCreatorLayerHeading : NSView
+- (instancetype)initWithTitle:(NSString *)title canMoveForward:(BOOL)forward canMoveBack:(BOOL)back;
+@property(nonatomic, copy, nullable) void (^onMove)(BOOL forward);
+@property(nonatomic, copy, nullable) void (^onRemove)(void);
+@end
+
 // A section's heading alone.
 NSTextField *TextCreatorHeading(NSString *title);
 

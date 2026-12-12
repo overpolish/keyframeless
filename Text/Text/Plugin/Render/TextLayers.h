@@ -15,9 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 // when none. `frame`, `image` and `limit` as in TextRaster.h.
 CGRect TextMarkedRegion(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect limit);
 
-// The masks one region of the output is drawn from, back to front: the
-// background, the shadow, the glow, the outline and the face, each in its
-// colour and only where the look has it. Blurred masks are painted with a
+// The masks one region of the output is drawn from, one for each of the
+// look's layers in its order, back to front, each in its colour: the face in
+// the clip's Color, the rest in their own. Blurred masks are painted with a
 // margin of their blur, so regions drawn one by one match one drawn whole.
 // Each layer's origin is its offset from the region's bottom-left pixel.
 @interface TextLayers : NSObject

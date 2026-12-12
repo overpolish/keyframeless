@@ -36,8 +36,12 @@ static Ink LayerInk(RSMaskLayer layer) {
 
 // The outline's stroke reaches its width past the face on every side.
 static void testOutlineShowsOutsideTheFace(void) {
-  TextScene *scene = LookScene(@"Text", @"{\"outline\": {\"color\": \"#000000\", \"width\": 0.1}}", TextTimingStill);
-  uint8_t *face = Paint(scene, FacePaint, Frame, Frame), *outline = Paint(scene, (TextPaint){TextPaintOutline, 0, {0, 0}}, Frame, Frame);
+  TextScene *scene = LookScene(@"Text", @"{\"layers\": [{\"kind\": \"outline\", \"width\": 0.1}, {\"kind\": \"face\"}]}", TextTimingStill);
+  uint8_t *face = Paint(scene, FacePaint, Frame, Frame);
+  size_t bytesPerRow = 1920;
+  uint8_t *outline = malloc(bytesPerRow * 1080);
+  assert(TextRasterize(scene, (TextPaint){TextPaintOutline, 0, {0, 0}}, scene.state.look.layers[0], Frame.size, Frame,
+                       Frame, outline, bytesPerRow));
   Ink faceInk = InkBounds(face, 1920, 1080), outlineInk = InkBounds(outline, 1920, 1080);
   assert(outlineInk.left + 9 < faceInk.left && outlineInk.right > faceInk.right + 9);
   assert(outlineInk.lowRow + 9 < faceInk.lowRow && outlineInk.highRow > faceInk.highRow + 9);
@@ -45,19 +49,20 @@ static void testOutlineShowsOutsideTheFace(void) {
   free(outline);
 }
 
-// A full look stacks background, shadow, glow, outline and face, each in its
-// own colour, the face in the style's.
+// Masks follow the stack's order, each layer in its own colour and the face
+// in the style's; an outline put in front of the face draws over it.
 static void testLayersStackInOrder(void) {
-  NSString *look = @"{\"outline\": {\"color\": \"#000001\", \"width\": 0.05},"
-                    " \"shadow\": {\"color\": \"#000002\", \"angle\": 180, \"distance\": 0.1, \"softness\": 0.1},"
-                    " \"glow\": {\"color\": \"#000003\", \"radius\": 0.2},"
-                    " \"background\": {\"color\": \"#000004\", \"padding\": 0.2, \"radius\": 0.1}}";
+  NSString *look = @"{\"layers\": [{\"kind\": \"background\", \"color\": \"#000004\"},"
+                    " {\"kind\": \"shadow\", \"color\": \"#000002\", \"softness\": 0.1},"
+                    " {\"kind\": \"glow\", \"color\": \"#000003\", \"radius\": 0.2},"
+                    " {\"kind\": \"face\"}, {\"kind\": \"outline\", \"color\": \"#000001\", \"width\": 0.05}]}";
   CGRect region;
   TextLayers *layers = WholeFrameLayers(LookScene(@"Text", look, TextTimingStill), &region);
   assert(layers.count == 5);
-  const float expected[] = {4, 2, 3, 1};
-  for (int i = 0; i < 4; ++i) assert(Near(layers.layers[i].colour.z * 255, expected[i], 0.01));
-  assert(layers.layers[4].colour.x == 1 && layers.layers[4].colour.w == 1);
+  const float expected[] = {4, 2, 3, -1, 1};
+  for (int i = 0; i < 5; ++i)
+    if (expected[i] >= 0) assert(Near(layers.layers[i].colour.z * 255, expected[i], 0.01));
+  assert(layers.layers[3].colour.x == 1 && layers.layers[3].colour.w == 1);
   CGRect plainRegion;
   assert(WholeFrameLayers(LookScene(@"Text", @"{}", TextTimingStill), &plainRegion).count == 1);
 }
@@ -70,9 +75,9 @@ static void testShadowsFallAtTheirAngle(void) {
   Ink faceInk = LayerInk(face.layers[0]);
   CGRect downRegion, rightRegion;
   TextLayers *down = WholeFrameLayers(
-      LookScene(@"Text", @"{\"shadow\": {\"angle\": 180, \"distance\": 0.2, \"softness\": 0}}", TextTimingStill), &downRegion);
+      LookScene(@"Text", @"{\"layers\": [{\"kind\": \"shadow\", \"angle\": 180, \"distance\": 0.2, \"softness\": 0}]}", TextTimingStill), &downRegion);
   TextLayers *right = WholeFrameLayers(
-      LookScene(@"Text", @"{\"shadow\": {\"angle\": 90, \"distance\": 0.2, \"softness\": 0}}", TextTimingStill), &rightRegion);
+      LookScene(@"Text", @"{\"layers\": [{\"kind\": \"shadow\", \"angle\": 90, \"distance\": 0.2, \"softness\": 0}]}", TextTimingStill), &rightRegion);
   Ink downInk = LayerInk(down.layers[0]), rightInk = LayerInk(right.layers[0]);
   double shift = 0.2 * 108;
   assert(Near((CGRectGetMinY(downRegion) + downInk.lowRow) - (CGRectGetMinY(region) + faceInk.lowRow), -shift, 1.5));
@@ -82,7 +87,8 @@ static void testShadowsFallAtTheirAngle(void) {
 // A blurred layer drawn for two tiles matches the same layer drawn whole,
 // because each tile paints a margin of its blur.
 static void testBlurredTilesJoin(void) {
-  NSString *look = @"{\"shadow\": {\"angle\": 180, \"distance\": 0.1, \"softness\": 0.3}, \"glow\": {\"radius\": 0.4}}";
+  NSString *look = @"{\"layers\": [{\"kind\": \"shadow\", \"distance\": 0.1, \"softness\": 0.3},"
+                    " {\"kind\": \"glow\", \"radius\": 0.4}, {\"kind\": \"face\"}]}";
   TextScene *scene = LookScene(@"Text", look, TextTimingStill);
   CGRect whole;
   TextLayers *all = WholeFrameLayers(scene, &whole);
@@ -104,8 +110,8 @@ static void testBackgroundsByBlockOrLine(void) {
   NSString *text = @"A\nmuch longer line";
   TextTiming still = TextTimingStill;
   CGRect blockRegion, linesRegion;
-  TextScene *block = LookScene(text, @"{\"background\": {\"shape\": \"block\", \"padding\": 0.1, \"radius\": 0}}", still);
-  TextScene *lines = LookScene(text, @"{\"background\": {\"shape\": \"lines\", \"padding\": 0.1, \"radius\": 0}}", still);
+  TextScene *block = LookScene(text, @"{\"layers\": [{\"kind\": \"background\", \"shape\": \"block\", \"padding\": 0.1, \"radius\": 0}]}", still);
+  TextScene *lines = LookScene(text, @"{\"layers\": [{\"kind\": \"background\", \"shape\": \"lines\", \"padding\": 0.1, \"radius\": 0}]}", still);
   TextLayers *blockLayers = WholeFrameLayers(block, &blockRegion), *lineLayers = WholeFrameLayers(lines, &linesRegion);
   CGRect firstLine = block.layout.lines[0].bounds;
   int besideX = (int)CGRectGetMaxX(block.layout.box) - 4, besideY = (int)CGRectGetMidY(firstLine);
@@ -137,11 +143,28 @@ static void testMotionMovesTheType(void) {
   free(rest);
 }
 
+// A word turned about its vertical axis narrows by the turn's cosine about
+// its own centre: at 60 degrees it is half as wide, and its centre stays.
+static void testTurnsNarrowTheWord(void) {
+  NSString *turn = @"{\"motion\": {\"in\": {\"word\": [{\"property\": \"rotateY\", \"keyframes\":"
+                    " [{\"atMs\": 0, \"value\": 60}, {\"atMs\": 1000, \"value\": 60}]}]}}}";
+  TextMotionPlay play = {YES, NO};
+  uint8_t *turned = Paint(LookScene(@"Wide", turn, (TextTiming){0.5, 4, play}), FacePaint, Frame, Frame);
+  uint8_t *flat = Paint(LookScene(@"Wide", @"{}", TextTimingStill), FacePaint, Frame, Frame);
+  Ink turnedInk = InkBounds(turned, 1920, 1080), flatInk = InkBounds(flat, 1920, 1080);
+  double turnedWidth = turnedInk.right - turnedInk.left, flatWidth = flatInk.right - flatInk.left;
+  assert(Near(turnedWidth, flatWidth / 2, 3));
+  assert(Near((turnedInk.left + turnedInk.right) / 2.0, (flatInk.left + flatInk.right) / 2.0, 2));
+  assert(turnedInk.lowRow == flatInk.lowRow && turnedInk.highRow == flatInk.highRow);
+  free(turned);
+  free(flat);
+}
+
 // The preview composites the same layers the right way up: a red box's top
 // edge sits above the type, with nothing above the box.
 static void testPreviewMatchesTheLayers(void) {
   TextState *state = MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre),
-                               [TextLook lookWithJSONString:@"{\"background\": {\"color\": \"#ff0000\", \"padding\": 0.3, \"radius\": 0}}"],
+                               [TextLook lookWithJSONString:@"{\"layers\": [{\"kind\": \"background\", \"color\": \"#ff0000\", \"padding\": 0.3, \"radius\": 0}, {\"kind\": \"face\"}]}"],
                                TextTimingStill);
   CGImageRef image = TextPreviewCreateImage(state, Frame.size, CGSizeMake(480, 270));
   assert(image && CGImageGetWidth(image) == 480);
@@ -168,6 +191,7 @@ int main(void) {
     testBlurredTilesJoin();
     testBackgroundsByBlockOrLine();
     testMotionMovesTheType();
+    testTurnsNarrowTheWord();
     testPreviewMatchesTheLayers();
   }
   puts("StyleTests passed");

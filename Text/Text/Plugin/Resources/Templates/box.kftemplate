@@ -3,15 +3,21 @@
   "id": "box",
   "number": 1,
   "name": "Box",
-  "summary": "Serif type in a dark rounded box, each word fading on.",
+  "summary": "Type on a dark rounded box, each word fading on.",
   "style": {
-    "font": "InstrumentSerif-Regular",
-    "background": {
-      "shape": "block",
-      "color": "#0000009e",
-      "padding": 0.3,
-      "radius": 0.15
-    },
+    "font": "Inter-Regular_SemiBold",
+    "layers": [
+      {
+        "kind": "background",
+        "shape": "block",
+        "color": "#0000009e",
+        "padding": 0.3,
+        "radius": 0.15
+      },
+      {
+        "kind": "face"
+      }
+    ],
     "motion": {
       "in": {
         "whole": [],

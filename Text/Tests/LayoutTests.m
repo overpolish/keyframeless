@@ -100,7 +100,7 @@ static void testStateSurvivesTheTripToTheRender(void) {
                                              lineSpacing:-12
                                                 tracking:7.5];
   TextPlacement placement = Aligned(CGPointMake(0.25, 0.8), 640, TextAlignmentRight, TextAnchorBottom);
-  TextLook *look = [TextLook lookWithJSONString:@"{\"allCaps\": true, \"glow\": {\"color\": \"#ff0000\", \"radius\": 0.5}}"];
+  TextLook *look = [TextLook lookWithJSONString:@"{\"allCaps\": true, \"layers\": [{\"kind\": \"glow\", \"color\": \"#ff0000\", \"radius\": 0.5}, {\"kind\": \"face\"}]}"];
   TextTiming timing = {1.25, 4, {YES, NO}};
   TextState *copy = [TextState stateWithData:[[TextState alloc] initWithText:@"Two\nlines"
                                                                         style:style

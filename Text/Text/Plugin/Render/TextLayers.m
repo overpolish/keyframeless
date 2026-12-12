@@ -49,6 +49,7 @@ static simd_float4 TextSIMDColour(TextColour colour) {
 // Paints `paint` over `region` grown by `blur` pixels, blurs it, and keeps
 // the region's part.
 - (void)addPaint:(TextPaint)paint
+           layer:(TextLayer *)layer
           colour:(TextColour)colour
             blur:(CGFloat)blur
            scene:(TextScene *)scene
@@ -60,44 +61,50 @@ static simd_float4 TextSIMDColour(TextColour colour) {
   CGRect painted = CGRectInset(region, -margin, -margin);
   size_t width = (size_t)CGRectGetWidth(painted), height = (size_t)CGRectGetHeight(painted);
   NSMutableData *buffer = [NSMutableData dataWithLength:width * height];
-  if (!TextRasterize(scene, paint, frame, image, painted, buffer.mutableBytes, width)) return;
+  if (!TextRasterize(scene, paint, layer, frame, image, painted, buffer.mutableBytes, width)) return;
   if (margin > 0) TextBlurMask(buffer.mutableBytes, width, height, width, blur);
   [_buffers addObject:buffer];
   size_t offset = (size_t)margin * width + (size_t)margin;
-  RSMaskLayer layer = {{(const uint8_t *)buffer.bytes + offset, (NSUInteger)CGRectGetWidth(region),
-                        (NSUInteger)CGRectGetHeight(region), width},
-                       {0, 0},
-                       TextSIMDColour(colour)};
-  [_layers appendBytes:&layer length:sizeof(layer)];
+  RSMaskLayer mask = {{(const uint8_t *)buffer.bytes + offset, (NSUInteger)CGRectGetWidth(region),
+                       (NSUInteger)CGRectGetHeight(region), width},
+                      {0, 0},
+                      TextSIMDColour(colour)};
+  [_layers appendBytes:&mask length:sizeof(mask)];
 }
 
+// Each layer of the look becomes one mask, in the stack's order.
 + (instancetype)layersForScene:(TextScene *)scene frame:(CGSize)frame image:(CGRect)image region:(CGRect)region {
   TextLayers *layers = [[self alloc] init];
   if (!scene || CGRectIsNull(region) || CGRectIsEmpty(region) || frame.width <= 0) return layers;
-  TextLook *look = scene.state.look;
   CGFloat em = scene.em, pixels = CGRectGetWidth(image) / frame.width;
-  if (look.background.on)
-    [layers addPaint:(TextPaint){TextPaintBackground, 0, CGPointZero} colour:look.background.colour blur:0 scene:scene
-               frame:frame image:image region:region];
-  if (look.shadow.on) {
-    TextShadowLook shadow = look.shadow;
-    CGFloat angle = shadow.angle * M_PI / 180, distance = shadow.distance * em;
-    CGPoint offset = CGPointMake(sin(angle) * distance, cos(angle) * distance);
-    [layers addPaint:(TextPaint){TextPaintSilhouette, 0, offset} colour:shadow.colour
-                blur:shadow.softness * em * pixels scene:scene frame:frame image:image region:region];
+  for (TextLayer *layer in scene.state.look.layers) {
+    TextPaint paint = {TextPaintFace, 0, CGPointZero};
+    TextColour colour = layer.colour;
+    CGFloat blur = 0;
+    switch (layer.kind) {
+    case TextLayerFace:
+      colour = scene.state.style.colour;
+      break;
+    case TextLayerOutline:
+      if (layer.width <= 0) continue;
+      paint.kind = TextPaintOutline;
+      break;
+    case TextLayerShadow: {
+      CGFloat angle = layer.angle * M_PI / 180, distance = layer.distance * em;
+      paint = (TextPaint){TextPaintSilhouette, 0, CGPointMake(sin(angle) * distance, cos(angle) * distance)};
+      blur = layer.softness * em * pixels;
+      break;
+    }
+    case TextLayerGlow:
+      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero};
+      blur = layer.radius * em * (1 - TextGlowSolidShare) * pixels;
+      break;
+    case TextLayerBackground:
+      paint.kind = TextPaintBackground;
+      break;
+    }
+    [layers addPaint:paint layer:layer colour:colour blur:blur scene:scene frame:frame image:image region:region];
   }
-  if (look.glow.on) {
-    CGFloat radius = look.glow.radius * em;
-    [layers addPaint:(TextPaint){TextPaintSilhouette, radius * TextGlowSolidShare, CGPointZero}
-              colour:look.glow.colour
-                blur:radius * (1 - TextGlowSolidShare) * pixels
-               scene:scene frame:frame image:image region:region];
-  }
-  if (look.outline.on && look.outline.width > 0)
-    [layers addPaint:(TextPaint){TextPaintOutline, 0, CGPointZero} colour:look.outline.colour blur:0 scene:scene
-               frame:frame image:image region:region];
-  [layers addPaint:(TextPaint){TextPaintFace, 0, CGPointZero} colour:scene.state.style.colour blur:0 scene:scene
-             frame:frame image:image region:region];
   return layers;
 }
 

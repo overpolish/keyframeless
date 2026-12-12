@@ -10,7 +10,9 @@
 static const double TextMotionTimeLimit = 2;
 static const NSUInteger TextMotionKeyframeLimit = 8;
 
-static NSString *const TextPropertyNames[] = {@"opacity", @"scale", @"offsetX", @"offsetY", @"rotate"};
+static NSString *const TextPropertyNames[] = {@"opacity", @"scale",  @"offsetX", @"offsetY",
+                                              @"rotate",  @"rotateX", @"rotateY"};
+static const NSInteger TextPropertyCount = sizeof(TextPropertyNames) / sizeof(*TextPropertyNames);
 static NSString *const TextEasingNames[] = {@"linear", @"ease-in", @"ease-out", @"ease-in-out", @"back-out"};
 
 static NSInteger TextIndexOfName(id name, NSString *const *names, NSInteger count) {
@@ -26,7 +28,7 @@ static double TextFinite(id value, double low, double high, double fallback) {
 
 static TextMotionTrack *TextTrackFromJSON(id object) {
   if (![object isKindOfClass:NSDictionary.class]) return nil;
-  NSInteger property = TextIndexOfName(object[@"property"], TextPropertyNames, 5);
+  NSInteger property = TextIndexOfName(object[@"property"], TextPropertyNames, TextPropertyCount);
   NSArray *keyframesJSON = object[@"keyframes"];
   if (property < 0 || ![keyframesJSON isKindOfClass:NSArray.class]) return nil;
   NSMutableArray<TextKeyframe *> *keyframes = [NSMutableArray array];

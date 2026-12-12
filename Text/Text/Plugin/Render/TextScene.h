@@ -15,12 +15,12 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, TextPaintKind) {
   // The glyphs' fill.
   TextPaintFace,
-  // The outline's stroke, drawn behind the face.
+  // An outline layer's stroke.
   TextPaintOutline,
-  // Everything the type covers, face and outline, grown by `spread`: what a
-  // shadow or glow is cast from.
+  // Everything the type covers, face and the look's outline, grown by
+  // `spread`: what a shadow or glow is cast from.
   TextPaintSilhouette,
-  // The look's boxes behind the text.
+  // A background layer's boxes.
   TextPaintBackground,
 };
 
@@ -47,8 +47,9 @@ typedef struct {
 // Everything the scene can mark, in frame space; infinite while moving.
 @property(nonatomic, readonly) CGRect bounds;
 // Paints into `context`, whose transform maps frame space to its pixels, in
-// white at the coverage the paint records.
-- (void)paint:(TextPaint)paint inContext:(CGContextRef)context;
+// white at the coverage the paint records. Outlines and backgrounds take
+// their sizes from `layer`.
+- (void)paint:(TextPaint)paint layer:(nullable TextLayer *)layer inContext:(CGContextRef)context;
 @end
 
 NS_ASSUME_NONNULL_END

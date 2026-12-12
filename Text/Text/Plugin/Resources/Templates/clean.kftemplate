@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "id": "clean",
+  "number": 4,
+  "name": "Clean",
+  "summary": "Outlined type and no box, keeping the picture clear.",
+  "style": {
+    "font": "Inter-Regular_SemiBold",
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

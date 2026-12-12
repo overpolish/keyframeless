@@ -7,10 +7,16 @@
   "style": {
     "font": "Montserrat-ExtraBold",
     "allCaps": true,
-    "outline": {
-      "color": "#000000",
-      "width": 0.04
-    },
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
     "motion": {
       "in": {
         "whole": [

@@ -9,7 +9,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Paints one mask of `scene` for a region of the output into a
+// Paints one mask of `scene`, sized by `layer` where the paint needs one,
+// for a region of the output into a
 // one-byte-a-pixel mask whose first row is the region's bottom edge, the row
 // order of the Metal textures FxPlug hands over. `frame` is the frame's size
 // at full resolution, the space the scene is in; `image` and `region` are in
@@ -18,8 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 // covers. Every region of a frame paints the same scene, so tiles join
 // without seams. The mask is cleared first, so a nil scene yields an empty
 // one.
-BOOL TextRasterize(TextScene *_Nullable scene, TextPaint paint, CGSize frame, CGRect image, CGRect region,
-                   uint8_t *coverage, size_t bytesPerRow);
+BOOL TextRasterize(TextScene *_Nullable scene, TextPaint paint, TextLayer *_Nullable layer, CGSize frame, CGRect image,
+                   CGRect region, uint8_t *coverage, size_t bytesPerRow);
 
 // Softens a mask in place so its edges spread about `radius` pixels, close to
 // a Gaussian. Pixels past the mask count as empty, so the caller paints a

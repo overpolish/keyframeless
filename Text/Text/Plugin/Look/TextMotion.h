@@ -15,7 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 // runs from the clip's start; the out phase is timed to finish at its end.
 // Words follow one another by `wordDelay`, since a title has no word timings.
 // Times are in seconds; offsets are in ems of the type, positive across and
-// down; rotation is in degrees, clockwise.
+// down; rotation is in degrees, clockwise. `rotateX` and `rotateY` turn a
+// piece about its horizontal and vertical axes as a card flips, its top or
+// right edge going away at positive turns.
 
 // Where a piece of text is drawn and how solid, at one moment.
 typedef struct {
@@ -23,19 +25,22 @@ typedef struct {
   CGFloat scale;
   CGFloat offsetX, offsetY;
   CGFloat rotate;
+  CGFloat rotateX, rotateY;
 } TextPose;
 
-static const TextPose TextPoseRest = {1, 1, 0, 0, 0};
+static const TextPose TextPoseRest = {1, 1, 0, 0, 0, 0, 0};
 
 static inline BOOL TextPoseIsRest(TextPose pose) {
-  return pose.opacity == 1 && pose.scale == 1 && pose.offsetX == 0 && pose.offsetY == 0 && pose.rotate == 0;
+  return pose.opacity == 1 && pose.scale == 1 && pose.offsetX == 0 && pose.offsetY == 0 && pose.rotate == 0 &&
+         pose.rotateX == 0 && pose.rotateY == 0;
 }
 
 // `pose` with `other` applied as well: opacities and scales multiply,
 // offsets and rotations add.
 static inline TextPose TextPoseCombined(TextPose pose, TextPose other) {
-  return (TextPose){pose.opacity * other.opacity, pose.scale * other.scale, pose.offsetX + other.offsetX,
-                    pose.offsetY + other.offsetY, pose.rotate + other.rotate};
+  return (TextPose){pose.opacity * other.opacity, pose.scale * other.scale,     pose.offsetX + other.offsetX,
+                    pose.offsetY + other.offsetY, pose.rotate + other.rotate,   pose.rotateX + other.rotateX,
+                    pose.rotateY + other.rotateY};
 }
 
 typedef NS_ENUM(NSInteger, TextMotionProperty) {
@@ -44,6 +49,8 @@ typedef NS_ENUM(NSInteger, TextMotionProperty) {
   TextMotionOffsetX,
   TextMotionOffsetY,
   TextMotionRotate,
+  TextMotionRotateX,
+  TextMotionRotateY,
 };
 
 typedef NS_ENUM(NSInteger, TextEasing) {

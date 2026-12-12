@@ -29,12 +29,18 @@ static const CGFloat TextPanelSectionGap = 10;
   if (!(self = [super initWithFrame:NSMakeRect(0, 0, TextCreatorRowWidth, 100)])) return nil;
   _model = model;
   _rows = [NSMutableArray array];
+  [self build];
+  return self;
+}
+
+- (void)build {
+  for (NSView *row in _rows) [row removeFromSuperview];
+  [_rows removeAllObjects];
   [self addNameRow];
   [self addTypeRows];
-  [self addEffectRows];
+  [self addLayerRows];
   [self addMotionRows];
   [self layOut];
-  return self;
 }
 
 - (void)changed {
@@ -172,48 +178,99 @@ static const CGFloat TextPanelSectionGap = 10;
   [self add:row];
 }
 
-- (void)addEffectRows {
-  [self switchNamed:@"Outline" value:_model.outline.on change:^(TextCreatorModel *m, BOOL on) { TextOutlineLook o = m.outline; o.on = on; m.outline = o; }];
-  [self colour:@"Color" value:_model.outline.colour change:^(TextCreatorModel *m, TextColour c) { TextOutlineLook o = m.outline; o.colour = c; m.outline = o; }];
-  [self slider:@"Width" minimum:0 maximum:0.3 format:@"%.2f" value:_model.outline.width
-        change:^(TextCreatorModel *m, double v) { TextOutlineLook o = m.outline; o.width = v; m.outline = o; }];
+// The stack front first, as layers read in an editor, each under a heading
+// that moves or removes it, then a pop-up that adds one. A change to the
+// stack itself rebuilds the panel.
+- (void)addLayerRows {
+  NSTextField *heading = TextCreatorHeading(@"Layers");
+  heading.frame = NSMakeRect(ICInspectorLabelInset, 0, TextCreatorRowWidth - ICInspectorLabelInset, 20);
+  [self add:heading];
+  NSMutableArray<TextLayer *> *layers = _model.layers;
+  __weak TextCreatorPanel *weakSelf = self;
+  for (NSUInteger index = layers.count; index-- > 0;) {
+    TextLayer *layer = layers[index];
+    TextCreatorLayerHeading *title =
+        [[TextCreatorLayerHeading alloc] initWithTitle:TextLayerKindNames()[layer.kind].capitalizedString
+                                        canMoveForward:index + 1 < layers.count
+                                           canMoveBack:index > 0];
+    TextCreatorModel *model = _model;
+    title.onMove = ^(BOOL forward) {
+      [model moveLayerAtIndex:index forward:forward];
+      [weakSelf structureChanged];
+    };
+    title.onRemove = ^{
+      [model.layers removeObjectAtIndex:index];
+      [weakSelf structureChanged];
+    };
+    [self add:title];
+    [self addRowsForLayer:layer];
+  }
+  TextCreatorPopUp *add = [[TextCreatorPopUp alloc] initWithLabel:@"Add Layer"
+                                                            items:@[ @"Outline", @"Shadow", @"Glow", @"Background", @"Face" ]];
+  add.selection = @"Choose…";
+  TextCreatorModel *model = _model;
+  add.onChange = ^(NSString *selection) {
+    NSUInteger kind = [TextLayerKindNames() indexOfObject:selection.lowercaseString];
+    if (kind == NSNotFound) return;
+    [model addLayerOfKind:(TextLayerKind)kind];
+    [weakSelf structureChanged];
+  };
+  [self add:add];
   [self addGap];
-  [self switchNamed:@"Drop Shadow" value:_model.shadow.on change:^(TextCreatorModel *m, BOOL on) { TextShadowLook s = m.shadow; s.on = on; m.shadow = s; }];
-  [self colour:@"Color" value:_model.shadow.colour change:^(TextCreatorModel *m, TextColour c) { TextShadowLook s = m.shadow; s.colour = c; m.shadow = s; }];
-  [self slider:@"Distance" minimum:0 maximum:0.5 format:@"%.2f" value:_model.shadow.distance
-        change:^(TextCreatorModel *m, double v) { TextShadowLook s = m.shadow; s.distance = v; m.shadow = s; }];
-  [self slider:@"Softness" minimum:0 maximum:0.6 format:@"%.2f" value:_model.shadow.softness
-        change:^(TextCreatorModel *m, double v) { TextShadowLook s = m.shadow; s.softness = v; m.shadow = s; }];
-  [self slider:@"Angle" minimum:0 maximum:360 format:@"%.0f°" value:_model.shadow.angle
-        change:^(TextCreatorModel *m, double v) { TextShadowLook s = m.shadow; s.angle = v; m.shadow = s; }];
-  [self addGap];
-  [self switchNamed:@"Glow" value:_model.glow.on change:^(TextCreatorModel *m, BOOL on) { TextGlowLook g = m.glow; g.on = on; m.glow = g; }];
-  [self colour:@"Color" value:_model.glow.colour change:^(TextCreatorModel *m, TextColour c) { TextGlowLook g = m.glow; g.colour = c; m.glow = g; }];
-  [self slider:@"Radius" minimum:0 maximum:1 format:@"%.2f" value:_model.glow.radius
-        change:^(TextCreatorModel *m, double v) { TextGlowLook g = m.glow; g.radius = v; m.glow = g; }];
-  [self addGap];
-  [self addBackgroundRows];
 }
 
-- (void)addBackgroundRows {
-  [self switchNamed:@"Background" value:_model.background.on change:^(TextCreatorModel *m, BOOL on) { TextBackgroundLook b = m.background; b.on = on; m.background = b; }];
-  TextCreatorPopUp *shape = [[TextCreatorPopUp alloc] initWithLabel:@"Shape" items:@[ @"Block", @"Lines" ]];
-  shape.selection = _model.background.shape == TextBackgroundLines ? @"Lines" : @"Block";
-  __weak TextCreatorPanel *weakSelf = self;
-  TextCreatorModel *model = _model;
-  shape.onChange = ^(NSString *selection) {
-    TextBackgroundLook b = model.background;
-    b.shape = [selection isEqualToString:@"Lines"] ? TextBackgroundLines : TextBackgroundBlock;
-    model.background = b;
-    [weakSelf changed];
-  };
-  [self add:shape];
-  [self colour:@"Color" value:_model.background.colour change:^(TextCreatorModel *m, TextColour c) { TextBackgroundLook b = m.background; b.colour = c; m.background = b; }];
-  [self slider:@"Padding" minimum:0 maximum:1 format:@"%.2f" value:_model.background.padding
-        change:^(TextCreatorModel *m, double v) { TextBackgroundLook b = m.background; b.padding = v; m.background = b; }];
-  [self slider:@"Corners" minimum:0 maximum:1 format:@"%.2f" value:_model.background.radius
-        change:^(TextCreatorModel *m, double v) { TextBackgroundLook b = m.background; b.radius = v; m.background = b; }];
-  [self addGap];
+- (void)addRowsForLayer:(TextLayer *)layer {
+  if (layer.kind == TextLayerFace) return;
+  if (layer.kind == TextLayerBackground) {
+    TextCreatorPopUp *shape = [[TextCreatorPopUp alloc] initWithLabel:@"Shape" items:@[ @"Block", @"Lines" ]];
+    shape.selection = layer.shape == TextBackgroundLines ? @"Lines" : @"Block";
+    __weak TextCreatorPanel *weakSelf = self;
+    shape.onChange = ^(NSString *selection) {
+      layer.shape = [selection isEqualToString:@"Lines"] ? TextBackgroundLines : TextBackgroundBlock;
+      [weakSelf changed];
+    };
+    [self add:shape];
+  }
+  [self colour:@"Color" value:layer.colour change:^(TextCreatorModel *m, TextColour c) { layer.colour = c; }];
+  switch (layer.kind) {
+  case TextLayerOutline: {
+    [self slider:@"Width" minimum:0 maximum:0.3 format:@"%.2f" value:layer.width
+          change:^(TextCreatorModel *m, double v) { layer.width = v; }];
+    break;
+  }
+  case TextLayerShadow: {
+    [self slider:@"Distance" minimum:0 maximum:0.5 format:@"%.2f" value:layer.distance
+          change:^(TextCreatorModel *m, double v) { layer.distance = v; }];
+    [self slider:@"Softness" minimum:0 maximum:0.6 format:@"%.2f" value:layer.softness
+          change:^(TextCreatorModel *m, double v) { layer.softness = v; }];
+    [self slider:@"Angle" minimum:0 maximum:360 format:@"%.0f°" value:layer.angle
+          change:^(TextCreatorModel *m, double v) { layer.angle = v; }];
+    break;
+  }
+  case TextLayerGlow: {
+    [self slider:@"Radius" minimum:0 maximum:1 format:@"%.2f" value:layer.radius
+          change:^(TextCreatorModel *m, double v) { layer.radius = v; }];
+    break;
+  }
+  case TextLayerBackground: {
+    [self slider:@"Padding" minimum:0 maximum:1 format:@"%.2f" value:layer.padding
+          change:^(TextCreatorModel *m, double v) { layer.padding = v; }];
+    [self slider:@"Corners" minimum:0 maximum:1 format:@"%.2f" value:layer.radius
+          change:^(TextCreatorModel *m, double v) { layer.radius = v; }];
+    break;
+  }
+  case TextLayerFace:
+    break;
+  }
+}
+
+// Rebuilt on the next turn of the run loop, since the control that asked is
+// one of the rows being replaced.
+- (void)structureChanged {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [self build];
+    [self changed];
+  });
 }
 
 - (void)addMotionRows {

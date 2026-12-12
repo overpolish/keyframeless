@@ -23,6 +23,6 @@ static inline uint8_t *Paint(TextScene *scene, TextPaint paint, CGRect image, CG
   size_t bytesPerRow = (size_t)CGRectGetWidth(tile);
   uint8_t *pixels = malloc(bytesPerRow * (size_t)CGRectGetHeight(tile));
   memset(pixels, 0xAB, bytesPerRow * (size_t)CGRectGetHeight(tile));
-  assert(TextRasterize(scene, paint, Frame.size, image, tile, pixels, bytesPerRow));
+  assert(TextRasterize(scene, paint, nil, Frame.size, image, tile, pixels, bytesPerRow));
   return pixels;
 }

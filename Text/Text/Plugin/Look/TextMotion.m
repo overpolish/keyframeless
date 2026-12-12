@@ -94,6 +94,12 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
     case TextMotionRotate:
       pose.rotate = value;
       break;
+    case TextMotionRotateX:
+      pose.rotateX = value;
+      break;
+    case TextMotionRotateY:
+      pose.rotateY = value;
+      break;
     }
   }
   return pose;

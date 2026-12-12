@@ -7,8 +7,8 @@
 
 #import <Accelerate/Accelerate.h>
 
-BOOL TextRasterize(TextScene *scene, TextPaint paint, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                   size_t bytesPerRow) {
+BOOL TextRasterize(TextScene *scene, TextPaint paint, TextLayer *layer, CGSize frame, CGRect image, CGRect region,
+                   uint8_t *coverage, size_t bytesPerRow) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
   if (!width || !height || bytesPerRow < width || frame.width <= 0 || frame.height <= 0) return NO;
   memset(coverage, 0, bytesPerRow * height);
@@ -29,7 +29,7 @@ BOOL TextRasterize(TextScene *scene, TextPaint paint, CGSize frame, CGRect image
   CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(region),
                         CGRectGetMinY(image) - CGRectGetMinY(region));
   CGContextScaleCTM(context, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
-  [scene paint:paint inContext:context];
+  [scene paint:paint layer:layer inContext:context];
   CGContextRelease(context);
   return YES;
 }

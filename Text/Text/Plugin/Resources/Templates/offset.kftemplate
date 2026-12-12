@@ -1,0 +1,63 @@
+{
+  "formatVersion": 1,
+  "id": "offset",
+  "number": 5,
+  "name": "Offset",
+  "summary": "Heavy capitals over their own shape set a step below.",
+  "style": {
+    "font": "Montserrat-ExtraBold",
+    "allCaps": true,
+    "layers": [
+      {
+        "kind": "shadow",
+        "color": "#000000",
+        "angle": 180,
+        "distance": 0.1,
+        "softness": 0
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

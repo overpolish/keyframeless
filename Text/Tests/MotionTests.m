@@ -77,9 +77,10 @@ static void testPhasesCanBeTurnedOff(void) {
 // Poses combine as layered motion does: opacity and scale multiply, offsets
 // and turns add.
 static void testPosesCombine(void) {
-  TextPose a = {0.5, 2, 1, 0, 10}, b = {0.5, 0.5, 0.5, 1, 5};
+  TextPose a = {0.5, 2, 1, 0, 10, 20, 30}, b = {0.5, 0.5, 0.5, 1, 5, 10, -30};
   TextPose both = TextPoseCombined(a, b);
   assert(both.opacity == 0.25 && both.scale == 1 && both.offsetX == 1.5 && both.offsetY == 1 && both.rotate == 15);
+  assert(both.rotateX == 30 && both.rotateY == 0 && !TextPoseIsRest(a) && TextPoseIsRest(TextPoseRest));
 }
 
 // Every preset is found again by name from its own phase, "None" is the

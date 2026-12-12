@@ -18,10 +18,8 @@
     _tracking = textTemplate.tracking;
     TextLook *look = textTemplate.look;
     _allCaps = look.allCaps;
-    _outline = look.outline;
-    _shadow = look.shadow;
-    _glow = look.glow;
-    _background = look.background;
+    _layers = [NSMutableArray array];
+    for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
     _inPhase = look.motion.in;
     _outPhase = look.motion.out;
   }
@@ -30,10 +28,7 @@
 
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number {
   TextLook *look = [[TextLook alloc] initWithAllCaps:self.allCaps
-                                             outline:self.outline
-                                              shadow:self.shadow
-                                                glow:self.glow
-                                          background:self.background
+                                              layers:self.layers
                                               motion:[[TextMotion alloc] initWithIn:self.inPhase out:self.outPhase]];
   return [[TextTemplate alloc] initWithIdentifier:identifier
                                            number:number
@@ -46,6 +41,28 @@
                                       lineSpacing:self.lineSpacing
                                          tracking:self.tracking
                                              look:look];
+}
+
+- (void)addLayerOfKind:(TextLayerKind)kind {
+  if (self.layers.count >= TextLookLayerLimit) return;
+  TextLayer *layer = [TextLayer layerOfKind:kind];
+  if (kind == TextLayerBackground) {
+    [self.layers insertObject:layer atIndex:0];
+  } else if (kind == TextLayerFace) {
+    [self.layers addObject:layer];
+  } else {
+    NSUInteger face = [self.layers indexOfObjectWithOptions:NSEnumerationReverse
+                                                passingTest:^BOOL(TextLayer *each, NSUInteger __unused i, BOOL *__unused stop) {
+                                                  return each.kind == TextLayerFace;
+                                                }];
+    [self.layers insertObject:layer atIndex:face == NSNotFound ? self.layers.count : face];
+  }
+}
+
+- (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward {
+  NSUInteger target = forward ? index + 1 : index - 1;
+  if (index >= self.layers.count || (!forward && index == 0) || target >= self.layers.count) return;
+  [self.layers exchangeObjectAtIndex:index withObjectAtIndex:target];
 }
 
 @end

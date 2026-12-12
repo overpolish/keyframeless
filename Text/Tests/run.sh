@@ -23,7 +23,7 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
   $inspector/ICFadingScrollView.m"
 text_rows="$sources/Inspector/TextFontRow.m"
-look_sources="$sources/Look/TextLook.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
+look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
   $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
 layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m"
 render_sources="$sources/Render/TextScene.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m

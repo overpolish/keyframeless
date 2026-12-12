@@ -10,19 +10,23 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // A look as JSON, the form a clip's Look parameter and a template manifest
-// hold it in. Reading is lenient: a missing or unreadable field takes the
-// plain look's value and lengths are kept in range, so one bad field never
-// loses the rest. An effect is an object when on and null or absent when off:
+// hold it in. Reading is lenient: a missing or unreadable field takes its
+// default, lengths are kept in range and layers of unknown kinds are dropped,
+// so one bad field never loses the rest. Layers run back to front:
 //
 //   {"allCaps": false,
-//    "outline": {"color": "#000000", "width": 0.05},
-//    "shadow": {"color": "#00000066", "angle": 180, "distance": 0.1, "softness": 0.18},
-//    "glow": {"color": "#ffd60a", "radius": 0.35},
-//    "background": {"shape": "block" | "lines", "color": "#0000009e", "padding": 0.2, "radius": 0.15},
+//    "layers": [
+//      {"kind": "background", "shape": "block" | "lines", "color": "#0000009e", "padding": 0.2, "radius": 0.15},
+//      {"kind": "shadow", "color": "#00000066", "angle": 180, "distance": 0.1, "softness": 0.18},
+//      {"kind": "glow", "color": "#ffd60a", "radius": 0.35},
+//      {"kind": "outline", "color": "#000000", "width": 0.05},
+//      {"kind": "face"}],
 //    "motion": {"in": PHASE, "out": PHASE}}
 //
+// A look without "layers" has the face alone.
+//
 // PHASE is {"whole": [TRACK], "word": [TRACK], "wordDelayMs": 60}, and TRACK is
-// {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate",
+// {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate" | "rotateX" | "rotateY",
 //  "keyframes": [{"atMs": 0, "value": 0, "easing": "ease-out", "overshoot": 2}]},
 // easing one of linear, ease-in, ease-out, ease-in-out and back-out.
 

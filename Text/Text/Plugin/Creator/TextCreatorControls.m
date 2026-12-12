@@ -155,6 +155,51 @@ NSTextField *TextCreatorHeading(NSString *title) {
 
 @end
 
+@implementation TextCreatorLayerHeading
+
+static NSButton *TextCreatorSymbolButton(NSString *symbol, NSString *label, id target, SEL action) {
+  NSButton *button = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label]
+                                        target:target
+                                        action:action];
+  button.bordered = NO;
+  button.toolTip = label;
+  button.frame = NSMakeRect(0, 2, 22, 20);
+  return button;
+}
+
+- (instancetype)initWithTitle:(NSString *)title canMoveForward:(BOOL)forward canMoveBack:(BOOL)back {
+  if (!(self = [super initWithFrame:TextCreatorRowFrame()])) return nil;
+  NSTextField *heading = TextCreatorHeading(title);
+  heading.frame = NSMakeRect(ICInspectorLabelInset, ICInspectorLabelY, 160, ICInspectorTextHeight);
+  [self addSubview:heading];
+  NSButton *remove = TextCreatorSymbolButton(@"minus.circle", @"Remove Layer", self, @selector(remove:));
+  NSButton *down = TextCreatorSymbolButton(@"chevron.down", @"Move Back", self, @selector(back:));
+  NSButton *up = TextCreatorSymbolButton(@"chevron.up", @"Move Forward", self, @selector(forward:));
+  up.enabled = forward;
+  down.enabled = back;
+  CGFloat x = TextCreatorRowWidth - 12;
+  for (NSButton *button in @[ remove, down, up ]) {
+    x -= NSWidth(button.frame) + 2;
+    button.frameOrigin = NSMakePoint(x, 2);
+    [self addSubview:button];
+  }
+  return self;
+}
+
+- (void)forward:(id)sender {
+  if (self.onMove) self.onMove(YES);
+}
+
+- (void)back:(id)sender {
+  if (self.onMove) self.onMove(NO);
+}
+
+- (void)remove:(id)sender {
+  if (self.onRemove) self.onRemove();
+}
+
+@end
+
 @implementation TextCreatorSwitch {
   NSButton *_box;
 }

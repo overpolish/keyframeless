@@ -5,10 +5,6 @@
 
 #import "TextLookJSON.h"
 
-// The furthest any length in a look reaches, in ems: past this a look is
-// broken rather than styled.
-static const CGFloat TextLookLengthLimit = 4;
-
 BOOL TextColourFromHex(id hex, TextColour *colour) {
   if (![hex isKindOfClass:NSString.class]) return NO;
   NSString *digits = [hex hasPrefix:@"#"] ? [hex substringFromIndex:1] : hex;
@@ -31,59 +27,22 @@ NSString *TextHexFromColour(TextColour colour) {
                                     TextByte(colour.blue), TextByte(colour.alpha)];
 }
 
-static NSDictionary *TextObject(id object) {
-  return [object isKindOfClass:NSDictionary.class] ? object : nil;
-}
-
-// A number from `object[key]` within `low...high`, or `fallback`.
-static CGFloat TextNumber(NSDictionary *object, NSString *key, CGFloat low, CGFloat high, CGFloat fallback) {
-  id value = object[key];
-  if (![value isKindOfClass:NSNumber.class] || !isfinite([value doubleValue])) return fallback;
-  return MIN(MAX([value doubleValue], low), high);
-}
-
-static TextColour TextColourIn(NSDictionary *object, TextColour fallback) {
-  TextColour colour = fallback;
-  return TextColourFromHex(object[@"color"], &colour) ? colour : fallback;
-}
-
 @implementation TextLook (JSON)
 
 + (instancetype)lookWithJSONObject:(id)object {
-  TextLook *plain = [self plain];
-  NSDictionary *json = TextObject(object);
-  if (!json) return plain;
-  NSDictionary *outlineJSON = TextObject(json[@"outline"]), *shadowJSON = TextObject(json[@"shadow"]);
-  NSDictionary *glowJSON = TextObject(json[@"glow"]), *backgroundJSON = TextObject(json[@"background"]);
-  TextOutlineLook outline = plain.outline;
-  if (outlineJSON)
-    outline = (TextOutlineLook){YES, TextColourIn(outlineJSON, outline.colour),
-                                TextNumber(outlineJSON, @"width", 0, TextLookLengthLimit, 0.05)};
-  TextShadowLook shadow = plain.shadow;
-  if (shadowJSON)
-    shadow = (TextShadowLook){YES, TextColourIn(shadowJSON, shadow.colour),
-                              TextNumber(shadowJSON, @"angle", -360, 360, 180),
-                              TextNumber(shadowJSON, @"distance", 0, TextLookLengthLimit, 0.1),
-                              TextNumber(shadowJSON, @"softness", 0, TextLookLengthLimit, 0.15)};
-  TextGlowLook glow = plain.glow;
-  if (glowJSON)
-    glow = (TextGlowLook){YES, TextColourIn(glowJSON, glow.colour),
-                          TextNumber(glowJSON, @"radius", 0, TextLookLengthLimit, 0.3)};
-  TextBackgroundLook background = plain.background;
-  if (backgroundJSON)
-    background = (TextBackgroundLook){YES,
-                                      [backgroundJSON[@"shape"] isEqual:@"lines"] ? TextBackgroundLines
-                                                                                  : TextBackgroundBlock,
-                                      TextColourIn(backgroundJSON, background.colour),
-                                      TextNumber(backgroundJSON, @"padding", 0, TextLookLengthLimit, 0.2),
-                                      TextNumber(backgroundJSON, @"radius", 0, TextLookLengthLimit, 0.1)};
+  NSDictionary *json = [object isKindOfClass:NSDictionary.class] ? object : nil;
+  if (!json) return [self plain];
+  NSArray *layersJSON = json[@"layers"];
+  NSMutableArray<TextLayer *> *layers = [NSMutableArray array];
+  if ([layersJSON isKindOfClass:NSArray.class])
+    for (id layerJSON in layersJSON) {
+      TextLayer *layer = [TextLayer layerWithJSONObject:layerJSON];
+      if (layer) [layers addObject:layer];
+    }
+  else
+    [layers addObject:[TextLayer layerOfKind:TextLayerFace]];
   BOOL allCaps = [json[@"allCaps"] isKindOfClass:NSNumber.class] && [json[@"allCaps"] boolValue];
-  return [[self alloc] initWithAllCaps:allCaps
-                               outline:outline
-                                shadow:shadow
-                                  glow:glow
-                            background:background
-                                motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
+  return [[self alloc] initWithAllCaps:allCaps layers:layers motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
 }
 
 + (instancetype)lookWithJSONString:(NSString *)string {
@@ -93,27 +52,9 @@ static TextColour TextColourIn(NSDictionary *object, TextColour fallback) {
 }
 
 - (NSDictionary<NSString *, id> *)JSONObject {
-  NSMutableDictionary *json = [NSMutableDictionary dictionary];
-  json[@"allCaps"] = @(self.allCaps);
-  if (self.outline.on)
-    json[@"outline"] = @{@"color" : TextHexFromColour(self.outline.colour), @"width" : @(self.outline.width)};
-  if (self.shadow.on)
-    json[@"shadow"] = @{
-      @"color" : TextHexFromColour(self.shadow.colour),
-      @"angle" : @(self.shadow.angle),
-      @"distance" : @(self.shadow.distance),
-      @"softness" : @(self.shadow.softness)
-    };
-  if (self.glow.on) json[@"glow"] = @{@"color" : TextHexFromColour(self.glow.colour), @"radius" : @(self.glow.radius)};
-  if (self.background.on)
-    json[@"background"] = @{
-      @"shape" : self.background.shape == TextBackgroundLines ? @"lines" : @"block",
-      @"color" : TextHexFromColour(self.background.colour),
-      @"padding" : @(self.background.padding),
-      @"radius" : @(self.background.radius)
-    };
-  json[@"motion"] = self.motion.JSONObject;
-  return json;
+  NSMutableArray *layers = [NSMutableArray array];
+  for (TextLayer *layer in self.layers) [layers addObject:layer.JSONObject];
+  return @{@"allCaps" : @(self.allCaps), @"layers" : layers, @"motion" : self.motion.JSONObject};
 }
 
 - (NSString *)JSONString {

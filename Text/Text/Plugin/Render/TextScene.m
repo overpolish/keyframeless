@@ -6,12 +6,15 @@
 #import "TextScene.h"
 
 // A pose as a transform of frame space about `centre`: offsets are in ems
-// and run down the picture, rotation runs clockwise on it.
+// and run down the picture, rotation runs clockwise on it. A flat transform
+// has no perspective, so turning about an axis narrows the piece across it by
+// the turn's cosine, edge on at 90 degrees, as a card seen from afar does.
 static CGAffineTransform TextPoseTransform(TextPose pose, CGPoint centre, CGFloat em) {
   CGAffineTransform transform =
       CGAffineTransformMakeTranslation(centre.x + pose.offsetX * em, centre.y - pose.offsetY * em);
   transform = CGAffineTransformRotate(transform, -pose.rotate * M_PI / 180);
-  transform = CGAffineTransformScale(transform, pose.scale, pose.scale);
+  transform = CGAffineTransformScale(transform, pose.scale * cos(pose.rotateY * M_PI / 180),
+                                     pose.scale * cos(pose.rotateX * M_PI / 180));
   return CGAffineTransformTranslate(transform, -centre.x, -centre.y);
 }
 
@@ -69,8 +72,7 @@ static CGPoint TextCentre(CGRect rect) {
   [self.layout drawGlyphsInContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
 }
 
-- (void)paintBackgroundInContext:(CGContextRef)context {
-  TextBackgroundLook background = self.state.look.background;
+- (void)paintBackground:(TextLayer *)background inContext:(CGContextRef)context {
   CGFloat padding = background.padding * self.em, radius = background.radius * self.em;
   NSMutableArray<NSValue *> *boxes = [NSMutableArray array];
   if (background.shape == TextBackgroundLines) {
@@ -90,9 +92,8 @@ static CGPoint TextCentre(CGRect rect) {
   CGContextFillPath(context);
 }
 
-- (void)paint:(TextPaint)paint inContext:(CGContextRef)context {
-  TextLook *look = self.state.look;
-  CGFloat outline = look.outline.on ? look.outline.width * self.em : 0;
+- (void)paint:(TextPaint)paint layer:(TextLayer *)layer inContext:(CGContextRef)context {
+  CGFloat outline = self.state.look.outlineWidth * self.em;
   CGContextSaveGState(context);
   CGContextSetGrayFillColor(context, 1, 1);
   CGContextSetGrayStrokeColor(context, 1, 1);
@@ -103,19 +104,21 @@ static CGPoint TextCentre(CGRect rect) {
   CGContextConcatCTM(context, _whole);
   switch (paint.kind) {
   case TextPaintBackground:
-    [self paintBackgroundInContext:context];
+    if (layer) [self paintBackground:layer inContext:context];
     break;
   case TextPaintFace:
     CGContextSetTextDrawingMode(context, kCGTextFill);
     [self drawGlyphsInContext:context];
     break;
-  case TextPaintOutline:
+  case TextPaintOutline: {
     // The stroke straddles the glyph's edge, so twice the width shows the
     // width outside it.
-    CGContextSetLineWidth(context, outline * 2);
+    CGFloat width = layer.width * self.em;
+    CGContextSetLineWidth(context, width * 2);
     CGContextSetTextDrawingMode(context, kCGTextStroke);
-    if (outline > 0) [self drawGlyphsInContext:context];
+    if (width > 0) [self drawGlyphsInContext:context];
     break;
+  }
   case TextPaintSilhouette: {
     CGFloat grow = outline + MAX(paint.spread, 0);
     CGContextSetLineWidth(context, grow * 2);

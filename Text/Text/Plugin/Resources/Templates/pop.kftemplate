@@ -1,0 +1,105 @@
+{
+  "formatVersion": 1,
+  "id": "pop",
+  "number": 6,
+  "name": "Pop",
+  "summary": "Big capitals popping in where they sit.",
+  "style": {
+    "font": "Inter-Regular_ExtraBold",
+    "allCaps": true,
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [
+          {
+            "property": "scale",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.75
+              },
+              {
+                "atMs": 220,
+                "value": 1,
+                "easing": "back-out",
+                "overshoot": 2.5
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 50,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "word": [
+          {
+            "property": "scale",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.75
+              },
+              {
+                "atMs": 220,
+                "value": 1,
+                "easing": "back-out",
+                "overshoot": 2.5
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 50,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 60
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

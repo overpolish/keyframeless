@@ -3,19 +3,26 @@
   "id": "shadow",
   "number": 2,
   "name": "Shadow",
-  "summary": "Outlined serif type over a soft shadow, each word fading on.",
+  "summary": "Outlined type over a soft shadow, each word fading on.",
   "style": {
-    "font": "InstrumentSerif-Regular",
-    "outline": {
-      "color": "#000000",
-      "width": 0.04
-    },
-    "shadow": {
-      "color": "#00000066",
-      "angle": 180,
-      "distance": 0.1,
-      "softness": 0.18
-    },
+    "font": "Inter-Regular_SemiBold",
+    "layers": [
+      {
+        "kind": "shadow",
+        "color": "#00000066",
+        "angle": 180,
+        "distance": 0.1,
+        "softness": 0.18
+      },
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
     "motion": {
       "in": {
         "whole": [],
