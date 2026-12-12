@@ -81,7 +81,7 @@ def project(name, with_titles):
       <sequence format="r1" duration="{time(SECONDS)}" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
         <spine>
           <asset-clip ref="r2" offset="0s" name="Footage" duration="{time(SECONDS)}" format="r1" tcFormat="NDF">
-            {zoom}<filter-video ref="r4" name="Grade"/><filter-video ref="r5" name="Vignette"/>{titles}
+            {zoom}{titles}<filter-video ref="r4" name="Grade"/><filter-video ref="r5" name="Vignette"/>
           </asset-clip>
         </spine>
       </sequence>

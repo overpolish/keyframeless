@@ -212,11 +212,14 @@ def main():
     parser.add_argument("--passes", type=int, default=2)
     parser.add_argument("--write-only", action="store_true", help="write the FCPXML and stop")
     parser.add_argument("--project", help="measure this project, already imported, instead of importing one")
+    parser.add_argument("--duration", type=float, help="the measured project's length in seconds, with --project")
     arguments = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     project = PROJECT.format(titles=arguments.titles, lanes=arguments.lanes, stamp=stamp)
     xml, total = stress_fcpxml(arguments.titles, arguments.lanes, arguments.seconds, project)
+    if arguments.project and arguments.duration:
+        total = arguments.duration
     if not arguments.project:
         (OUT / "text-stress.fcpxml").write_text(xml)
     print(f"{arguments.titles} titles, {arguments.lanes} at once, {total:.0f} s: {OUT / 'text-stress.fcpxml'}")
