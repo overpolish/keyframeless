@@ -239,6 +239,24 @@ static void testIdleReleasesKeptInputs(void) {
   assert(fresh);
 }
 
+// Write On reveals the text along its line in reading order: partway through
+// the left of it shows and the right does not yet; once written, and on a
+// still, all of it shows.
+static void testWritingRevealsInReadingOrder(void) {
+  NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"write", @"values" : @{@"uWriteTime" : @1}} ]};
+  Ink (^at)(TextTiming) = ^Ink(TextTiming timing) {
+    TextState *state = MakeState(@"Written in", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json], timing);
+    return SceneInk([TextScene sceneWithState:state frame:Frame.size]);
+  };
+  TextMotionPlay both = {YES, YES};
+  Ink whole = at(TextTimingStill), partway = at((TextTiming){0.4, 4, both}), written = at((TextTiming){1.5, 4, both});
+  assert(!whole.empty && !partway.empty);
+  assert(Near(partway.left, whole.left, 2) && partway.right < whole.right - 100);
+  assert(Near(written.left, whole.left, 1) && Near(written.right, whole.right, 1));
+  assert(at((TextTiming){0.02, 4, both}).empty || at((TextTiming){0.02, 4, both}).right < whole.left + 60);
+  assert(Near(at((TextTiming){0.4, 4, {NO, YES}}).right, whole.right, 1));
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -248,6 +266,7 @@ int main(void) {
     testStillFramesShareTheirInputs();
     testLayersRunNearTheTextUnlessWholeFrame();
     testIdleReleasesKeptInputs();
+    testWritingRevealsInReadingOrder();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

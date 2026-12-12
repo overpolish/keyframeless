@@ -125,7 +125,7 @@ static void testBundledTemplates(void) {
   NSArray *identifiers =
       @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase",
          @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip", @"label",
-         @"glitch", @"extrude", @"gradient", @"neon" ];
+         @"glitch", @"extrude", @"gradient", @"neon", @"handwriting" ];
   assert(bundled.count == identifiers.count);
   for (NSUInteger i = 0; i < bundled.count; ++i) {
     assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);
@@ -191,17 +191,17 @@ static void testSavedTemplatesReload(void) {
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
   TextTemplate *mineRead = [library templateWithNumber:4242];
   NSUInteger at = [library.templates indexOfObject:mineRead];
-  assert(library.templates.count == 23 && mineRead && notices == 2);
+  assert(library.templates.count == 24 && mineRead && notices == 2);
   // It sorts by name among the bundled ones: after Label, before Neon.
   assert([library.templates[at - 1].name isEqualToString:@"Label"] && [library.templates[at + 1].name isEqualToString:@"Neon"]);
   // Only the saved one can go: to the Trash, out of the library, announced.
   TextTemplate *saved = mineRead, *bundled = [library templateWithNumber:1];
   assert([library canDeleteTemplate:saved] && ![library canDeleteTemplate:bundled]);
   NSError *refused = nil;
-  assert(![library deleteTemplate:bundled error:&refused] && refused && library.templates.count == 23);
+  assert(![library deleteTemplate:bundled error:&refused] && refused && library.templates.count == 24);
   NSURL *trashed = [library deleteTemplate:saved error:NULL];
   assert(trashed && [NSFileManager.defaultManager fileExistsAtPath:trashed.path]);
-  assert(library.templates.count == 22 && ![library templateWithNumber:4242] && notices == 3);
+  assert(library.templates.count == 23 && ![library templateWithNumber:4242] && notices == 3);
   [NSFileManager.defaultManager removeItemAtURL:trashed error:NULL];
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];

@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "id": "handwriting",
+  "number": 23,
+  "name": "Handwriting",
+  "summary": "A joined-up hand written in along each line, with a soft shadow, fading out at the end.",
+  "style": {
+    "font": "DancingScript-Bold",
+    "textColor": "#ffffff",
+    "layers": [
+      {
+        "shader": "shadow",
+        "values": {
+          "uColor": "#00000080",
+          "uDistance": 0.04,
+          "uSoftness": 0.12
+        }
+      },
+      {
+        "shader": "face"
+      },
+      {
+        "shader": "write"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [],
+        "wordDelayMs": 0
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 300,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}
