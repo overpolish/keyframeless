@@ -5,6 +5,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 "$root/WrapperApplication/Tests/run.sh"
 "$root/ControlGeometry/Tests/run.sh"
 "$root/RenderSupport/Tests/run.sh"
+"$root/ShaderSupport/Tests/run.sh"
 "$root/OnScreenControls/Tests/run.sh"
 "$root/InspectorControls/Tests/run.sh"
 "$root/PluginHost/Tests/run.sh"
