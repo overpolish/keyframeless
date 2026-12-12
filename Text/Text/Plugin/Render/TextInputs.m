@@ -1,0 +1,128 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#import "TextInputs.h"
+
+#import "TextChain.h"
+#import "TextRaster.h"
+
+// How much memory kept inputs may take. Twenty large titles at 4K fit, which is
+// more text than a frame usually holds.
+static const NSUInteger TextInputsBudget = 512u << 20;
+
+@interface TextInputs ()
+@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField;
+@property(nonatomic) CGRect frame;
+@property(nonatomic, copy) NSData *key;
+@property(nonatomic) NSUInteger cost;
+@end
+
+@implementation TextInputs
+@end
+
+// Keys asked for once. Inputs are kept only when their key comes again, so
+// the frames of words moving, each seen once, never push out the ones that
+// hold still.
+static NSCache<NSData *, NSNull *> *TextInputsSeen(void) {
+  static NSCache *seen;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    seen = [[NSCache alloc] init];
+    seen.countLimit = 4096;
+  });
+  return seen;
+}
+
+static NSCache<NSData *, TextInputs *> *TextInputsKept(void) {
+  static NSCache *kept;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    kept = [[NSCache alloc] init];
+    kept.totalCostLimit = TextInputsBudget;
+  });
+  return kept;
+}
+
+static id<MTLTexture> TextUploaded(id<MTLDevice> device, const uint8_t *bytes, NSUInteger width, NSUInteger height,
+                                   MTLPixelFormat format, NSUInteger bytesPerPixel) {
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
+                                                                                       width:width
+                                                                                      height:height
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
+  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:bytes bytesPerRow:width * bytesPerPixel];
+  return texture;
+}
+
+// Where the inputs cover, in the host's pixels: where the glyphs land and as
+// far around them as shapes are measured, within reach of the tile. Drawing
+// and uploading whole frames cost 17 ms a frame at 4K. Null without glyphs.
+static CGRect TextInputRegion(TextScene *scene, CGSize frame, CGRect image, CGRect tile, CGFloat reach) {
+  CGRect glyphs = scene.glyphBounds;
+  if (CGRectIsNull(glyphs)) return CGRectNull;
+  CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  CGRect grown = CGRectInset(glyphs, -reach, -reach);
+  CGRect region = CGRectIntegral(CGRectMake(CGRectGetMinX(image) + grown.origin.x * scaleX,
+                                            CGRectGetMinY(image) + grown.origin.y * scaleY, grown.size.width * scaleX,
+                                            grown.size.height * scaleY));
+  return CGRectIntersection(region, CGRectInset(tile, -(reach + scene.em) * scaleX, -(reach + scene.em) * scaleY));
+}
+
+TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
+                          id<MTLCommandBuffer> commands, BOOL *fresh) {
+  *fresh = NO;
+  CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  CGFloat reach = scene ? (TextInputReach + scene.state.look.outlineWidth) * scene.em : 0;
+  CGRect region = scene ? TextInputRegion(scene, frame, image, tile, reach) : CGRectNull;
+  NSMutableData *key = scene ? [scene.inputKey mutableCopy] : [NSMutableData data];
+  const double placed[] = {frame.width, frame.height, image.origin.x, image.origin.y, image.size.width, image.size.height,
+                           region.origin.x, region.origin.y, region.size.width, region.size.height, reach};
+  [key appendBytes:placed length:sizeof placed];
+  TextInputs *kept = [TextInputsKept() objectForKey:key];
+  if (kept) return kept;
+
+  NSUInteger width = CGRectIsNull(region) ? 1 : (NSUInteger)CGRectGetWidth(region);
+  NSUInteger height = CGRectIsNull(region) ? 1 : (NSUInteger)CGRectGetHeight(region);
+  NSMutableData *shape = [NSMutableData dataWithLength:width * height * 4];
+  NSMutableData *opacity = [NSMutableData dataWithLength:width * height * 4];
+  NSMutableData *words = [NSMutableData dataWithLength:width * height];
+  if (!CGRectIsNull(region) &&
+      !TextRasterizeInputs(scene, frame, image, region, shape.mutableBytes, opacity.mutableBytes, words.mutableBytes))
+    return nil;
+  TextInputs *inputs = [[TextInputs alloc] init];
+  // With no glyphs the inputs sit far off the frame, so every lookup misses
+  // them.
+  inputs.frame = CGRectIsNull(region) ? CGRectMake(-1e6, -1e6, 1, 1)
+                                      : CGRectMake((CGRectGetMinX(region) - CGRectGetMinX(image)) / scaleX,
+                                                   (CGRectGetMinY(region) - CGRectGetMinY(image)) / scaleY,
+                                                   CGRectGetWidth(region) / scaleX, CGRectGetHeight(region) / scaleY);
+  id<MTLDevice> device = metal.device;
+  inputs.shape = TextUploaded(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
+  inputs.opacity = TextUploaded(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
+  inputs.words = TextUploaded(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
+  inputs.textField = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
+  BOOL said = scene && scene.said.word != NSNotFound;
+  inputs.saidField = said ? [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : inputs.textField;
+  float reachPixels = (float)(reach * scaleX);
+  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.saidField ||
+      !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||
+      (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
+                                      inputs.saidField)))
+    return nil;
+  if ([TextInputsSeen() objectForKey:key]) {
+    inputs.key = key;
+    inputs.cost = width * height * (4 + 4 + 1 + 8 + (said ? 8 : 0));
+  } else {
+    [TextInputsSeen() setObject:NSNull.null forKey:key];
+  }
+  *fresh = YES;
+  return inputs;
+}
+
+void TextInputsKeep(TextInputs *inputs) {
+  if (inputs.key) [TextInputsKept() setObject:inputs forKey:inputs.key cost:inputs.cost];
+}

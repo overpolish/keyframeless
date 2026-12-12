@@ -3,6 +3,7 @@
 // controls arrive where the host says, a broken one is passed over, and
 // what a built-in draws around a glyph fades with its word.
 #import "SceneSupport.h"
+#import "TextInputs.h"
 #import "TextLookJSON.h"
 
 static TextScene *LayersScene(NSString *text, NSArray *layers, TextTiming timing) {
@@ -165,12 +166,56 @@ static void testPaddingGrowsTheBox(void) {
   assert(LayersScene(@"Text", @[ @{@"shader" : @"shadow"}, @{@"shader" : @"face"} ], TextTimingStill).state.look.boxPadding == 0);
 }
 
+// Frames that hold still share their glyph inputs once the GPU has measured
+// them, a frame drawn from kept inputs matches one drawn fresh, and words
+// still moving get inputs of their own.
+static void testStillFramesShareTheirInputs(void) {
+  NSDictionary *rise = @{@"property" : @"offsetY", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @-1}, @{@"atMs" : @400, @"value" : @0} ]};
+  NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"outline"}, @{@"shader" : @"face"} ], @"motion" : @{@"in" : @{@"word" : @[ rise ]}}};
+  TextScene *(^at)(double) = ^TextScene *(double elapsed) {
+    TextState *state = MakeState(@"Hold still", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
+                                 (TextTiming){elapsed, 4, {YES, YES}});
+    return [TextScene sceneWithState:state frame:Frame.size];
+  };
+  RSMetal *metal = TestMetal();
+  BOOL fresh = NO;
+  // Seen once, the inputs are drawn and not kept; seen again, they are kept.
+  TextInputs *(^draw)(double) = ^TextInputs *(double elapsed) {
+    BOOL drawnFresh = NO;
+    id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
+    TextInputs *inputs = TextInputsFor(at(elapsed), Frame.size, Frame, Frame, metal, commands, &drawnFresh);
+    assert(inputs && drawnFresh);
+    [commands commit];
+    [commands waitUntilCompleted];
+    TextInputsKeep(inputs);
+    return inputs;
+  };
+  TextInputs *once = draw(2), *first = draw(2.2);
+  assert(once != first);
+  TextInputs *later = TextInputsFor(at(3), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], &fresh);
+  assert(later == first && !fresh);
+  TextInputs *moving = TextInputsFor(at(0.1), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], &fresh);
+  assert(moving != first && fresh);
+  // The first two renders of a text not seen before draw its inputs, keeping
+  // them the second time; the third uses the kept ones, and all give the same
+  // picture.
+  TextState *other = MakeState(@"Kept inputs", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
+                               (TextTiming){2.5, 4, {YES, YES}});
+  TextScene *scene = [TextScene sceneWithState:other frame:Frame.size];
+  free(Render(scene, Frame, Frame));
+  float *drawn = Render(scene, Frame, Frame), *kept = Render(scene, Frame, Frame);
+  assert(memcmp(drawn, kept, 1920 * 1080 * 4 * sizeof(float)) == 0);
+  free(drawn);
+  free(kept);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
     testExtrusionsRunToTheirHandle();
     testLabelTailsDrawOutAndBack();
     testPaddingGrowsTheBox();
+    testStillFramesShareTheirInputs();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

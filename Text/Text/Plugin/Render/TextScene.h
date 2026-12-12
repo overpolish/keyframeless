@@ -59,6 +59,11 @@ typedef struct {
 // Draws word `index`'s glyphs alone at full strength, in its pose, if it
 // shows.
 - (void)drawGlyphsOfWord:(NSUInteger)index inContext:(CGContextRef)context;
+// Everything the glyph inputs depend on from the scene: the text and its
+// markup, style, placement and look, every word's pose and the word being
+// said; the frame and the region drawn are the caller's to add. Equal keys draw equal inputs, so frames that hold still
+// can share them (TextInputs.h); the moment within a pose does not count.
+@property(nonatomic, readonly) NSData *inputKey;
 @end
 
 @interface TextScene (Said)

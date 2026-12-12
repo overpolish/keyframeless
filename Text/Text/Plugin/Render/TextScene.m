@@ -5,6 +5,8 @@
 
 #import "TextScene_Private.h"
 
+#import "TextLookJSON.h"
+
 // A pose as a transform of frame space about `centre`: offsets are in ems
 // and run down the picture, rotation runs clockwise on it. A flat transform
 // has no perspective, so turning about an axis narrows the piece across it by
@@ -110,6 +112,30 @@ static CGPoint TextCentre(CGRect rect) {
   CGContextConcatCTM(context, _wholeTransform);
   [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];
   CGContextRestoreGState(context);
+}
+
+- (NSData *)inputKey {
+  TextState *state = self.state;
+  TextStyle *style = state.style;
+  TextPlacement placement = state.placement;
+  NSMutableData *key = [NSMutableData data];
+  void (^text)(NSString *) = ^(NSString *string) {
+    NSData *bytes = [string ?: @"" dataUsingEncoding:NSUTF8StringEncoding];
+    NSUInteger length = bytes.length;
+    [key appendBytes:&length length:sizeof length];
+    [key appendData:bytes];
+  };
+  text(state.markup.string);
+  text(style.fontName);
+  text(state.look.JSONString);
+  const double numbers[] = {style.size, style.lineSpacing, style.tracking, placement.position.x, placement.position.y,
+                            placement.width, placement.alignment, placement.anchor,
+                            _wholeTransform.a, _wholeTransform.b, _wholeTransform.c, _wholeTransform.d,
+                            _wholeTransform.tx, _wholeTransform.ty, _wholeOpacity, (double)_said.word};
+  [key appendBytes:numbers length:sizeof numbers];
+  [key appendData:_transforms];
+  [key appendData:_alphas];
+  return key;
 }
 
 @end

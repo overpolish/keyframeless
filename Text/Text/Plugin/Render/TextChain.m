@@ -7,7 +7,7 @@
 
 @import ShaderSupport;
 
-#import "TextRaster.h"
+#import "TextInputs.h"
 #import "TextShaderHost.h"
 
 static NSError *TextChainError(NSString *description) {
@@ -24,19 +24,6 @@ static SSPipelines *TextPipelinesFor(id<MTLDevice> device) {
     if (!each) pipelines[@(device.registryID)] = each = [[SSPipelines alloc] initWithDevice:device];
     return each;
   }
-}
-
-static id<MTLTexture> TextUploaded(id<MTLDevice> device, const uint8_t *bytes, NSUInteger width, NSUInteger height,
-                                   MTLPixelFormat format, NSUInteger bytesPerPixel) {
-  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
-                                                                                       width:width
-                                                                                      height:height
-                                                                                   mipmapped:NO];
-  descriptor.usage = MTLTextureUsageShaderRead;
-  descriptor.storageMode = MTLStorageModeShared;
-  id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
-  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:bytes bytesPerRow:width * bytesPerPixel];
-  return texture;
 }
 
 static void TextClear(id<MTLCommandBuffer> commands, id<MTLTexture> texture) {
@@ -78,48 +65,13 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   }
   commands.label = @"Text Render";
   TextClear(commands, current);
+  TextInputs *inputs = nil;
+  BOOL fresh = NO;
   if (scene) {
     CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
-    // The inputs cover where the glyphs land and as far around them as shapes
-    // are measured, within reach of the tile. Drawing and uploading whole
-    // frames cost 17 ms a frame at 4K.
-    CGFloat reach = (TextInputReach + scene.state.look.outlineWidth) * scene.em;
-    CGRect region = CGRectNull, glyphs = scene.glyphBounds;
-    if (!CGRectIsNull(glyphs)) {
-      CGRect grown = CGRectInset(glyphs, -reach, -reach);
-      region = CGRectIntegral(CGRectMake(CGRectGetMinX(image) + grown.origin.x * scaleX,
-                                         CGRectGetMinY(image) + grown.origin.y * scaleY, grown.size.width * scaleX,
-                                         grown.size.height * scaleY));
-      region = CGRectIntersection(region, CGRectInset(tile, -(reach + scene.em) * scaleX, -(reach + scene.em) * scaleY));
-    }
-    NSUInteger inputWidth = CGRectIsNull(region) ? 1 : (NSUInteger)CGRectGetWidth(region);
-    NSUInteger inputHeight = CGRectIsNull(region) ? 1 : (NSUInteger)CGRectGetHeight(region);
-    NSMutableData *shape = [NSMutableData dataWithLength:inputWidth * inputHeight * 4];
-    NSMutableData *opacity = [NSMutableData dataWithLength:inputWidth * inputHeight * 4];
-    NSMutableData *words = [NSMutableData dataWithLength:inputWidth * inputHeight];
-    if (!CGRectIsNull(region) &&
-        !TextRasterizeInputs(scene, frame, image, region, shape.mutableBytes, opacity.mutableBytes, words.mutableBytes)) {
-      if (error) *error = TextChainError(@"The text's glyphs could not be drawn.");
-      return NO;
-    }
-    // With no glyphs the inputs sit far off the frame, so every lookup
-    // misses them.
-    CGRect inputFrame = CGRectIsNull(region) ? CGRectMake(-1e6, -1e6, 1, 1)
-                                             : CGRectMake((CGRectGetMinX(region) - CGRectGetMinX(image)) / scaleX,
-                                                          (CGRectGetMinY(region) - CGRectGetMinY(image)) / scaleY,
-                                                          CGRectGetWidth(region) / scaleX, CGRectGetHeight(region) / scaleY);
-    id<MTLTexture> shapeTexture = TextUploaded(metal.device, shape.bytes, inputWidth, inputHeight, MTLPixelFormatRGBA8Unorm, 4);
-    id<MTLTexture> opacityTexture = TextUploaded(metal.device, opacity.bytes, inputWidth, inputHeight, MTLPixelFormatRGBA8Unorm, 4);
-    id<MTLTexture> wordTexture = TextUploaded(metal.device, words.bytes, inputWidth, inputHeight, MTLPixelFormatR8Unorm, 1);
-    id<MTLTexture> textField = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:inputWidth height:inputHeight];
-    BOOL said = scene.said.word != NSNotFound;
-    id<MTLTexture> saidField =
-        said ? [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:inputWidth height:inputHeight] : textField;
-    float reachPixels = (float)(reach * scaleX);
-    if (!shapeTexture || !opacityTexture || !wordTexture || !textField || !saidField ||
-        !RSEncodeDistanceField(metal, commands, shapeTexture, opacityTexture, (simd_uint2){0, 1}, reachPixels, textField) ||
-        (said && !RSEncodeDistanceField(metal, commands, shapeTexture, opacityTexture, (simd_uint2){2, 3}, reachPixels, saidField))) {
-      if (error) *error = TextChainError(@"The GPU could not measure the text's shapes.");
+    inputs = TextInputsFor(scene, frame, image, tile, metal, commands, &fresh);
+    if (!inputs) {
+      if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
       return NO;
     }
     TextRenderPlacement placement = {frame,
@@ -127,8 +79,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                                      CGPointMake((CGRectGetMinX(tile) - CGRectGetMinX(image)) / scaleX,
                                                  (CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY),
                                      CGSizeMake(width, height),
-                                     inputFrame,
-                                     CGSizeMake(inputWidth, inputHeight)};
+                                     inputs.frame,
+                                     CGSizeMake(inputs.shape.width, inputs.shape.height)};
     simd_float4 host[TextHostLaneCount];
     TextFillHostLanes(host, scene, placement);
     MTLSamplerDescriptor *samplerDescriptor = [[MTLSamplerDescriptor alloc] init];
@@ -149,11 +101,11 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
       SSEncodeShader(encoder, pipeline, shader, lanes.bytes,
                      @{
                        @"iChannel0" : current,
-                       @"iTextShape" : shapeTexture,
-                       @"iTextOpacity" : opacityTexture,
-                       @"iTextWords" : wordTexture,
-                       @"iTextDistance" : textField,
-                       @"iSaidDistance" : saidField
+                       @"iTextShape" : inputs.shape,
+                       @"iTextOpacity" : inputs.opacity,
+                       @"iTextWords" : inputs.words,
+                       @"iTextDistance" : inputs.textField,
+                       @"iSaidDistance" : inputs.saidField
                      },
                      sampler);
       [encoder endEncoding];
@@ -172,5 +124,6 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     if (error) *error = TextChainError(@"The GPU could not draw the text.");
     return NO;
   }
+  if (fresh) TextInputsKeep(inputs);
   return YES;
 }
