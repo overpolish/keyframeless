@@ -20,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 // at. In GLSL:
 //
 //   iResolution, iTime, iDuration    the frame's size; seconds into and length of the clip
+//   iInEnd, iOutStart                when the clip's in motion has finished and its out
+//                                    motion starts, in seconds; far before and after the
+//                                    clip on a still or with that motion switched off
 //   iEm, iOutline, iPixel            the type size; the look's outline width; frame pixels per output pixel
 //   iOpacity                         the whole text's opacity
 //   iBox                             the text's box at rest: x, y, width, height
@@ -50,7 +53,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The host's lanes, ahead of a shader's own.
-enum { TextHostLaneCount = 34, TextHostLineLimit = 16 };
+enum { TextHostLaneCount = 35, TextHostLineLimit = 16 };
 
 // Where one render's pixels and inputs sit in frame space.
 typedef struct {

@@ -160,7 +160,8 @@ static void testBundledTemplates(void) {
   assert(bundled[15].look.words.reveal && bundled[15].look.words.visible == 3 && bundled[15].look.motion.out.word.count);
   assert(bundled[16].look.words.reveal && bundled[16].look.motion.in.word.count);
   // The label's tail reaches a point the viewer can drag.
-  assert(HasLayer(bundled[17], @"label") && [bundled[17].look.layers[0].parameters.lastObject.name isEqualToString:@"uTip"]);
+  assert(HasLayer(bundled[17], @"label") &&
+         [[bundled[17].look.layers[0].parameters valueForKey:@"name"] containsObject:@"uTip"]);
   // The showcase templates each run their own shader.
   assert(HasLayer(bundled[18], @"glitch") && HasLayer(bundled[19], @"extrude") && HasLayer(bundled[20], @"gradient") &&
          HasLayer(bundled[21], @"neon"));

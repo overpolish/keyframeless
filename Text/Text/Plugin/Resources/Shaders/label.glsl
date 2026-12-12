@@ -7,7 +7,10 @@
 // blended into the box so it leaves the edge in a curve. It leaves the edge
 // its tip reaches furthest past, sliding along it as the tip moves, and is not
 // drawn while the tip is inside the box. Box and tail move and fade with the
-// whole text. The shape follows Screenwide's Label.
+// whole text. Once the text has arrived the tail draws out of the box to its
+// tip, and draws back in before the text leaves, so a long tail never sweeps
+// in or out with the box; a longer tail takes longer. The shape and its
+// timing follow Screenwide's Label.
 
 // #color label="Color" default="#ffcc00"
 uniform vec4 uColor;
@@ -23,6 +26,30 @@ uniform float uTailTip;
 uniform float uTailBlend;
 // #point label="Tip" default="0,-2.2"
 uniform vec2 uTip;
+// #float label="Draw Out" min=0 max=1 default=0.28
+uniform float uDrawOut;
+
+// How long a tail takes to draw out, for one three ems long: a tail `span`
+// long takes that grown by the square root of its share of three ems, from
+// 0.2 to 0.9 seconds, and draws back in a little quicker. A clip too short for
+// both shortens them alike.
+const float drawShortest = 0.2, drawLongest = 0.9, drawBackShare = 240.0 / 280.0;
+
+float easeOutCubic(float t) { return 1.0 - pow(1.0 - t, 3.0); }
+float easeInOutCubic(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
+
+// How far the tail is drawn out now, 0 inside the box to 1 at its tip.
+float drawnOut(float span) {
+  if (uDrawOut <= 0.0) return 1.0;
+  float forth = clamp(uDrawOut * sqrt(span / (3.0 * iEm)), drawShortest, drawLongest);
+  float back = forth * drawBackShare;
+  float room = iOutStart - iInEnd, fit = room > 0.0 ? min(room / (forth + back), 1.0) : 0.0;
+  forth *= fit;
+  back *= fit;
+  float drawing = forth > 0.0 ? easeOutCubic(clamp((iTime - iInEnd) / forth, 0.0, 1.0)) : 1.0;
+  float withdrawn = back > 0.0 ? easeInOutCubic(clamp((iTime - (iOutStart - back)) / back, 0.0, 1.0)) : 0.0;
+  return drawing * (1.0 - withdrawn);
+}
 
 // The distance to a capsule whose ends have different radii, negative inside,
 // and a smooth minimum that rounds where two shapes meet over `k`: both after
@@ -74,7 +101,12 @@ float labelDistance(vec2 p) {
   float span = length(reach), tipRadius = min(uTailTip * iEm, baseRadius);
   if (span <= baseRadius - tipRadius) return d;
   vec2 tipCentre = uTip - reach * (tipRadius / span);
-  return smoothMinimum(d, unevenCapsule(p, base, tipCentre, baseRadius, tipRadius), blend);
+  // A part-drawn tail is the whole taper cut short, its end rounded.
+  float drawn = drawnOut(span);
+  vec2 end = mix(base, tipCentre, drawn);
+  float endRadius = mix(baseRadius, tipRadius, drawn);
+  if (distance(base, end) <= baseRadius - endRadius) return d;
+  return smoothMinimum(d, unevenCapsule(p, base, end, baseRadius, endRadius), blend);
 }
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

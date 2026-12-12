@@ -129,10 +129,34 @@ static void testExtrusionsRunToTheirHandle(void) {
   assert(extruded.left == face.left && extruded.highRow == face.highRow);
 }
 
+// Label's tail draws out of the box once the text has arrived, reaches its
+// tip, and draws back in before the text leaves; a still shows it whole.
+static void testLabelTailsDrawOutAndBack(void) {
+  NSDictionary *fade = @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @200, @"value" : @1} ]};
+  NSDictionary *leave = @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @1}, @{@"atMs" : @150, @"value" : @0} ]};
+  NSDictionary *json = @{
+    @"layers" : @[ @{@"shader" : @"label"} ],
+    @"motion" : @{@"in" : @{@"whole" : @[ fade ]}, @"out" : @{@"whole" : @[ leave ]}}
+  };
+  Ink (^at)(TextTiming) = ^Ink(TextTiming timing) {
+    TextState *state = MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json], timing);
+    return SceneInk([TextScene sceneWithState:state frame:Frame.size]);
+  };
+  TextMotionPlay both = {YES, YES};
+  Ink whole = at(TextTimingStill), arrived = at((TextTiming){0.2, 4, both}), drawing = at((TextTiming){0.27, 4, both});
+  Ink out = at((TextTiming){1, 4, both}), leaving = at((TextTiming){3.84, 4, both});
+  // The tail runs down from the box, so it reaches lower rows as it draws out.
+  assert(arrived.lowRow > whole.lowRow + 60 && drawing.lowRow < arrived.lowRow - 10 && drawing.lowRow > whole.lowRow + 5);
+  assert(Near((double)out.lowRow, whole.lowRow, 1) && leaving.lowRow > whole.lowRow + 60);
+  // With the in motion off it is out from the start.
+  assert(Near((double)at((TextTiming){0, 4, {NO, YES}}).lowRow, whole.lowRow, 1));
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
     testExtrusionsRunToTheirHandle();
+    testLabelTailsDrawOutAndBack();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

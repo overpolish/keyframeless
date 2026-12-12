@@ -32,6 +32,8 @@ static NSString *const TextPrelude =
      "#define iSaidOpacity ssLanes[10].z\n"
      "#define iLine(i) ssLanes[18 + (i)]\n"
      "#define iWordCount int(ssLanes[10].w)\n"
+     "#define iInEnd ssLanes[34].x\n"
+     "#define iOutStart ssLanes[34].y\n"
      "const float ssFar = 1.0e4;\n"
      "vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }\n"
      "vec4 premultiplied(vec4 c) { return vec4(c.rgb * c.a, c.a); }\n"
@@ -141,6 +143,8 @@ static BOOL TextSaidColour(TextLook *look, TextColour *colour) {
   return look.words.coloured && !pill;
 }
 
+static const double TextHostFarSeconds = 1e6;
+
 void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement placement) {
   memset(lanes, 0, TextHostLaneCount * sizeof(simd_float4));
   TextState *state = scene.state;
@@ -176,4 +180,12 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
                             (float)placement.outputOrigin.y};
   lanes[17] = (simd_float4){(float)placement.outputPixels.width, (float)placement.outputPixels.height,
                             (float)placement.inputPixels.width, (float)placement.inputPixels.height};
+  // A still, or a clip whose motion is switched off, puts the ends far away,
+  // so what a layer draws once the text has arrived shows whole.
+  TextTiming timing = state.timing;
+  NSUInteger words = scene.layout.words.count;
+  BOOL moving = timing.duration > 0;
+  double inEnd = moving && timing.play.in ? [look.motion.in durationForWords:words] : -TextHostFarSeconds;
+  double outStart = moving && timing.play.out ? timing.duration - [look.motion.out durationForWords:words] : TextHostFarSeconds;
+  lanes[34] = (simd_float4){(float)inEnd, (float)outStart, 0, 0};
 }
