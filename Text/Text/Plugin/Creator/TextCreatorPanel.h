@@ -21,6 +21,8 @@ static const CGFloat TextCreatorPanelWidth = 380;
 @interface TextCreatorPanel : NSView
 - (instancetype)initWithModel:(TextCreatorModel *)model;
 @property(nonatomic, copy, nullable) void (^onChange)(void);
+// Asked to open a layer's shader in the code editor.
+@property(nonatomic, copy, nullable) void (^onEditCode)(TextLayer *layer);
 @end
 
 NS_ASSUME_NONNULL_END

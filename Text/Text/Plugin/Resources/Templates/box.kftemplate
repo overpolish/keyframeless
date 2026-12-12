@@ -8,14 +8,15 @@
     "font": "Inter-Regular_SemiBold",
     "layers": [
       {
-        "kind": "background",
-        "shape": "block",
-        "color": "#0000009e",
-        "padding": 0.3,
-        "radius": 0.15
+        "shader": "background",
+        "values": {
+          "uColor": "#0000009e",
+          "uPadding": 0.3,
+          "uRadius": 0.15
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "motion": {

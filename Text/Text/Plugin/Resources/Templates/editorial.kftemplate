@@ -8,12 +8,14 @@
     "font": "DMSans-9ptRegular_SemiBold",
     "layers": [
       {
-        "kind": "outline",
-        "color": "#000000",
-        "width": 0.04
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.04
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "accent": {

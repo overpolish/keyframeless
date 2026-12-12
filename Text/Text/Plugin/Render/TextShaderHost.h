@@ -1,0 +1,68 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#pragma once
+
+#import <CoreGraphics/CoreGraphics.h>
+#import <simd/simd.h>
+
+@import ShaderSupport;
+
+#import "TextScene.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+// What every layer's shader is given, beyond its own controls. Lengths and
+// positions are frame pixels at full resolution, y up from the frame's
+// bottom-left corner, as `fragCoord` is, whatever resolution the host renders
+// at. In GLSL:
+//
+//   iResolution, iTime, iDuration    the frame's size; seconds into and length of the clip
+//   iEm, iOutline, iPixel            the type size; the look's outline width; frame pixels per output pixel
+//   iOpacity                         the whole text's opacity
+//   iBox                             the text's box at rest: x, y, width, height
+//   iLineCount, iLine(i)             the lines' boxes at rest, at most 16
+//   iTextColor, iAccentColor, iSaidColor, iAccentApart, iSaidApart
+//                                    the face's colours, straight alpha, and whether
+//                                    accented and said words take their own
+//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSlide, iSaidFade, iSaidOpacity
+//                                    the word being said and the one before at rest
+//                                    (boxes; baselines and type sizes in iSaidLine as
+//                                    from baseline, from em, to baseline, to em), how far
+//                                    a mark has slid and a glow come up, and its opacity
+//   iChannel0, below(p)              what the layers below drew, which a layer's output replaces
+//   textMasks(p)                     coverage of all glyphs, accented ones, the said word and
+//                                    the word before, each at its word's opacity
+//   textDistance(p), textNearOpacity(p), accentDistance(p)
+//   saidDistance(p), saidNearOpacity(p), previousDistance(p), previousNearOpacity(p)
+//                                    how far p is from those shapes (0 inside, far past 2
+//                                    ems), and the opacity of the nearest part
+//   wholeRest(p), saidRest(p)        p moved back to where the text or the said word rests
+//   over(top, under), premultiplied(c), edge(d), boxDistance(p, box, radius), grow(box, by)
+@interface TextShaderHost : NSObject
++ (SSHost *)host;
+@end
+
+// The host's lanes, ahead of a shader's own.
+enum { TextHostLaneCount = 34, TextHostLineLimit = 16 };
+
+// Where one render's pixels and inputs sit in frame space.
+typedef struct {
+  CGSize frame;
+  // Frame pixels per output pixel, and the frame position of the output's
+  // first pixel's corner.
+  CGSize pixel;
+  CGPoint outputOrigin;
+  CGSize outputPixels;
+  // The frame rect the glyph inputs and their distance fields cover, and
+  // their size in pixels.
+  CGRect inputFrame;
+  CGSize inputPixels;
+} TextRenderPlacement;
+
+// Fills the host's lanes for `scene` drawn as `placement` says.
+void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement placement);
+
+NS_ASSUME_NONNULL_END

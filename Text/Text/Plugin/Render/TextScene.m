@@ -38,9 +38,8 @@ static CGPoint TextCentre(CGRect rect) {
   TextLook *look = state.look;
   TextMotion *motion = look.motion;
   TextPose whole = [motion wholePoseAt:timing.elapsed duration:timing.duration play:timing.play];
-  _whole = TextPoseTransform(whole, TextCentre(layout.box), _em);
-  _alpha = whole.opacity;
-  BOOL moving = !TextPoseIsRest(whole);
+  _wholeTransform = TextPoseTransform(whole, TextCentre(layout.box), _em);
+  _wholeOpacity = whole.opacity;
   NSArray<TextWord *> *words = layout.words;
   NSUInteger count = words.count;
   _words = words;
@@ -55,6 +54,7 @@ static CGPoint TextCentre(CGRect rect) {
   _alphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes;
+  CGRect glyphs = CGRectNull;
   for (NSUInteger i = 0; i < count; ++i) {
     TextPose pose;
     if (reveal) {
@@ -70,103 +70,29 @@ static CGPoint TextCentre(CGRect rect) {
       pose = TextPoseCombined(pose, [motion wordOutPoseAt:timing.elapsed - TextWordSaidAt(i + visible, count, span)]);
     transforms[i] = TextPoseTransform(pose, TextCentre(words[i].bounds), _em);
     alphas[i] = pose.opacity * whole.opacity;
-    moving = moving || !TextPoseIsRest(pose);
+    if (alphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(words[i].bounds, transforms[i]));
   }
-  _moving = moving;
+  _glyphBounds = CGRectIsNull(glyphs) ? glyphs : CGRectApplyAffineTransform(glyphs, _wholeTransform);
   return self;
 }
 
-- (CGRect)bounds {
-  if (self.moving) return CGRectInfinite;
-  CGFloat reach = self.state.look.reach * self.em;
-  return CGRectInset(self.layout.drawBounds, -reach, -reach);
-}
-
-// Picking words by the said word scales their alphas, leaving the rest at 0,
-// which the layout skips, and glyphs between words with them.
-- (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick inContext:(CGContextRef)context {
-  NSUInteger said = self.said.word;
-  if (pick == TextWordPickAll || (pick == TextWordPickUnsaid && said == NSNotFound)) {
-    [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
-    return;
-  }
-  if (said == NSNotFound) return;
+// Picking words leaves the rest at no opacity, which the layout skips, along
+// with the spaces between them; drawing shapes puts every word that shows at
+// full strength.
+- (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick shape:(BOOL)shape inContext:(CGContextRef)context {
+  NSUInteger said = self.said.word, count = _words.count;
+  NSUInteger only = pick == TextWordPickSaid ? said : pick == TextWordPickPrevious && said != NSNotFound && said > 0 ? said - 1 : NSNotFound;
+  if (pick != TextWordPickAll && only == NSNotFound) return;
   NSMutableData *picked = [_alphas mutableCopy];
   CGFloat *alphas = picked.mutableBytes;
-  NSUInteger count = _words.count;
-  if (pick == TextWordPickUnsaid) {
-    alphas[said] = 0;
-  } else {
-    CGFloat strength = pick == TextWordPickSaidFading ? TextSaidFadeAt(self.said.since) : 1;
-    for (NSUInteger i = 0; i < count; ++i)
-      alphas[i] *= i == said ? strength : pick == TextWordPickSaidFading && i + 1 == said ? 1 - strength : 0;
+  for (NSUInteger i = 0; i < count; ++i) {
+    if (pick != TextWordPickAll && i != only) alphas[i] = 0;
+    else if (shape && alphas[i] > 0) alphas[i] = 1;
   }
-  [self.layout drawGlyphs:which
-                inContext:context
-               transforms:_transforms.bytes
-                   alphas:alphas
-                    alpha:pick == TextWordPickUnsaid ? _alpha : 0];
-}
-
-- (void)paintBackground:(TextLayer *)background inContext:(CGContextRef)context {
-  CGFloat padding = background.padding * self.em, radius = background.radius * self.em;
-  NSMutableArray<NSValue *> *boxes = [NSMutableArray array];
-  if (background.shape == TextBackgroundLines) {
-    for (TextLine *line in self.layout.lines)
-      if (line.bounds.size.width > 0) [boxes addObject:@(CGRectInset(line.bounds, -padding, -padding))];
-  } else {
-    [boxes addObject:@(CGRectInset(self.layout.box, -padding, -padding))];
-  }
-  CGContextSetAlpha(context, _alpha);
-  for (NSValue *box in boxes) {
-    CGRect rect = box.rectValue;
-    CGFloat corner = MIN(radius, MIN(rect.size.width, rect.size.height) / 2);
-    CGPathRef path = CGPathCreateWithRoundedRect(rect, corner, corner, NULL);
-    CGContextAddPath(context, path);
-    CGPathRelease(path);
-  }
-  CGContextFillPath(context);
-}
-
-- (void)paint:(TextPaint)paint layer:(TextLayer *)layer inContext:(CGContextRef)context {
-  CGFloat outline = self.state.look.outlineWidth * self.em;
+  CGFloat between = pick != TextWordPickAll ? 0 : shape ? (_wholeOpacity > 0 ? 1 : 0) : _wholeOpacity;
   CGContextSaveGState(context);
-  CGContextSetGrayFillColor(context, 1, 1);
-  CGContextSetGrayStrokeColor(context, 1, 1);
-  CGContextSetLineJoin(context, kCGLineJoinRound);
-  CGContextSetLineCap(context, kCGLineCapRound);
-  // A shadow falls across the picture whichever way the text turns.
-  CGContextTranslateCTM(context, paint.offset.x, paint.offset.y);
-  CGContextConcatCTM(context, _whole);
-  switch (paint.kind) {
-  case TextPaintBackground:
-    if (layer) [self paintBackground:layer inContext:context];
-    break;
-  case TextPaintFace:
-    CGContextSetTextDrawingMode(context, kCGTextFill);
-    [self drawGlyphs:paint.glyphs words:paint.words inContext:context];
-    break;
-  case TextPaintPill:
-  case TextPaintUnderline:
-    if (layer) [self paintSaidMark:paint.kind layer:layer inContext:context];
-    break;
-  case TextPaintOutline: {
-    // The stroke straddles the glyph's edge, so twice the width shows the
-    // width outside it.
-    CGFloat width = layer.width * self.em;
-    CGContextSetLineWidth(context, width * 2);
-    CGContextSetTextDrawingMode(context, kCGTextStroke);
-    if (width > 0) [self drawGlyphs:TextGlyphsAll words:paint.words inContext:context];
-    break;
-  }
-  case TextPaintSilhouette: {
-    CGFloat grow = outline + MAX(paint.spread, 0);
-    CGContextSetLineWidth(context, grow * 2);
-    CGContextSetTextDrawingMode(context, grow > 0 ? kCGTextFillStroke : kCGTextFill);
-    [self drawGlyphs:TextGlyphsAll words:paint.words inContext:context];
-    break;
-  }
-  }
+  CGContextConcatCTM(context, _wholeTransform);
+  [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];
   CGContextRestoreGState(context);
 }
 

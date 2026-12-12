@@ -8,19 +8,23 @@
     "font": "Inter-Regular_SemiBold",
     "layers": [
       {
-        "kind": "shadow",
-        "color": "#00000066",
-        "angle": 180,
-        "distance": 0.1,
-        "softness": 0.18
+        "shader": "shadow",
+        "values": {
+          "uColor": "#00000066",
+          "uAngle": 180,
+          "uDistance": 0.1,
+          "uSoftness": 0.18
+        }
       },
       {
-        "kind": "outline",
-        "color": "#000000",
-        "width": 0.04
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.04
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "motion": {

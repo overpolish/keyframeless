@@ -7,6 +7,21 @@
 
 @import InspectorControls;
 
+#import "TextShaderLibrary.h"
+
+// A new layer of one's own starts from a shader that passes the layers below
+// through, with one control to show how controls are declared.
+static NSString *const TextNewShaderSource =
+    @"// #float label=\"Amount\" min=0 max=1 default=1\n"
+     "uniform float uAmount;\n"
+     "\n"
+     "void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n"
+     "  vec4 under = below(fragCoord);\n"
+     "  fragColor = under * uAmount;\n"
+     "}\n";
+
+static NSString *const TextNewShaderTitle = @"New Shader";
+
 @implementation TextCreatorPanel (Layers)
 
 // The stack front first, as layers read in an editor, each under a heading
@@ -18,13 +33,12 @@
   [self add:heading];
   NSMutableArray<TextLayer *> *layers = self.model.layers;
   __weak TextCreatorPanel *weakSelf = self;
+  TextCreatorModel *model = self.model;
   for (NSUInteger index = layers.count; index-- > 0;) {
     TextLayer *layer = layers[index];
-    ICListItemHeading *title =
-        [[ICListItemHeading alloc] initWithTitle:TextLayerKindTitles()[layer.kind]
-                                        canMoveForward:index + 1 < layers.count
-                                           canMoveBack:index > 0];
-    TextCreatorModel *model = self.model;
+    ICListItemHeading *title = [[ICListItemHeading alloc] initWithTitle:layer.title
+                                                          canMoveForward:index + 1 < layers.count
+                                                             canMoveBack:index > 0];
     title.onMove = ^(BOOL forward) {
       [model moveLayerAtIndex:index forward:forward];
       [weakSelf structureChanged];
@@ -36,78 +50,88 @@
     [self add:title];
     [self addRowsForLayer:layer];
   }
-  // Kinds in the order they are most often added, faces last.
-  NSArray<NSString *> *titles = TextLayerKindTitles();
-  ICPopUpRow *add = [[ICPopUpRow alloc]
-      initWithLabel:@"Add Layer"
-              items:@[
-                titles[TextLayerOutline], titles[TextLayerShadow], titles[TextLayerGlow], titles[TextLayerBackground],
-                titles[TextLayerPill], titles[TextLayerUnderline], titles[TextLayerWordGlow], titles[TextLayerFace]
-              ]];
+  TextShaderLibrary *library = TextShaderLibrary.shared;
+  NSMutableArray<NSString *> *titles = [NSMutableArray array];
+  for (NSString *identifier in library.identifiers) [titles addObject:[library titleForShader:identifier]];
+  [titles addObject:TextNewShaderTitle];
+  ICPopUpRow *add = [[ICPopUpRow alloc] initWithLabel:@"Add Layer" items:titles];
   add.selection = @"Choose…";
-  TextCreatorModel *model = self.model;
   add.onChange = ^(NSString *selection) {
-    NSUInteger kind = [TextLayerKindTitles() indexOfObject:selection];
-    if (kind == NSNotFound) return;
-    [model addLayerOfKind:(TextLayerKind)kind];
+    NSUInteger index = [titles indexOfObject:selection];
+    if (index == NSNotFound) return;
+    [model addLayer:index < library.identifiers.count ? [TextLayer layerWithShader:library.identifiers[index]]
+                                                      : [TextLayer layerWithSource:TextNewShaderSource]];
     [weakSelf structureChanged];
   };
   [self add:add];
   [self addGap];
 }
 
+// One row per control the layer's shader declares, then Edit Code.
 - (void)addRowsForLayer:(TextLayer *)layer {
-  if (layer.kind == TextLayerFace) return;
-  if (layer.kind == TextLayerBackground) {
-    ICPopUpRow *shape = [[ICPopUpRow alloc] initWithLabel:@"Shape" items:@[ @"Block", @"Lines" ]];
-    shape.selection = layer.shape == TextBackgroundLines ? @"Lines" : @"Block";
-    __weak TextCreatorPanel *weakSelf = self;
-    shape.onChange = ^(NSString *selection) {
-      layer.shape = [selection isEqualToString:@"Lines"] ? TextBackgroundLines : TextBackgroundBlock;
-      [weakSelf changed];
-    };
-    [self add:shape];
+  for (SSParameter *parameter in layer.parameters) {
+    simd_float4 value = [layer valueForParameter:parameter];
+    switch (parameter.kind) {
+    case SSParameterFloat:
+    case SSParameterInt: {
+      [self slider:parameter.label
+           minimum:parameter.minimum
+           maximum:parameter.maximum
+            suffix:@""
+            digits:parameter.kind == SSParameterInt ? 0 : 2
+             value:value.x
+            change:^(TextCreatorModel *m, double v) { [layer setValue:(simd_float4){(float)v, 0, 0, 0} forParameter:parameter]; }];
+      break;
+    }
+    case SSParameterBool: {
+      [self switchNamed:parameter.label
+                  value:value.x > 0.5f
+                 change:^(TextCreatorModel *m, BOOL on) { [layer setValue:(simd_float4){on ? 1 : 0, 0, 0, 0} forParameter:parameter]; }];
+      break;
+    }
+    case SSParameterColor: {
+      [self colour:parameter.label
+             value:(TextColour){value.x, value.y, value.z, value.w}
+            change:^(TextCreatorModel *m, TextColour c) {
+              [layer setValue:(simd_float4){(float)c.red, (float)c.green, (float)c.blue, (float)c.alpha} forParameter:parameter];
+            }];
+      break;
+    }
+    case SSParameterPoint: {
+      // A point is in ems from the text box's centre; its on-screen handle
+      // in the viewer is the usual way to move it.
+      float reach = MAX(fabsf(value.x), fabsf(value.y)) > 4 ? 12 : 4;
+      [self slider:[parameter.label stringByAppendingString:@" X"]
+           minimum:-reach
+           maximum:reach
+            suffix:@""
+            digits:2
+             value:value.x
+            change:^(TextCreatorModel *m, double v) {
+              simd_float4 now = [layer valueForParameter:parameter];
+              [layer setValue:(simd_float4){(float)v, now.y, 0, 0} forParameter:parameter];
+            }];
+      [self slider:[parameter.label stringByAppendingString:@" Y"]
+           minimum:-reach
+           maximum:reach
+            suffix:@""
+            digits:2
+             value:value.y
+            change:^(TextCreatorModel *m, double v) {
+              simd_float4 now = [layer valueForParameter:parameter];
+              [layer setValue:(simd_float4){now.x, (float)v, 0, 0} forParameter:parameter];
+            }];
+      break;
+    }
+    }
   }
-  [self colour:@"Color" value:layer.colour change:^(TextCreatorModel *m, TextColour c) { layer.colour = c; }];
-  switch (layer.kind) {
-  case TextLayerOutline: {
-    [self slider:@"Width" minimum:0 maximum:0.3 suffix:@"" digits:2 value:layer.width
-          change:^(TextCreatorModel *m, double v) { layer.width = v; }];
-    break;
-  }
-  case TextLayerShadow: {
-    [self slider:@"Distance" minimum:0 maximum:0.5 suffix:@"" digits:2 value:layer.distance
-          change:^(TextCreatorModel *m, double v) { layer.distance = v; }];
-    [self slider:@"Softness" minimum:0 maximum:0.6 suffix:@"" digits:2 value:layer.softness
-          change:^(TextCreatorModel *m, double v) { layer.softness = v; }];
-    [self slider:@"Angle" minimum:0 maximum:360 suffix:@"°" digits:0 value:layer.angle
-          change:^(TextCreatorModel *m, double v) { layer.angle = v; }];
-    break;
-  }
-  case TextLayerGlow:
-  case TextLayerWordGlow: {
-    [self slider:@"Radius" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.radius
-          change:^(TextCreatorModel *m, double v) { layer.radius = v; }];
-    break;
-  }
-  case TextLayerUnderline: {
-    [self slider:@"Thickness" minimum:0 maximum:0.3 suffix:@"" digits:2 value:layer.width
-          change:^(TextCreatorModel *m, double v) { layer.width = v; }];
-    [self slider:@"Below" minimum:0 maximum:0.5 suffix:@"" digits:2 value:layer.distance
-          change:^(TextCreatorModel *m, double v) { layer.distance = v; }];
-    break;
-  }
-  case TextLayerBackground:
-  case TextLayerPill: {
-    [self slider:@"Padding" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.padding
-          change:^(TextCreatorModel *m, double v) { layer.padding = v; }];
-    [self slider:@"Corners" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.radius
-          change:^(TextCreatorModel *m, double v) { layer.radius = v; }];
-    break;
-  }
-  case TextLayerFace:
-    break;
-  }
+  ICButtonRow *code = [[ICButtonRow alloc] initWithLabel:@"" title:@"Edit Code…"];
+  __weak TextCreatorPanel *weakSelf = self;
+  code.onPress = ^{
+    TextCreatorPanel *panel = weakSelf;
+    if (panel.onEditCode) panel.onEditCode(layer);
+  };
+  [self add:code];
 }
 
 // Rebuilt on the next turn of the run loop, since the control that asked is

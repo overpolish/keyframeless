@@ -5,7 +5,7 @@
 
 #import "TextPreview.h"
 
-#import "TextLayers.h"
+#import "TextChain.h"
 
 TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat size) {
   TextStyle *style = [[TextStyle alloc] initWithFontName:textTemplate.fontName
@@ -24,7 +24,7 @@ TextState *TextPreviewFitted(TextState *state, CGSize aspect, CGFloat fill, CGSi
     *frame = base;
     return state;
   }
-  CGFloat reach = 2 * state.look.reach * state.style.size;
+  CGFloat reach = 2 * (state.look.outlineWidth + 0.5) * state.style.size;
   CGFloat zoom = MAX((CGRectGetWidth(still.box) + reach) / (base.width * fill),
                      (CGRectGetHeight(still.box) + reach) / (base.height * fill));
   zoom = MIN(MAX(zoom, 0.25), 4);
@@ -45,39 +45,49 @@ TextState *TextPreviewFitted(TextState *state, CGSize aspect, CGFloat fill, CGSi
                                   timing:state.timing];
 }
 
+static RSMetal *TextPreviewSuppliedMetal;
+
+void TextPreviewUseMetal(RSMetal *metal) {
+  TextPreviewSuppliedMetal = metal;
+}
+
+RSMetal *TextPreviewMetal(void) {
+  if (TextPreviewSuppliedMetal) return TextPreviewSuppliedMetal;
+  id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+  return device ? [RSMetal metalForRegistryID:device.registryID] : nil;
+}
+
+static void TextReleasePixels(void *__unused info, const void *data, size_t __unused size) {
+  free((void *)data);
+}
+
 CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels) {
   size_t width = (size_t)ceil(pixels.width), height = (size_t)ceil(pixels.height);
-  if (!width || !height || frame.width <= 0 || frame.height <= 0) return NULL;
-  CGColorSpaceRef sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, width * 4, sRGB,
-                                               (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-  CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+  RSMetal *metal = TextPreviewMetal();
+  if (!width || !height || frame.width <= 0 || frame.height <= 0 || !metal) return NULL;
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                                                       width:width
+                                                                                      height:height
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageRenderTarget;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
   CGRect image = CGRectMake(0, 0, width, height);
-  TextScene *scene = [TextScene sceneWithState:state frame:frame];
-  CGRect region = TextMarkedRegion(scene, frame, image, image);
-  TextLayers *layers = [TextLayers layersForScene:scene frame:frame image:image region:region];
-  for (NSUInteger i = 0; context && i < layers.count; ++i) {
-    RSMaskLayer layer = layers.layers[i];
-    CGDataProviderRef provider =
-        CGDataProviderCreateWithData(NULL, layer.mask.coverage, layer.mask.bytesPerRow * layer.mask.height, NULL);
-    CGImageRef mask = CGImageCreate(layer.mask.width, layer.mask.height, 8, 8, layer.mask.bytesPerRow, gray,
-                                    (CGBitmapInfo)kCGImageAlphaNone, provider, NULL, NO, kCGRenderingIntentDefault);
-    CGDataProviderRelease(provider);
-    if (!mask) continue;
-    // Masks store their bottom row first and images their top row, so the
-    // mask is drawn flipped into the region.
-    CGContextSaveGState(context);
-    CGContextTranslateCTM(context, CGRectGetMinX(region), CGRectGetMaxY(region));
-    CGContextScaleCTM(context, 1, -1);
-    CGContextClipToMask(context, CGRectMake(0, 0, layer.mask.width, layer.mask.height), mask);
-    CGContextSetRGBFillColor(context, layer.colour.x, layer.colour.y, layer.colour.z, layer.colour.w);
-    CGContextFillRect(context, CGRectMake(0, 0, layer.mask.width, layer.mask.height));
-    CGContextRestoreGState(context);
-    CGImageRelease(mask);
+  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, metal, output, NULL))
+    return NULL;
+  // The render stores its bottom row first and images their top row.
+  size_t bytesPerRow = width * 4;
+  uint8_t *flipped = malloc(bytesPerRow * height), *row = malloc(bytesPerRow);
+  for (size_t y = 0; y < height; ++y) {
+    [output getBytes:row bytesPerRow:bytesPerRow fromRegion:MTLRegionMake2D(0, y, width, 1) mipmapLevel:0];
+    memcpy(flipped + (height - 1 - y) * bytesPerRow, row, bytesPerRow);
   }
-  CGImageRef result = context ? CGBitmapContextCreateImage(context) : NULL;
-  CGContextRelease(context);
-  CGColorSpaceRelease(gray);
+  free(row);
+  CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, flipped, bytesPerRow * height, TextReleasePixels);
+  CGColorSpaceRef sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGImageRef result = CGImageCreate(width, height, 8, 32, bytesPerRow, sRGB, (CGBitmapInfo)kCGImageAlphaPremultipliedLast,
+                                    provider, NULL, NO, kCGRenderingIntentDefault);
   CGColorSpaceRelease(sRGB);
+  CGDataProviderRelease(provider);
   return result;
 }

@@ -10,27 +10,41 @@ sdk=/Library/Developer/SDKs/FxPlug.sdk/Library/Frameworks
 inspector="$plugin/../InspectorControls/Sources/InspectorControls"
 host="$plugin/../PluginHost/Sources/PluginHost"
 render="$plugin/../RenderSupport/Sources/RenderSupport"
+shaders="$plugin/../ShaderSupport/Sources/ShaderSupport"
+third_party="$plugin/../ThirdParty"
+[ -f "$third_party/build/lib/libshadertranspiler.a" ] || "$third_party/build-transpiler.sh"
 # Plug-in sources import these packages as modules, so each gets a module map.
-for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render"; do
+for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render" ShaderSupport:"$shaders"; do
   printf 'module %s { umbrella header "%s/include/%s.h" export * }\n' "${package%%:*}" "${package#*:}" "${package%%:*}" \
     > "$test_tmp/${package%%:*}.modulemap"
 done
 modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.modulemap
   -I $host/include -fmodule-map-file=$test_tmp/PluginHost.modulemap
-  -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap"
+  -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap
+  -I $shaders/include -fmodule-map-file=$test_tmp/ShaderSupport.modulemap"
+# The transpiler's one C++ file is built once and linked with glslang and
+# SPIRV-Cross into every suite that renders or reads shader layers.
+xcrun clang++ -std=c++17 -fobjc-arc -I "$shaders/include" -I "$shaders" \
+  -I "$third_party/build/include" -c "$shaders/SSTranspiler.mm" -o "$test_tmp/SSTranspiler.o"
+shader_support="$shaders/SSDirectives.m $shaders/SSShader.m $shaders/SSPipelines.m $test_tmp/SSTranspiler.o
+  -L $third_party/build/lib -lshadertranspiler -lc++"
+# RenderSupport's shaders, compiled as the plug-in's library would hold them.
+xcrun -sdk macosx metal -c "$plugin/../RenderSupport/Shaders/RenderSupport.metal" -o "$test_tmp/RenderSupport.air"
+xcrun -sdk macosx metallib "$test_tmp/RenderSupport.air" -o "$test_tmp/RenderSupport.metallib"
 inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
   $inspector/ICFadingScrollView.m $inspector/ICSearchField.m $inspector/ICCard.m $inspector/ICCardGrid.m
   $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICPopUpRow.m
-  $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
+  $inspector/ICSwitchRow.m $inspector/ICButtonRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
-  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextSpeech.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
+  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextSpeech.m $sources/Look/TextShaderLibrary.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
 layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m
   $sources/Layout/TextArrangement.m"
-render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m
-  $sources/Render/TextPreview.m $render/RSMask.m $render/RSMetal.m"
+render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $sources/Render/TextRaster.m
+  $sources/Render/TextShaderHost.m $sources/Render/TextChain.m
+  $sources/Render/TextPreview.m $render/RSPasses.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 
 # The parameter registration as JSON for scripts/motion-template.py, built from
@@ -44,23 +58,24 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" \
+    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
 
 # Layout, looks, templates, motion and drawing, without a host or a GPU.
-for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests SpeechTests; do
+for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests SpeechTests ShaderLayerTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
     "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" \
-    $layout_sources $render_sources $look_sources \
+    $layout_sources $render_sources $look_sources $shader_support \
     -o "$test_tmp/$suite"
-  KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" "$test_tmp/$suite"
+  KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" KF_SHADERS="$sources/Resources/Shaders" \
+    KF_METALLIB="$test_tmp/RenderSupport.metallib" "$test_tmp/$suite"
 done
 
 # The on-screen control's drags, as geometry: no host needed.
@@ -95,6 +110,6 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fs
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
   "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Inspector/TextTextRow.m" \
-  $look_sources $layout_sources "$host"/*.m $inspector_sources \
+  $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources \
   -o "$test_tmp/TextRowTests"
-"$test_tmp/TextRowTests"
+KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"

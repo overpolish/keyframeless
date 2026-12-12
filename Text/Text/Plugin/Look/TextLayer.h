@@ -6,68 +6,46 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
+#import <simd/simd.h>
 
-#import "TextStyle.h"
+@import ShaderSupport;
 
 NS_ASSUME_NONNULL_BEGIN
 
-// One layer of a look's stack, drawn back to front. Each kind is a built-in
-// function any template can add: the type's face, an outline around it, a
-// shadow or glow cast from it, a box behind it, or a mark on the word being
-// said. Lengths are in ems of the
-// type; colours are straight-alpha sRGB. Fields a kind does not use are kept
-// but ignored, so switching a layer's kind keeps what it had.
-typedef NS_ENUM(NSInteger, TextLayerKind) {
-  // The glyphs' fill, in the clip's Color.
-  TextLayerFace,
-  // A line around each glyph, `width` of it showing outside the glyph: the
-  // stroke straddles the edge and the face drawn over hides the inner half.
-  TextLayerOutline,
-  // The type's shadow, falling `distance` at `angle` degrees clockwise from
-  // straight up (180 falls straight down), its edge spread over `softness`.
-  TextLayerShadow,
-  // Light around the type, reaching `radius` past its edge.
-  TextLayerGlow,
-  // A box `padding` past the text on every side with corners rounded by
-  // `radius`: one behind the block, or one per line.
-  TextLayerBackground,
-  // The rest follow the word being said (TextSpeech.h). A box `padding` past
-  // it with corners rounded by `radius`, sliding to each word as it is said.
-  TextLayerPill,
-  // A line `width` thick with its middle `distance` below the word's
-  // baseline, as wide as the word and sliding to each word as it is said.
-  TextLayerUnderline,
-  // Light reaching `radius` past the word, coming up as it is said while the
-  // light on the word before dies away.
-  TextLayerWordGlow,
-};
-
-typedef NS_ENUM(NSInteger, TextBackgroundShape) {
-  TextBackgroundBlock,
-  TextBackgroundLines,
-};
-
+// One layer of a look's stack, drawn back to front: a GLSL shader that reads
+// what the layers below drew and the text's glyphs and layout
+// (TextShaderHost.h), and replaces it with its own picture. A layer names a
+// bundled shader (TextShaderLibrary.h), or carries its own source once
+// edited. Its values set the controls the shader declares, by uniform name;
+// a control with no value takes the shader's default.
+//
+// In JSON: {"shader": "outline", "values": {"uWidth": 0.04, "uColor": "#000000"}},
+// or {"source": "...", "values": {...}}. A number or int is a number, a
+// switch true or false, a colour a hex string, a point [x, y] in ems from the
+// text box's centre.
 @interface TextLayer : NSObject <NSCopying>
-// A layer of `kind` with its defaults.
-+ (instancetype)layerOfKind:(TextLayerKind)kind;
-// Nil for an object that names no known kind.
++ (instancetype)layerWithShader:(NSString *)identifier;
++ (instancetype)layerWithSource:(NSString *)source;
+// Nil for an object that names neither a bundled shader nor a source.
 + (nullable instancetype)layerWithJSONObject:(nullable id)object;
-@property(nonatomic) TextLayerKind kind;
-@property(nonatomic) TextColour colour;
-@property(nonatomic) CGFloat width;
-@property(nonatomic) CGFloat angle, distance, softness;
-@property(nonatomic) CGFloat radius;
-@property(nonatomic) TextBackgroundShape shape;
-@property(nonatomic) CGFloat padding;
-// Only the fields its kind uses.
+// The bundled shader, nil once the layer carries its own source.
+@property(nonatomic, readonly, copy, nullable) NSString *shader;
+// The layer's GLSL: its own, or the bundled shader's.
+@property(nonatomic, readonly, copy) NSString *source;
+// Gives the layer its own source, leaving the bundled shader behind.
+- (void)setOwnSource:(NSString *)source;
+// The bundled shader's title, or "Shader" for one of the layer's own.
+@property(nonatomic, readonly, copy) NSString *title;
+// The controls its source declares; empty while the directives are broken.
+@property(nonatomic, readonly, copy) NSArray<SSParameter *> *parameters;
+// A control's value as the shader receives it (SSParameter.h): the stored one
+// kept to what the control allows, or the default.
+- (simd_float4)valueForParameter:(SSParameter *)parameter;
+- (void)setValue:(simd_float4)value forParameter:(SSParameter *)parameter;
+// The value of the control named `name`, or `fallback` when the source
+// declares none.
+- (simd_float4)valueNamed:(NSString *)name fallback:(simd_float4)fallback;
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *JSONObject;
-// How far past the type's bounds the layer reaches, in ems, given the
-// outline the stack casts shadows and glows from.
-- (CGFloat)reachWithOutline:(CGFloat)outline;
 @end
-
-// The kinds' names in JSON, and as the Creator shows them, indexed by kind.
-NSArray<NSString *> *TextLayerKindNames(void);
-NSArray<NSString *> *TextLayerKindTitles(void);
 
 NS_ASSUME_NONNULL_END

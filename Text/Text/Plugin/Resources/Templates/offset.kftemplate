@@ -9,14 +9,16 @@
     "allCaps": true,
     "layers": [
       {
-        "kind": "shadow",
-        "color": "#000000",
-        "angle": 180,
-        "distance": 0.1,
-        "softness": 0
+        "shader": "shadow",
+        "values": {
+          "uColor": "#000000",
+          "uAngle": 180,
+          "uDistance": 0.1,
+          "uSoftness": 0
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "motion": {

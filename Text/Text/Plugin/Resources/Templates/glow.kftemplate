@@ -8,12 +8,14 @@
     "font": "Inter-Regular_Bold",
     "layers": [
       {
-        "kind": "wordGlow",
-        "color": "#ffd60a",
-        "radius": 0.35
+        "shader": "wordGlow",
+        "values": {
+          "uColor": "#ffd60a",
+          "uRadius": 0.35
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "motion": {

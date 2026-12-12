@@ -7,7 +7,7 @@
 
 @import RenderSupport;
 
-#import "TextLayers.h"
+#import "TextChain.h"
 
 static NSError *TextRenderError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -36,26 +36,15 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
     return NO;
   }
 
-  // Only the part of the tile the text can mark is drawn on the CPU and
-  // uploaded. Uploading whole frames cost 17 ms a frame at 4K and made the
-  // text lag the on-screen control while the canvas zoomed.
   FxRect image = destination.imagePixelBounds, tile = destination.tilePixelBounds;
   CGRect tileRect = CGRectMake(tile.left, tile.bottom, output.width, output.height);
   CGRect imageRect = CGRectMake(image.left, image.bottom, image.right - image.left, image.top - image.bottom);
   CGSize frame = TextFrameSize(destination, imageRect.size);
-  TextScene *scene = [TextScene sceneWithState:state frame:frame];
-  CGRect region = TextMarkedRegion(scene, frame, imageRect, tileRect);
-  TextLayers *layers = [TextLayers layersForScene:scene frame:frame image:imageRect region:region];
-  NSMutableData *placed = [NSMutableData dataWithBytes:layers.layers length:layers.count * sizeof(RSMaskLayer)];
-  RSMaskLayer *layer = placed.mutableBytes;
-  simd_uint2 origin = CGRectIsNull(region) ? (simd_uint2){0, 0}
-                                           : (simd_uint2){(uint)(CGRectGetMinX(region) - tileRect.origin.x),
-                                                          (uint)(CGRectGetMinY(region) - tileRect.origin.y)};
-  for (NSUInteger i = 0; i < layers.count; ++i) layer[i].origin += origin;
   // Parameter colours arrive in the output's colour space, so they go to the
   // GPU unconverted (docs/host/parameters.md).
-  if (!RSDrawMasks(metal, output, placed.bytes, layers.count, @"Text Render")) {
-    if (error) *error = TextRenderError(@"The GPU could not draw the text.");
+  NSError *problem = nil;
+  if (!TextRenderScene([TextScene sceneWithState:state frame:frame], frame, imageRect, tileRect, metal, output, &problem)) {
+    if (error) *error = TextRenderError(problem.localizedDescription ?: @"The GPU could not draw the text.");
     return NO;
   }
   return YES;

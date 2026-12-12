@@ -1,145 +1,109 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+// The package's passes on the GPU: distance fields measured from coverage,
+// copies into any output format, and pipelines built once.
 #import "RenderSupport.h"
 
 #import <assert.h>
 #import <math.h>
 #import <stdio.h>
-#import <stdlib.h>
-#import <string.h>
 
-static const NSUInteger TargetWidth = 32, TargetHeight = 24;
+enum { Width = 32, Height = 24 };
 
-static id<MTLTexture> Target(id<MTLDevice> device, MTLPixelFormat format) {
+static id<MTLTexture> SharedTexture(id<MTLDevice> device, MTLPixelFormat format, MTLTextureUsage usage) {
   MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
-                                                                                       width:TargetWidth
-                                                                                      height:TargetHeight
+                                                                                       width:Width
+                                                                                      height:Height
                                                                                    mipmapped:NO];
-  descriptor.usage = MTLTextureUsageRenderTarget;
+  descriptor.usage = usage;
   descriptor.storageMode = MTLStorageModeShared;
   return [device newTextureWithDescriptor:descriptor];
 }
 
-// A 4x3 mask whose coverage encodes each pixel's column and row, so a pixel
-// landing in the wrong place shows which one it was.
-static uint8_t *Pattern(void) {
-  uint8_t *coverage = malloc(4 * 3);
-  for (int y = 0; y < 3; y++)
-    for (int x = 0; x < 4; x++) coverage[y * 4 + x] = (uint8_t)(40 + x * 50 + y * 10);
-  return coverage;
+static BOOL Near(double value, double expected, double tolerance) {
+  return fabs(value - expected) <= tolerance;
 }
 
-static RSMask PatternMask(const uint8_t *coverage) {
-  return (RSMask){coverage, 4, 3, 4};
+static void Run(RSMetal *metal, BOOL (^encode)(id<MTLCommandBuffer> commands)) {
+  id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
+  assert(encode(commands));
+  [commands commit];
+  [commands waitUntilCompleted];
+  assert(commands.status == MTLCommandBufferStatusCompleted);
 }
 
-// One layer through the layered pass.
-static BOOL DrawOne(RSMetal *metal, id<MTLTexture> target, RSMask mask, simd_uint2 origin, simd_float4 colour) {
-  RSMaskLayer layer = {mask, origin, colour};
-  return RSDrawMasks(metal, target, &layer, 1, @"Test");
+// Each channel measures its own shape: 0 inside, less than half a pixel on a
+// partly covered pixel, the distance from the nearest covered centre less
+// half a pixel beyond, and `reach` past that or with no shape at all; each
+// pixel also takes the value at its nearest shape pixel.
+static void testDistanceFieldsMeasureEachChannel(RSMetal *metal) {
+  id<MTLTexture> coverage = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
+  uint8_t pixels[Height][Width][4] = {{{0}}};
+  pixels[10][10][0] = 255;
+  pixels[20][5][0] = 64;
+  pixels[5][20][1] = 128;
+  [coverage replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:pixels bytesPerRow:Width * 4];
+  id<MTLTexture> values = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
+  uint8_t marks[Height][Width][4] = {{{0}}};
+  marks[10][10][0] = 51;
+  marks[5][20][1] = 204;
+  [values replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:marks bytesPerRow:Width * 4];
+  id<MTLTexture> field = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderWrite);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeDistanceField(metal, commands, coverage, values, (simd_uint2){0, 1}, 8, field);
+  });
+  float distances[Height][Width][4];
+  [field getBytes:distances bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(distances[10][10][0] == 0 && Near(distances[14][13][0], 4.5, 1e-4) && Near(distances[14][13][1], 0.2, 1e-3));
+  assert(Near(distances[20][5][0], 0.5 - 64 / 255.0, 1e-3) && distances[23][31][0] == 8);
+  assert(distances[5][20][2] == 0 && Near(distances[8][20][2], 2.5, 1e-4) && Near(distances[8][20][3], 0.8, 1e-3));
+  assert(distances[10][10][2] > 4);
+  id<MTLTexture> empty = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeDistanceField(metal, commands, empty, empty, (simd_uint2){2, 3}, 6, field);
+  });
+  [field getBytes:distances bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(distances[0][0][0] == 6 && distances[12][16][2] == 6 && distances[12][16][1] == 0);
+  assert(!RSEncodeDistanceField(metal, [metal.queue commandBuffer], coverage, values, (simd_uint2){0, 4}, 6, field));
 }
 
-static BOOL Near(double value, double expected) {
-  return fabs(value - expected) <= 1.0;
-}
-
-// The mask lands with its first row at `origin`'s row and its first column at
-// `origin`'s column, filled with the colour in proportion to its coverage;
-// everything else is cleared, including what the target held before.
-static void testMaskLandsAtItsOrigin(RSMetal *metal) {
-  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
-  uint8_t *stale = malloc(TargetWidth * TargetHeight * 4);
-  memset(stale, 0x77, TargetWidth * TargetHeight * 4);
-  [target replaceRegion:MTLRegionMake2D(0, 0, TargetWidth, TargetHeight)
-            mipmapLevel:0
-              withBytes:stale
-            bytesPerRow:TargetWidth * 4];
-  free(stale);
-  uint8_t *coverage = Pattern();
-  simd_float4 orange = {1, 0.5, 0.25, 1};
-  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){10, 5}, orange));
-  uint8_t *pixels = malloc(TargetWidth * TargetHeight * 4);
-  [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 0, TargetWidth, TargetHeight) mipmapLevel:0];
-  for (NSUInteger y = 0; y < TargetHeight; y++)
-    for (NSUInteger x = 0; x < TargetWidth; x++) {
-      const uint8_t *p = pixels + (y * TargetWidth + x) * 4;
-      BOOL inside = x >= 10 && x < 14 && y >= 5 && y < 8;
-      if (inside) {
-        double c = coverage[(y - 5) * 4 + (x - 10)];
-        assert(p[0] == c && Near(p[1], c * 0.5) && Near(p[2], c * 0.25) && p[3] == c);
-      } else {
-        assert(!p[0] && !p[1] && !p[2] && !p[3]);
-      }
+// A copy lands pixel for pixel in a byte output and a float one alike.
+static void testCopiesLandInAnyFormat(RSMetal *metal) {
+  id<MTLTexture> source = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  float values[Height][Width][4];
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width; ++x) {
+      values[y][x][0] = x / (float)Width;
+      values[y][x][1] = y / (float)Height;
+      values[y][x][2] = 0.25f;
+      values[y][x][3] = 1;
     }
-  free(pixels);
-  free(coverage);
+  [source replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:values bytesPerRow:Width * 16];
+  id<MTLTexture> bytes = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageRenderTarget);
+  id<MTLTexture> floats = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeCopy(metal, commands, source, bytes) && RSEncodeCopy(metal, commands, source, floats);
+  });
+  uint8_t copied[Height][Width][4];
+  [bytes getBytes:copied bytesPerRow:Width * 4 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(copied[5][16][0], 128, 1) && Near(copied[12][3][1], 128, 1) && Near(copied[0][0][2], 64, 1));
+  __fp16 halves[Height][Width][4];
+  [floats getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(halves[23][31][0], 31 / 32.0, 1e-3) && Near(halves[23][31][1], 23 / 24.0, 1e-3));
 }
 
-// The colour's alpha scales coverage, and the output is premultiplied: a
-// half-transparent colour gives half the alpha and half the colour.
-static void testColourAlphaIsPremultiplied(RSMetal *metal) {
-  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
-  const uint8_t full[1] = {255};
-  assert(DrawOne(metal, target, (RSMask){full, 1, 1, 1}, (simd_uint2){0, 0}, (simd_float4){0.8, 0.4, 0, 0.5}));
-  uint8_t pixel[4];
-  [target getBytes:pixel bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0];
-  assert(Near(pixel[0], 102) && Near(pixel[1], 51) && !pixel[2] && Near(pixel[3], 127.5));
-}
-
-// The host picks the output format; a half-float target gets the same picture.
-static void testAnyOutputFormat(RSMetal *metal) {
-  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA16Float);
-  uint8_t *coverage = Pattern();
-  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}));
-  __fp16 pixel[4];
-  [target getBytes:pixel bytesPerRow:TargetWidth * 8 fromRegion:MTLRegionMake2D(3, 2, 1, 1) mipmapLevel:0];
-  double expected = coverage[2 * 4 + 3] / 255.0;
-  assert(fabs(pixel[0] - expected) < 0.005 && fabs(pixel[3] - expected) < 0.005);
-  free(coverage);
-}
-
-// A mask reaching past the target is cut at its edge rather than failing, and
-// one with no pixels only clears.
-static void testEdgesAndEmptyMasks(RSMetal *metal) {
-  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
-  uint8_t *coverage = Pattern();
-  assert(DrawOne(metal, target, PatternMask(coverage), (simd_uint2){30, 22}, (simd_float4){1, 1, 1, 1}));
-  uint8_t corner[4];
-  [target getBytes:corner bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(31, 23, 1, 1) mipmapLevel:0];
-  assert(corner[3] == coverage[1 * 4 + 1]);
-  assert(DrawOne(metal, target, (RSMask){NULL, 0, 0, 0}, (simd_uint2){0, 0}, (simd_float4){1, 1, 1, 1}));
-  [target getBytes:corner bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(31, 23, 1, 1) mipmapLevel:0];
-  assert(!corner[3]);
-  free(coverage);
-}
-
-// Layers draw in order, each over the ones before: half-transparent blue over
-// opaque red gives half of each, and the red shows alone where only it falls.
-static void testLayersDrawOverEachOther(RSMetal *metal) {
-  id<MTLTexture> target = Target(metal.device, MTLPixelFormatRGBA8Unorm);
-  const uint8_t full[4] = {255, 255, 255, 255};
-  RSMaskLayer layers[2] = {
-      {(RSMask){full, 2, 2, 2}, (simd_uint2){0, 0}, (simd_float4){1, 0, 0, 1}},
-      {(RSMask){full, 1, 1, 1}, (simd_uint2){1, 1}, (simd_float4){0, 0, 1, 0.5}},
-  };
-  assert(RSDrawMasks(metal, target, layers, 2, @"Test"));
-  uint8_t pixels[2 * 4];
-  [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 1, 2, 1) mipmapLevel:0];
-  assert(pixels[0] == 255 && !pixels[2] && pixels[3] == 255);
-  assert(Near(pixels[4], 127.5) && Near(pixels[6], 127.5) && pixels[7] == 255);
-  assert(RSDrawMasks(metal, target, NULL, 0, @"Test"));
-  [target getBytes:pixels bytesPerRow:TargetWidth * 4 fromRegion:MTLRegionMake2D(0, 1, 2, 1) mipmapLevel:0];
-  assert(!pixels[3] && !pixels[7]);
-}
-
+// Pipelines are built once per function and format, blending ones apart, and
+// a missing function builds none.
 static void testPipelinesAreBuiltOnce(RSMetal *metal) {
-  id first = [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSMaskFragment" format:MTLPixelFormatBGRA8Unorm];
-  id second = [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSMaskFragment" format:MTLPixelFormatBGRA8Unorm];
+  id first = [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSCopyFragment" format:MTLPixelFormatBGRA8Unorm];
+  id second = [metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"RSCopyFragment" format:MTLPixelFormatBGRA8Unorm];
   assert(first && first == second);
   assert(![metal pipelineWithVertex:@"RSFullScreenVertex" fragment:@"Missing" format:MTLPixelFormatBGRA8Unorm]);
   id blending = [metal blendingPipelineWithVertex:@"RSFullScreenVertex"
-                                         fragment:@"RSMaskFragment"
+                                         fragment:@"RSCopyFragment"
                                            format:MTLPixelFormatBGRA8Unorm];
   assert(blending && blending != first);
+  assert([metal computePipelineWithFunction:@"RSJumpFloodStep"] == [metal computePipelineWithFunction:@"RSJumpFloodStep"]);
+  assert(![metal computePipelineWithFunction:@"Missing"]);
 }
 
 int main(int argc, const char *argv[]) {
@@ -153,11 +117,8 @@ int main(int argc, const char *argv[]) {
     id<MTLLibrary> library = [device newLibraryWithURL:[NSURL fileURLWithPath:@(argv[1])] error:NULL];
     RSMetal *metal = [[RSMetal alloc] initWithDevice:device library:library];
     assert(metal);
-    testMaskLandsAtItsOrigin(metal);
-    testColourAlphaIsPremultiplied(metal);
-    testAnyOutputFormat(metal);
-    testEdgesAndEmptyMasks(metal);
-    testLayersDrawOverEachOther(metal);
+    testDistanceFieldsMeasureEachChannel(metal);
+    testCopiesLandInAnyFormat(metal);
     testPipelinesAreBuiltOnce(metal);
   }
   puts("RenderSupportTests passed");

@@ -74,7 +74,7 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 @property(nonatomic, readonly) CGFloat step;
 @property(nonatomic, readonly) TextWords *words;
 // Whether anything in the look depends on which word is being said: the
-// words settings or a layer marking the said word.
+// words settings or a layer whose shader reads the said word.
 @property(nonatomic, readonly) BOOL followsSpeech;
 // Copies, so the look stays as it was made.
 @property(nonatomic, readonly, copy) NSArray<TextLayer *> *layers;
@@ -82,9 +82,6 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 // The outline the stack's shadows and glows are cast around: the widest
 // outline layer's width, in ems, 0 without one.
 @property(nonatomic, readonly) CGFloat outlineWidth;
-// How far past the type's own bounds any layer reaches, in ems, so a render
-// covers it.
-@property(nonatomic, readonly) CGFloat reach;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.

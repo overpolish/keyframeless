@@ -68,17 +68,16 @@
                                              look:look];
 }
 
-- (void)addLayerOfKind:(TextLayerKind)kind {
+- (void)addLayer:(TextLayer *)layer {
   if (self.layers.count >= TextLookLayerLimit) return;
-  TextLayer *layer = [TextLayer layerOfKind:kind];
-  if (kind == TextLayerBackground) {
+  if ([layer.shader isEqualToString:@"background"]) {
     [self.layers insertObject:layer atIndex:0];
-  } else if (kind == TextLayerFace) {
+  } else if ([layer.shader isEqualToString:@"face"]) {
     [self.layers addObject:layer];
   } else {
     NSUInteger face = [self.layers indexOfObjectWithOptions:NSEnumerationReverse
                                                 passingTest:^BOOL(TextLayer *each, NSUInteger __unused i, BOOL *__unused stop) {
-                                                  return each.kind == TextLayerFace;
+                                                  return [each.shader isEqualToString:@"face"];
                                                 }];
     [self.layers insertObject:layer atIndex:face == NSNotFound ? self.layers.count : face];
   }

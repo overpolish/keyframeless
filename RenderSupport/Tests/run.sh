@@ -9,6 +9,6 @@ xcrun -sdk macosx metal -c "$package/Shaders/RenderSupport.metal" -o "$test_tmp/
 xcrun -sdk macosx metallib "$test_tmp/RenderSupport.air" -o "$test_tmp/RenderSupport.metallib"
 xcrun clang -fobjc-arc -Wall -Wextra -Werror -fsanitize=address,undefined \
   -I "$sources/include" -framework Foundation -framework Metal \
-  "$package/Tests/RenderSupportTests.m" "$sources/RSMetal.m" "$sources/RSMask.m" \
+  "$package/Tests/RenderSupportTests.m" "$sources/RSMetal.m" "$sources/RSPasses.m" \
   -o "$test_tmp/RenderSupportTests"
 "$test_tmp/RenderSupportTests" "$test_tmp/RenderSupport.metallib"

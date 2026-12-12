@@ -41,9 +41,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) TextColour saidColour;
 // The look's layers, back to front, edited in place.
 @property(nonatomic, readonly) NSMutableArray<TextLayer *> *layers;
-// Adds a layer of `kind` where it usually belongs: a background at the back,
-// a face at the front, anything else just behind the frontmost face.
-- (void)addLayerOfKind:(TextLayerKind)kind;
+// Adds `layer` where its kind usually belongs: a background at the back, a
+// face at the front, anything else just behind the frontmost face.
+- (void)addLayer:(TextLayer *)layer;
 // Moves layer `index` one place towards the front, or the back when
 // `forward` is NO; does nothing at either end.
 - (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward;

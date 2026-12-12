@@ -8,6 +8,7 @@
 @implementation RSMetal {
   id<MTLLibrary> _library;
   NSMutableDictionary<NSString *, id<MTLRenderPipelineState>> *_pipelines;
+  NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *_kernels;
 }
 
 + (instancetype)metalForRegistryID:(uint64_t)registryID {
@@ -37,6 +38,7 @@
   _queue = [device newCommandQueue];
   _library = library;
   _pipelines = [NSMutableDictionary dictionary];
+  _kernels = [NSMutableDictionary dictionary];
   return _queue ? self : nil;
 }
 
@@ -81,6 +83,28 @@
     if (pipeline) _pipelines[key] = pipeline;
     return pipeline;
   }
+}
+
+- (id<MTLComputePipelineState>)computePipelineWithFunction:(NSString *)function {
+  @synchronized(self) {
+    id<MTLComputePipelineState> kernel = _kernels[function];
+    if (kernel) return kernel;
+    id<MTLFunction> code = [_library newFunctionWithName:function];
+    kernel = code ? [_device newComputePipelineStateWithFunction:code error:NULL] : nil;
+    if (kernel) _kernels[function] = kernel;
+    return kernel;
+  }
+}
+
+- (id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height {
+  if (!width || !height) return nil;
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
+                                                                                       width:width
+                                                                                      height:height
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
+  descriptor.storageMode = MTLStorageModePrivate;
+  return [_device newTextureWithDescriptor:descriptor];
 }
 
 @end

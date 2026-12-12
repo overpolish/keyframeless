@@ -77,29 +77,31 @@
                            arrangement:TextArrangementLines
                                   step:0
                                  words:[TextWords none]
-                                layers:@[ [TextLayer layerOfKind:TextLayerFace] ]
+                                layers:@[ [TextLayer layerWithShader:@"face"] ]
                                 motion:[TextMotion still]];
 }
 
 - (CGFloat)outlineWidth {
   CGFloat width = 0;
   for (TextLayer *layer in self.layers)
-    if (layer.kind == TextLayerOutline) width = MAX(width, layer.width);
+    if ([layer.shader isEqualToString:@"outline"]) width = MAX(width, [layer valueNamed:@"uWidth" fallback:0].x);
   return width;
 }
 
 - (BOOL)followsSpeech {
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) return YES;
+  // A shader that reads where the said word is, or its shapes, follows it.
+  // The face only colours a said word when the look gives it a colour, which
+  // the words settings already cover.
+  NSArray<NSString *> *names = @[
+    @"iHasSaid", @"iSaidFrom", @"iSaidTo", @"iSaidLine", @"iSaidSlide", @"iSaidFade", @"iSaidOpacity", @"saidRest",
+    @"saidDistance", @"saidNearOpacity", @"previousDistance", @"previousNearOpacity"
+  ];
   for (TextLayer *layer in self.layers)
-    if (layer.kind == TextLayerPill || layer.kind == TextLayerUnderline || layer.kind == TextLayerWordGlow) return YES;
+    for (NSString *name in names)
+      if ([layer.source rangeOfString:name].location != NSNotFound) return YES;
   return NO;
-}
-
-- (CGFloat)reach {
-  CGFloat outline = self.outlineWidth, reach = 0;
-  for (TextLayer *layer in self.layers) reach = MAX(reach, [layer reachWithOutline:outline]);
-  return reach;
 }
 
 @end

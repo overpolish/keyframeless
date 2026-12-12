@@ -32,6 +32,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable id<MTLRenderPipelineState>)blendingPipelineWithVertex:(NSString *)vertex
                                                          fragment:(NSString *)fragment
                                                            format:(MTLPixelFormat)format;
+// A compute pipeline from the library, nil for a missing function.
+- (nullable id<MTLComputePipelineState>)computePipelineWithFunction:(NSString *)function;
+// A texture only the GPU touches, for intermediate passes to render into,
+// sample and write from compute kernels.
+- (nullable id<MTLTexture>)scratchTextureWithFormat:(MTLPixelFormat)format width:(NSUInteger)width height:(NSUInteger)height;
 @end
 
 NS_ASSUME_NONNULL_END

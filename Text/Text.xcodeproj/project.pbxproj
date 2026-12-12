@@ -21,6 +21,7 @@
 		D1000000000000000000002D /* InspectorControls in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006C /* InspectorControls */; };
 		D1000000000000000000002E /* PluginHost in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006D /* PluginHost */; };
 		D1000000000000000000002F /* inspector-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000001A /* inspector-logo.png */; };
+		D10000000000000000000032 /* ShaderSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006F /* ShaderSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -110,6 +111,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D1000000000000000000002B /* RenderSupport in Frameworks */,
+				D10000000000000000000032 /* ShaderSupport in Frameworks */,
 				D1000000000000000000002C /* OnScreenControls in Frameworks */,
 				D1000000000000000000002D /* InspectorControls in Frameworks */,
 				D1000000000000000000002E /* PluginHost in Frameworks */,
@@ -204,6 +206,7 @@
 			name = "XPC Service";
 			packageProductDependencies = (
 				D10000000000000000000066 /* RenderSupport */,
+				D1000000000000000000006F /* ShaderSupport */,
 				D10000000000000000000067 /* OnScreenControls */,
 				D1000000000000000000006C /* InspectorControls */,
 				D1000000000000000000006D /* PluginHost */,
@@ -241,6 +244,7 @@
 			packageReferences = (
 				D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */,
 				D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */,
+				D1000000000000000000006E /* XCLocalSwiftPackageReference "../ShaderSupport" */,
 				D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */,
 				D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */,
 				D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */,
@@ -625,6 +629,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../PluginHost;
 		};
+		D1000000000000000000006E /* XCLocalSwiftPackageReference "../ShaderSupport" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../ShaderSupport;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -652,6 +660,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */;
 			productName = PluginHost;
+		};
+		D1000000000000000000006F /* ShaderSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D1000000000000000000006E /* XCLocalSwiftPackageReference "../ShaderSupport" */;
+			productName = ShaderSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

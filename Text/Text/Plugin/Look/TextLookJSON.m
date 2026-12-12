@@ -66,7 +66,7 @@ static TextWords *TextWordsFromJSON(id object) {
       if (layer) [layers addObject:layer];
     }
   else
-    [layers addObject:[TextLayer layerOfKind:TextLayerFace]];
+    [layers addObject:[TextLayer layerWithShader:@"face"]];
   BOOL allCaps = [json[@"allCaps"] isKindOfClass:NSNumber.class] && [json[@"allCaps"] boolValue];
   NSUInteger arrangement = [TextArrangementNames() indexOfObject:json[@"arrangement"] ?: @"lines"];
   id step = json[@"step"];

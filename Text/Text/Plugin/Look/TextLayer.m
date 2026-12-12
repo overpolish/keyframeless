@@ -6,137 +6,140 @@
 #import "TextLayer.h"
 
 #import "TextLookJSON.h"
+#import "TextShaderLibrary.h"
 
-// The furthest any length in a layer reaches, in ems: past this a layer is
-// broken rather than styled.
-static const CGFloat TextLayerLengthLimit = 4;
-
-NSArray<NSString *> *TextLayerKindNames(void) {
-  return @[ @"face", @"outline", @"shadow", @"glow", @"background", @"pill", @"underline", @"wordGlow" ];
+@implementation TextLayer {
+  NSString *_ownSource;
+  NSMutableDictionary<NSString *, id> *_values;
+  // The parameters parsed from the source they were read from.
+  NSString *_parsedSource;
+  NSArray<SSParameter *> *_parameters;
 }
 
-NSArray<NSString *> *TextLayerKindTitles(void) {
-  return @[ @"Face", @"Outline", @"Shadow", @"Glow", @"Background", @"Pill", @"Underline", @"Word Glow" ];
-}
-
-static CGFloat TextLayerNumber(NSDictionary *json, NSString *key, CGFloat low, CGFloat high, CGFloat fallback) {
-  id value = json[key];
-  if (![value isKindOfClass:NSNumber.class] || !isfinite([value doubleValue])) return fallback;
-  return MIN(MAX([value doubleValue], low), high);
-}
-
-@implementation TextLayer
-
-+ (instancetype)layerOfKind:(TextLayerKind)kind {
++ (instancetype)layerWithShader:(NSString *)identifier {
   TextLayer *layer = [[self alloc] init];
-  layer.kind = kind;
-  layer.colour = (TextColour){0, 0, 0, 1};
-  layer.width = 0.05;
-  layer.angle = 180;
-  layer.distance = 0.1;
-  layer.softness = 0.15;
-  layer.radius = kind == TextLayerBackground ? 0.1 : kind == TextLayerPill ? 0.25 : 0.3;
-  layer.padding = kind == TextLayerPill ? 0.12 : 0.2;
-  layer.shape = TextBackgroundBlock;
-  if (kind == TextLayerShadow) layer.colour = (TextColour){0, 0, 0, 0.4};
-  if (kind == TextLayerGlow || kind == TextLayerFace) layer.colour = (TextColour){1, 1, 1, 1};
-  if (kind == TextLayerBackground) layer.colour = (TextColour){0, 0, 0, 0.62};
-  // Marks on the said word default to the highlight yellow Screenwide uses,
-  // with Screenwide's underline geometry.
-  if (kind == TextLayerPill || kind == TextLayerUnderline || kind == TextLayerWordGlow)
-    layer.colour = (TextColour){1, 0.839, 0.039, 1};
-  if (kind == TextLayerUnderline) {
-    layer.width = 0.08;
-    layer.distance = 0.17;
-  }
+  layer->_shader = [identifier copy];
+  layer->_values = [NSMutableDictionary dictionary];
+  return layer;
+}
+
++ (instancetype)layerWithSource:(NSString *)source {
+  TextLayer *layer = [[self alloc] init];
+  layer->_ownSource = [source copy];
+  layer->_values = [NSMutableDictionary dictionary];
   return layer;
 }
 
 + (instancetype)layerWithJSONObject:(id)object {
   if (![object isKindOfClass:NSDictionary.class]) return nil;
-  NSUInteger kind = [TextLayerKindNames() indexOfObject:object[@"kind"] ?: @""];
-  if (kind == NSNotFound) return nil;
-  TextLayer *layer = [self layerOfKind:(TextLayerKind)kind];
-  TextColour colour = layer.colour;
-  if (TextColourFromHex(object[@"color"], &colour)) layer.colour = colour;
-  layer.width = TextLayerNumber(object, @"width", 0, TextLayerLengthLimit, layer.width);
-  layer.angle = TextLayerNumber(object, @"angle", -360, 360, layer.angle);
-  layer.distance = TextLayerNumber(object, @"distance", 0, TextLayerLengthLimit, layer.distance);
-  layer.softness = TextLayerNumber(object, @"softness", 0, TextLayerLengthLimit, layer.softness);
-  layer.radius = TextLayerNumber(object, @"radius", 0, TextLayerLengthLimit, layer.radius);
-  layer.padding = TextLayerNumber(object, @"padding", 0, TextLayerLengthLimit, layer.padding);
-  layer.shape = [object[@"shape"] isEqual:@"lines"] ? TextBackgroundLines : TextBackgroundBlock;
+  id shader = object[@"shader"], source = object[@"source"], values = object[@"values"];
+  TextLayer *layer = [source isKindOfClass:NSString.class]   ? [self layerWithSource:source]
+                     : [shader isKindOfClass:NSString.class] ? [self layerWithShader:shader]
+                                                             : nil;
+  if ([values isKindOfClass:NSDictionary.class])
+    [values enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *__unused stop) {
+      if ([key isKindOfClass:NSString.class]) layer->_values[key] = value;
+    }];
   return layer;
 }
 
 - (id)copyWithZone:(NSZone *)zone {
   TextLayer *copy = [[TextLayer allocWithZone:zone] init];
-  copy.kind = self.kind;
-  copy.colour = self.colour;
-  copy.width = self.width;
-  copy.angle = self.angle;
-  copy.distance = self.distance;
-  copy.softness = self.softness;
-  copy.radius = self.radius;
-  copy.shape = self.shape;
-  copy.padding = self.padding;
+  copy->_shader = _shader;
+  copy->_ownSource = _ownSource;
+  copy->_values = [_values mutableCopy];
   return copy;
 }
 
-- (NSDictionary<NSString *, id> *)JSONObject {
-  NSString *kind = TextLayerKindNames()[self.kind], *colour = TextHexFromColour(self.colour);
-  switch (self.kind) {
-  case TextLayerFace:
-    return @{@"kind" : kind};
-  case TextLayerOutline:
-    return @{@"kind" : kind, @"color" : colour, @"width" : @(self.width)};
-  case TextLayerShadow:
-    return @{
-      @"kind" : kind,
-      @"color" : colour,
-      @"angle" : @(self.angle),
-      @"distance" : @(self.distance),
-      @"softness" : @(self.softness)
-    };
-  case TextLayerGlow:
-  case TextLayerWordGlow:
-    return @{@"kind" : kind, @"color" : colour, @"radius" : @(self.radius)};
-  case TextLayerPill:
-    return @{@"kind" : kind, @"color" : colour, @"padding" : @(self.padding), @"radius" : @(self.radius)};
-  case TextLayerUnderline:
-    return @{@"kind" : kind, @"color" : colour, @"width" : @(self.width), @"distance" : @(self.distance)};
-  case TextLayerBackground:
-    return @{
-      @"kind" : kind,
-      @"shape" : self.shape == TextBackgroundLines ? @"lines" : @"block",
-      @"color" : colour,
-      @"padding" : @(self.padding),
-      @"radius" : @(self.radius)
-    };
-  }
-  return @{@"kind" : kind};
+- (NSString *)source {
+  return _ownSource ?: [TextShaderLibrary.shared sourceForShader:_shader ?: @""] ?: @"";
 }
 
-// A shadow's softness and a glow's radius are the full spread of their
-// blurred edges, so neither reaches past them.
-- (CGFloat)reachWithOutline:(CGFloat)outline {
-  switch (self.kind) {
-  case TextLayerFace:
-    return 0;
-  case TextLayerOutline:
-    return self.width;
-  case TextLayerShadow:
-    return outline + self.distance + self.softness;
-  case TextLayerGlow:
-  case TextLayerWordGlow:
-    return outline + self.radius;
-  case TextLayerBackground:
-  case TextLayerPill:
-    return self.padding;
-  case TextLayerUnderline:
-    return self.distance + self.width / 2;
+- (void)setOwnSource:(NSString *)source {
+  _ownSource = [source copy];
+  _shader = nil;
+}
+
+- (NSString *)title {
+  return _shader ? [TextShaderLibrary.shared titleForShader:_shader] : @"Shader";
+}
+
+- (NSArray<SSParameter *> *)parameters {
+  NSString *source = self.source;
+  @synchronized(self) {
+    if (![_parsedSource isEqualToString:source]) {
+      SSDirectives *directives = [SSDirectives directivesInSource:source];
+      _parameters = directives.errors.count ? @[] : directives.parameters;
+      _parsedSource = source;
+    }
+    return _parameters;
   }
-  return 0;
+}
+
+// A stored value in its JSON form, read as the shader receives it.
+static BOOL TextLayerReadValue(id stored, SSParameter *parameter, simd_float4 *value) {
+  switch (parameter.kind) {
+  case SSParameterFloat:
+  case SSParameterInt:
+  case SSParameterBool:
+    if (![stored isKindOfClass:NSNumber.class]) return NO;
+    *value = (simd_float4){[stored floatValue], 0, 0, 0};
+    return YES;
+  case SSParameterColor: {
+    TextColour colour;
+    if (!TextColourFromHex(stored, &colour)) return NO;
+    *value = (simd_float4){(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
+    return YES;
+  }
+  case SSParameterPoint:
+    if (![stored isKindOfClass:NSArray.class] || [stored count] != 2 || ![stored[0] isKindOfClass:NSNumber.class] ||
+        ![stored[1] isKindOfClass:NSNumber.class])
+      return NO;
+    *value = (simd_float4){[stored[0] floatValue], [stored[1] floatValue], 0, 0};
+    return YES;
+  }
+  return NO;
+}
+
+- (simd_float4)valueForParameter:(SSParameter *)parameter {
+  simd_float4 value = parameter.defaultValue;
+  if (TextLayerReadValue(_values[parameter.name], parameter, &value)) value = [parameter valueClamped:value];
+  return value;
+}
+
+- (void)setValue:(simd_float4)value forParameter:(SSParameter *)parameter {
+  value = [parameter valueClamped:value];
+  switch (parameter.kind) {
+  case SSParameterFloat:
+    _values[parameter.name] = @(round(value.x * 10000) / 10000);
+    break;
+  case SSParameterInt:
+    _values[parameter.name] = @((NSInteger)value.x);
+    break;
+  case SSParameterBool:
+    _values[parameter.name] = @(value.x > 0.5f);
+    break;
+  case SSParameterColor:
+    _values[parameter.name] = TextHexFromColour((TextColour){value.x, value.y, value.z, value.w});
+    break;
+  case SSParameterPoint:
+    _values[parameter.name] = @[ @(round(value.x * 1000) / 1000), @(round(value.y * 1000) / 1000) ];
+    break;
+  }
+}
+
+- (simd_float4)valueNamed:(NSString *)name fallback:(simd_float4)fallback {
+  for (SSParameter *parameter in self.parameters)
+    if ([parameter.name isEqualToString:name]) return [self valueForParameter:parameter];
+  return fallback;
+}
+
+- (NSDictionary<NSString *, id> *)JSONObject {
+  NSMutableDictionary *json = [NSMutableDictionary dictionary];
+  if (_ownSource) json[@"source"] = _ownSource;
+  else if (_shader) json[@"shader"] = _shader;
+  if (_values.count) json[@"values"] = [_values copy];
+  return json;
 }
 
 @end

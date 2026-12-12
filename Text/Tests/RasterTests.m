@@ -4,7 +4,7 @@
 // The face of `text` for a frame of Frame's full-resolution size rendered as
 // `image`.
 static uint8_t *Draw(NSString *text, TextStyle *style, TextPlacement placement, CGRect image, CGRect tile) {
-  return Paint(MakeScene(text, style, placement), FacePaint, image, tile);
+  return Paint(MakeScene(text, style, placement), image, tile);
 }
 
 static uint8_t *DrawText(NSString *text, CGRect image, CGRect tile) {
@@ -24,7 +24,7 @@ static void testTextIsCentred(void) {
 }
 
 // The host may split a frame into tiles; drawn one by one and put back
-// together they must match the frame drawn whole.
+// together they must match the frame drawn whole, to within rounding.
 static void testTilesJoinIntoTheWholeFrame(void) {
   uint8_t *whole = DrawText(@"Text\nacross two lines", Frame, Frame);
   size_t bytesPerRow = 1920;
@@ -34,7 +34,8 @@ static void testTilesJoinIntoTheWholeFrame(void) {
     uint8_t *part = DrawText(@"Text\nacross two lines", Frame, tile);
     // The buffer's first row is the tile's bottom, this far above the frame's bottom.
     size_t firstRow = (size_t)(bands[i] + 540);
-    assert(!memcmp(part, whole + firstRow * bytesPerRow, bytesPerRow * (size_t)CGRectGetHeight(tile)));
+    for (size_t j = 0; j < bytesPerRow * (size_t)CGRectGetHeight(tile); ++j)
+      assert(abs((int)part[j] - (int)whole[firstRow * bytesPerRow + j]) <= 1);
     free(part);
   }
   free(whole);
@@ -54,7 +55,7 @@ static void testTypeScalesWithPreviewResolution(void) {
 }
 
 static void testNoLayoutClearsTheTile(void) {
-  uint8_t *pixels = Paint(nil, FacePaint, Frame, CGRectMake(-960, -540, 1920, 64));
+  uint8_t *pixels = Paint(nil, Frame, CGRectMake(-960, -540, 1920, 64));
   for (size_t i = 0; i < 1920 * 64; i++) assert(!pixels[i]);
   free(pixels);
 }

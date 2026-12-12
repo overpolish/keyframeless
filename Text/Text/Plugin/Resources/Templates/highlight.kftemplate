@@ -9,18 +9,22 @@
     "allCaps": true,
     "layers": [
       {
-        "kind": "outline",
-        "color": "#000000",
-        "width": 0.04
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.04
+        }
       },
       {
-        "kind": "pill",
-        "color": "#ffd60a",
-        "padding": 0.12,
-        "radius": 0.25
+        "shader": "pill",
+        "values": {
+          "uColor": "#ffd60a",
+          "uPadding": 0.12,
+          "uRadius": 0.25
+        }
       },
       {
-        "kind": "face"
+        "shader": "face"
       }
     ],
     "motion": {

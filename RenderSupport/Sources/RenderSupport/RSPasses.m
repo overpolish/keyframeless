@@ -1,0 +1,74 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#import "RSPasses.h"
+
+// Matches RSDistanceUniforms in RenderSupport.metal.
+typedef struct {
+  simd_uint2 channels;
+  float reach;
+} RSDistanceUniforms;
+
+static void RSDispatch(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> kernel, id<MTLTexture> grid) {
+  NSUInteger width = kernel.threadExecutionWidth, height = MAX(kernel.maxTotalThreadsPerThreadgroup / width, (NSUInteger)1);
+  [encoder setComputePipelineState:kernel];
+  [encoder dispatchThreads:MTLSizeMake(grid.width, grid.height, 1) threadsPerThreadgroup:MTLSizeMake(width, height, 1)];
+}
+
+BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage,
+                           id<MTLTexture> values, simd_uint2 channels, float reach, id<MTLTexture> field) {
+  id<MTLComputePipelineState> seed = [metal computePipelineWithFunction:@"RSJumpFloodSeed"];
+  id<MTLComputePipelineState> step = [metal computePipelineWithFunction:@"RSJumpFloodStep"];
+  id<MTLComputePipelineState> measure = [metal computePipelineWithFunction:@"RSJumpFloodDistance"];
+  id<MTLTexture> seeds = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float width:coverage.width height:coverage.height];
+  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float width:coverage.width height:coverage.height];
+  if (!seed || !step || !measure || !seeds || !other || channels.x > 3 || channels.y > 3) return NO;
+  RSDistanceUniforms uniforms = {channels, MAX(reach, 1.0f)};
+  id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
+  encoder.label = @"Distance Field";
+  [encoder setTexture:coverage atIndex:0];
+  [encoder setTexture:seeds atIndex:1];
+  [encoder setBytes:&uniforms length:sizeof(uniforms) atIndex:0];
+  RSDispatch(encoder, seed, seeds);
+  // The first step reaches as far as anything is measured; each halves it.
+  int jump = 1;
+  while (jump < (int)ceilf(uniforms.reach)) jump <<= 1;
+  for (; jump >= 1; jump >>= 1) {
+    [encoder setTexture:seeds atIndex:0];
+    [encoder setTexture:other atIndex:1];
+    [encoder setBytes:&jump length:sizeof(jump) atIndex:0];
+    RSDispatch(encoder, step, other);
+    id<MTLTexture> swap = seeds;
+    seeds = other;
+    other = swap;
+  }
+  [encoder setTexture:seeds atIndex:0];
+  [encoder setTexture:coverage atIndex:1];
+  [encoder setTexture:values atIndex:2];
+  [encoder setTexture:field atIndex:3];
+  [encoder setBytes:&uniforms length:sizeof(uniforms) atIndex:0];
+  RSDispatch(encoder, measure, field);
+  [encoder endEncoding];
+  return YES;
+}
+
+BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
+                  id<MTLTexture> destination) {
+  id<MTLRenderPipelineState> pipeline = [metal pipelineWithVertex:@"RSFullScreenVertex"
+                                                         fragment:@"RSCopyFragment"
+                                                           format:destination.pixelFormat];
+  if (!pipeline) return NO;
+  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+  pass.colorAttachments[0].texture = destination;
+  pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+  pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+  id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+  encoder.label = @"Copy";
+  [encoder setRenderPipelineState:pipeline];
+  [encoder setFragmentTexture:source atIndex:0];
+  [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  [encoder endEncoding];
+  return YES;
+}
