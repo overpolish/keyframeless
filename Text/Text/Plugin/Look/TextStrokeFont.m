@@ -7,6 +7,13 @@
 
 // How many segments a curve in a stroke is drawn with.
 static const int TextStrokeCurveSteps = 8;
+// Single-line fonts store their curves as a few straight segments, which
+// show as corners once drawn wide. Strokes are drawn through their points as
+// smooth curves, sampled every few font units, keeping as corners only the
+// points where the pen turns back by more than this angle, such as the top of
+// an n. scripts/fonts/build-stroke-font.py smooths the same way.
+static const double TextStrokeCornerDegrees = 90;
+static const double TextStrokeSampleUnits = 6;
 
 @interface TextStrokeFont () <NSXMLParserDelegate>
 @end
@@ -56,6 +63,58 @@ static NSMutableDictionary<NSString *, TextStrokeFont *> *TextStrokeFonts(void) 
     _glyphs[attributes[@"unicode"]] = TextStrokesFromPath(attributes[@"d"]);
 }
 
+static CGPoint TextPointBetween(CGPoint a, CGPoint b, double t) {
+  return CGPointMake(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+}
+
+// The point at t of the centripetal Catmull-Rom curve from p1 to p2, which
+// neither overshoots nor loops where the points are unevenly spaced.
+static CGPoint TextCatmullRom(CGPoint p0, CGPoint p1, CGPoint p2, CGPoint p3, double t) {
+  double t0 = 0, t1 = t0 + sqrt(hypot(p1.x - p0.x, p1.y - p0.y)), t2 = t1 + sqrt(hypot(p2.x - p1.x, p2.y - p1.y));
+  double t3 = t2 + sqrt(hypot(p3.x - p2.x, p3.y - p2.y));
+  if (t1 - t0 < 1e-9 || t2 - t1 < 1e-9 || t3 - t2 < 1e-9) return TextPointBetween(p1, p2, t);
+  double s = t1 + (t2 - t1) * t;
+  CGPoint a1 = TextPointBetween(p0, p1, (s - t0) / (t1 - t0)), a2 = TextPointBetween(p1, p2, (s - t1) / (t2 - t1));
+  CGPoint a3 = TextPointBetween(p2, p3, (s - t2) / (t3 - t2));
+  CGPoint b1 = TextPointBetween(a1, a2, (s - t0) / (t2 - t0)), b2 = TextPointBetween(a2, a3, (s - t1) / (t3 - t1));
+  return TextPointBetween(b1, b2, (s - t1) / (t2 - t1));
+}
+
+static BOOL TextStrokeTurnsBack(CGPoint a, CGPoint b, CGPoint c) {
+  CGPoint u = CGPointMake(b.x - a.x, b.y - a.y), w = CGPointMake(c.x - b.x, c.y - b.y);
+  return u.x * w.x + u.y * w.y < cos(TextStrokeCornerDegrees * M_PI / 180) * hypot(u.x, u.y) * hypot(w.x, w.y);
+}
+
+// The stroke drawn as smooth curves between its corners.
+static NSData *TextStrokeSmoothed(NSData *stroke) {
+  NSMutableData *unique = [NSMutableData data];
+  const CGPoint *given = stroke.bytes;
+  for (NSUInteger i = 0, count = stroke.length / sizeof(CGPoint); i < count; ++i) {
+    const CGPoint *last = unique.length ? (const CGPoint *)unique.bytes + unique.length / sizeof(CGPoint) - 1 : NULL;
+    if (!last || hypot(given[i].x - last->x, given[i].y - last->y) > 1e-6) [unique appendBytes:&given[i] length:sizeof(CGPoint)];
+  }
+  NSUInteger count = unique.length / sizeof(CGPoint);
+  if (count < 3) return unique;
+  const CGPoint *p = unique.bytes;
+  NSMutableData *smooth = [NSMutableData dataWithBytes:p length:sizeof(CGPoint)];
+  for (NSUInteger from = 0; from + 1 < count;) {
+    NSUInteger to = from + 1;
+    while (to + 1 < count && !TextStrokeTurnsBack(p[to - 1], p[to], p[to + 1])) ++to;
+    // Each piece runs corner to corner, its ends continued straight on.
+    for (NSUInteger i = from; i < to; ++i) {
+      CGPoint before = i > from ? p[i - 1] : TextPointBetween(p[i + 1], p[i], 2);
+      CGPoint after = i + 1 < to ? p[i + 2] : TextPointBetween(p[i], p[i + 1], 2);
+      int steps = (int)MIN(32.0, MAX(1.0, ceil(hypot(p[i + 1].x - p[i].x, p[i + 1].y - p[i].y) / TextStrokeSampleUnits)));
+      for (int step = 1; step <= steps; ++step) {
+        CGPoint point = TextCatmullRom(before, p[i], p[i + 1], after, (double)step / steps);
+        [smooth appendBytes:&point length:sizeof point];
+      }
+    }
+    from = to;
+  }
+  return smooth;
+}
+
 // The open lines of an SVG path: each moveto starts a stroke. Lines are taken
 // as they are and curves split into short segments; a closepath returns to
 // the stroke's start.
@@ -68,7 +127,8 @@ static NSArray<NSData *> *TextStrokesFromPath(NSString *path) {
   CGPoint here = CGPointZero, start = CGPointZero;
   unichar command = 'M';
   void (^finish)(void) = ^{
-    if (stroke.length >= 2 * sizeof(CGPoint)) [strokes addObject:stroke];
+    NSData *smooth = TextStrokeSmoothed(stroke);
+    if (smooth.length >= 2 * sizeof(CGPoint)) [strokes addObject:smooth];
   };
   while (!scanner.isAtEnd) {
     NSString *letter = nil;

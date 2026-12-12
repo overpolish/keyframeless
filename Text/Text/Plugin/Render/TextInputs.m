@@ -129,15 +129,29 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.strokeField = unmeasured;
   if (measureStrokes && !CGRectIsNull(region)) {
     // The strokes drawn thin, measured like the glyphs, with how far along
-    // them the pen is carried to every pixel from the nearest stroke.
-    NSMutableData *thin = [NSMutableData dataWithLength:width * height];
-    NSMutableData *along = [NSMutableData dataWithLength:width * height * sizeof(uint16_t)];
-    if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, along.mutableBytes)) return nil;
-    id<MTLTexture> coverage = TextUploaded(device, thin.bytes, width, height, MTLPixelFormatR8Unorm, 1);
-    id<MTLTexture> progress = TextUploaded(device, along.bytes, width, height, MTLPixelFormatR16Unorm, 2);
+    // them the pen is and which way they run carried to every pixel from the
+    // nearest stroke: the field's second channel measures the same strokes
+    // again to carry the direction.
+    size_t pixels = width * height;
+    NSMutableData *thin = [NSMutableData dataWithLength:pixels], *along = [NSMutableData dataWithLength:pixels * 2];
+    NSMutableData *heading = [NSMutableData dataWithLength:pixels * 2];
+    if (!TextRasterizeStrokes(scene, frame, image, region, thin.mutableBytes, along.mutableBytes, heading.mutableBytes))
+      return nil;
+    NSMutableData *twice = [NSMutableData dataWithLength:pixels * 2], *both = [NSMutableData dataWithLength:pixels * 4];
+    const uint8_t *cover = thin.bytes;
+    const uint16_t *progressAt = along.bytes, *directionAt = heading.bytes;
+    uint8_t *coverTwice = twice.mutableBytes;
+    uint16_t *values = both.mutableBytes;
+    for (size_t i = 0; i < pixels; ++i) {
+      coverTwice[2 * i] = coverTwice[2 * i + 1] = cover[i];
+      values[2 * i] = progressAt[i];
+      values[2 * i + 1] = directionAt[i];
+    }
+    id<MTLTexture> coverage = TextUploaded(device, twice.bytes, width, height, MTLPixelFormatRG8Unorm, 2);
+    id<MTLTexture> carried = TextUploaded(device, both.bytes, width, height, MTLPixelFormatRG16Unorm, 4);
     inputs.strokeField = [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
-    if (!coverage || !progress || !inputs.strokeField ||
-        !RSEncodeDistanceField(metal, commands, coverage, progress, (simd_uint2){0, 0}, reachPixels, inputs.strokeField))
+    if (!coverage || !carried || !inputs.strokeField ||
+        !RSEncodeDistanceField(metal, commands, coverage, carried, (simd_uint2){0, 1}, reachPixels, inputs.strokeField))
       return nil;
   }
   if ([TextInputsSeen() objectForKey:key]) {

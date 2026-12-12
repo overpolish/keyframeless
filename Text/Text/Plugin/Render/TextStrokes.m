@@ -47,11 +47,12 @@ static CGFloat TextStrokeLength(NSData *stroke) {
 }
 
 BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                          uint16_t *progress) {
+                          uint16_t *progress, uint16_t *direction) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
   if (!width || !height || frame.width <= 0 || frame.height <= 0) return NO;
   memset(coverage, 0, width * height);
   memset(progress, 0, width * height * sizeof(uint16_t));
+  memset(direction, 0, width * height * sizeof(uint16_t));
   NSArray<NSData *> *strokes = scene ? TextPosedStrokes(scene) : @[];
   CGFloat total = 0;
   for (NSData *stroke in strokes) total += TextStrokeLength(stroke);
@@ -63,10 +64,13 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
   CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
   CGContextRef along = CGBitmapContextCreate(progress, width, height, 16, width * 2, gray,
                                              (CGBitmapInfo)kCGImageAlphaNone | kCGBitmapByteOrder16Little);
+  CGContextRef heading = CGBitmapContextCreate(direction, width, height, 16, width * 2, gray,
+                                               (CGBitmapInfo)kCGImageAlphaNone | kCGBitmapByteOrder16Little);
   CGColorSpaceRelease(gray);
-  if (!thin || !along) {
+  if (!thin || !along || !heading) {
     if (thin) CGContextRelease(thin);
     if (along) CGContextRelease(along);
+    if (heading) CGContextRelease(heading);
     return NO;
   }
   CGContextConcatCTM(thin, toRegion);
@@ -79,6 +83,11 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
   CGContextSetBlendMode(along, kCGBlendModeCopy);
   CGContextSetLineCap(along, kCGLineCapRound);
   CGContextSetLineWidth(along, TextStrokeProgressWidth / pixel);
+  CGContextConcatCTM(heading, toRegion);
+  CGContextSetShouldAntialias(heading, NO);
+  CGContextSetBlendMode(heading, kCGBlendModeCopy);
+  CGContextSetLineCap(heading, kCGLineCapRound);
+  CGContextSetLineWidth(heading, TextStrokeProgressWidth / pixel);
 
   // Where each segment starts along the whole, so segments can be drawn last
   // first: copying over, the first to reach a pixel is the one kept.
@@ -101,9 +110,15 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
       CGFloat value = starts[--segment].doubleValue / total;
       CGContextSetGrayStrokeColor(along, MAX(value, 1.0 / 65535), 1);
       CGContextStrokeLineSegments(along, (CGPoint[]){points[i - 1], points[i]}, 2);
+      // Which way the segment runs, in frame space, a half turn being the
+      // same line.
+      CGFloat angle = atan2(points[i].y - points[i - 1].y, points[i].x - points[i - 1].x);
+      CGContextSetGrayStrokeColor(heading, fmod(angle + 2 * M_PI, M_PI) / M_PI, 1);
+      CGContextStrokeLineSegments(heading, (CGPoint[]){points[i - 1], points[i]}, 2);
     }
   }
   CGContextRelease(thin);
   CGContextRelease(along);
+  CGContextRelease(heading);
   return YES;
 }

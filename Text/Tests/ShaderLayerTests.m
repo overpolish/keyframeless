@@ -261,26 +261,38 @@ static void testWritingRevealsInReadingOrder(void) {
 }
 
 // EMS Allure's strokes register under its family, beside the font built
-// from them; drawn for a title, the pen's
-// progress runs left to right through the text; the Pen layer writes the
-// strokes in that order, whole on a still, and a font without strokes gives
-// nothing to draw.
+// from them, drawn as smooth curves; drawn for a title, the pen's progress
+// runs left to right through the text; the Pen layer writes the strokes in
+// that order, whole on a still, inside the layout box, thin along its nib's
+// edge and full across it; and a font without strokes gives nothing to draw.
 static void testPenWritesAlongTheStrokes(void) {
   TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
   TextStrokeFont *strokes = [TextStrokeFont strokeFontForFamily:@"EMS Allure"];
-  assert(strokes && strokes.unitsPerEm == 1000 && [strokes strokesForCharacter:@"a"].count >= 1);
-  assert([strokes strokesForCharacter:@"a"].firstObject.length >= 2 * sizeof(CGPoint) && ![TextStrokeFont strokeFontForFamily:@"Helvetica"]);
-  TextScene *(^scene)(NSString *, TextTiming) = ^TextScene *(NSString *font, TextTiming timing) {
-    NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"pen", @"values" : @{@"uWriteTime" : @1}} ]};
-    return [TextScene sceneWithState:MakeState(@"Hello there", MakeStyle(font, 200), At(Centre), [TextLook lookWithJSONObject:json], timing)
-                               frame:Frame.size];
-  };
-  TextScene *still = scene(@"EMSAllure-Regular", TextTimingStill);
+  assert(strokes && strokes.unitsPerEm == 1000 && ![TextStrokeFont strokeFontForFamily:@"Helvetica"]);
+  NSData *round = [strokes strokesForCharacter:@"O"].firstObject;
+  const CGPoint *o = round.bytes;
+  NSUInteger points = round.length / sizeof(CGPoint);
+  double sharpest = 0;
+  for (NSUInteger i = 1; i + 1 < points; ++i) {
+    CGPoint u = CGPointMake(o[i].x - o[i - 1].x, o[i].y - o[i - 1].y), w = CGPointMake(o[i + 1].x - o[i].x, o[i + 1].y - o[i].y);
+    sharpest = MAX(sharpest, fabs(atan2(u.x * w.y - u.y * w.x, u.x * w.x + u.y * w.y)));
+  }
+  assert(points > 100 && sharpest < 12 * M_PI / 180);
+  TextScene *(^scene)(NSString *, NSString *, NSDictionary *, TextTiming) =
+      ^TextScene *(NSString *text, NSString *font, NSDictionary *values, TextTiming timing) {
+        NSMutableDictionary *all = [@{@"uWriteTime" : @1} mutableCopy];
+        [all addEntriesFromDictionary:values];
+        NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"pen", @"values" : all} ]};
+        return [TextScene sceneWithState:MakeState(text, MakeStyle(font, 200), At(Centre), [TextLook lookWithJSONObject:json], timing)
+                                   frame:Frame.size];
+      };
+  TextScene *still = scene(@"Hello there", @"EMSAllure-Regular", @{}, TextTimingStill);
   // The region is in the host's pixels, where the frame starts at Frame's corner.
   CGRect region = CGRectIntegral(CGRectOffset(CGRectInset(still.glyphBounds, -40, -40), CGRectGetMinX(Frame), CGRectGetMinY(Frame)));
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
   NSMutableData *thin = [NSMutableData dataWithLength:width * height], *along = [NSMutableData dataWithLength:width * height * 2];
-  assert(TextRasterizeStrokes(still, Frame.size, Frame, region, thin.mutableBytes, along.mutableBytes));
+  NSMutableData *heading = [NSMutableData dataWithLength:width * height * 2];
+  assert(TextRasterizeStrokes(still, Frame.size, Frame, region, thin.mutableBytes, along.mutableBytes, heading.mutableBytes));
   const uint8_t *covered = thin.bytes;
   const uint16_t *progress = along.bytes;
   double left = 0, right = 0;
@@ -292,9 +304,28 @@ static void testPenWritesAlongTheStrokes(void) {
       if (x > 2 * width / 3) right += progress[y * width + x], ++rightCount;
     }
   assert(leftCount && rightCount && left / leftCount < 20000 && right / rightCount > 45000);
-  Ink whole = SceneInk(still), partway = SceneInk(scene(@"EMSAllure-Regular", (TextTiming){0.4, 4, {YES, YES}}));
+  Ink whole = SceneInk(still), partway = SceneInk(scene(@"Hello there", @"EMSAllure-Regular", @{}, (TextTiming){0.4, 4, {YES, YES}}));
   assert(!whole.empty && !partway.empty && Near(partway.left, whole.left, 30) && partway.right < whole.right - 150);
-  assert(SceneInk(scene(@"Helvetica Neue", TextTimingStill)).empty);
+  // Frame space starts at the frame's bottom-left corner, as the buffer does;
+  // the pen's soft edge may reach a pixel past the outline.
+  TextScene *descending = scene(@"Open pen", @"EMSAllure-Regular", @{}, TextTimingStill);
+  Ink written = SceneInk(descending);
+  CGRect box = descending.layout.box;
+  assert(!written.empty && written.left + 2 >= CGRectGetMinX(box) && written.right <= CGRectGetMaxX(box) + 2);
+  assert(written.lowRow + 2 >= CGRectGetMinY(box) && written.highRow <= CGRectGetMaxY(box) + 2);
+  // The hyphen, a level stroke, sits in the middle of "o-o".
+  size_t (^thickness)(double) = ^size_t(double nib) {
+    TextScene *level = scene(@"o-o", @"EMSAllure-Regular", @{@"uNibAngle" : @(nib)}, TextTimingStill);
+    Ink ink = SceneInk(level);
+    uint8_t *coverage = Paint(level, Frame, Frame);
+    size_t middle = (ink.left + ink.right) / 2, inked = 0;
+    for (size_t row = 0; row < 1080; ++row) inked += coverage[row * 1920 + middle] > 128;
+    free(coverage);
+    return inked;
+  };
+  size_t flat = thickness(0), upright = thickness(90);
+  assert(flat > 0 && flat < upright * 2 / 3);
+  assert(SceneInk(scene(@"Hello there", @"Helvetica Neue", @{}, TextTimingStill)).empty);
 }
 
 int main(void) {
