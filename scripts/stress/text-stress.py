@@ -211,23 +211,34 @@ def main():
     parser.add_argument("--seconds", type=float, default=3)
     parser.add_argument("--passes", type=int, default=2)
     parser.add_argument("--write-only", action="store_true", help="write the FCPXML and stop")
+    parser.add_argument("--project", help="measure this project, already imported, instead of importing one")
     arguments = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     project = PROJECT.format(titles=arguments.titles, lanes=arguments.lanes, stamp=stamp)
     xml, total = stress_fcpxml(arguments.titles, arguments.lanes, arguments.seconds, project)
-    (OUT / "text-stress.fcpxml").write_text(xml)
+    if not arguments.project:
+        (OUT / "text-stress.fcpxml").write_text(xml)
     print(f"{arguments.titles} titles, {arguments.lanes} at once, {total:.0f} s: {OUT / 'text-stress.fcpxml'}")
     if arguments.write_only:
         return
     kit = SpliceKit()
     fcp = kit.call("system.version")["pid"]
-    # A large project takes FCP minutes to import, so the call may wait.
-    kit.sock.settimeout(None)
-    kit.call("fcpxml.import", xml=xml, internal=True)
-    kit.sock.settimeout(120)
-    time.sleep(5)
-    kit.call("project.open", name=project)
+    # Importing asks which library to import into, in a panel SpliceKit's
+    # dialog check does not see; with --project the import is done by hand
+    # (File > Import > XML) and only measured here.
+    if arguments.project:
+        project = arguments.project
+    else:
+        kit.call("fcpxml.import", xml=xml, internal=True)
+    for _ in range(360):
+        try:
+            kit.call("project.open", name=project)
+            break
+        except RuntimeError:
+            time.sleep(5)
+    else:
+        raise RuntimeError(f"{project} did not appear in Final Cut Pro")
     kit.call("backgroundRender.control", action="hold_off", seconds=total * arguments.passes + 600)
     since = time.strftime("%Y-%m-%d %H:%M:%S")
     subprocess.run(["defaults", "write", "com.keyframeless.Text.PlugIn", "RenderStats", "-bool", "YES"], check=True)
