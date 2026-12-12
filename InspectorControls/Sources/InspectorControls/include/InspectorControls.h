@@ -17,3 +17,4 @@
 #import "ICDefaultMenu.h"
 
 #import "ICContextMenu.h"
+#import "ICFadingScrollView.h"

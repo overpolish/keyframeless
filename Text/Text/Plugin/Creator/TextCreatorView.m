@@ -5,6 +5,8 @@
 
 #import "TextCreatorView.h"
 
+@import InspectorControls;
+
 #import "TextCreatorControls.h"
 #import "TextCreatorPanel.h"
 #import "TextPreview.h"
@@ -84,9 +86,8 @@ static const double TextPreviewHold = 1.2;
   panel.onChange = ^{
     [weakSelf refreshPreview];
   };
-  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(NSWidth(frame) - side, 0, side, NSHeight(frame))];
-  scroll.hasVerticalScroller = YES;
-  scroll.drawsBackground = NO;
+  ICFadingScrollView *scroll =
+      [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(NSWidth(frame) - side, 0, side, NSHeight(frame))];
   scroll.documentView = panel;
   [self addSubview:scroll];
   [panel scrollPoint:NSZeroPoint];

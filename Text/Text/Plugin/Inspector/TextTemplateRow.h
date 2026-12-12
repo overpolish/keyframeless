@@ -12,7 +12,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The inspector's Template row: the gallery of templates, bundled then saved,
-// and the button that opens the Creator. Picking a tile restyles the clip in
+// in a grid that scrolls down, and the button that opens the Creator. Picking a tile restyles the clip in
 // one undo step; the clip's own template is ringed, read from the Template
 // parameter on every refresh tick so Undo shows.
 @interface TextTemplateRow : NSView <KFInspectorRefreshable>

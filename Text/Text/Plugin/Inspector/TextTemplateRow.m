@@ -13,16 +13,30 @@
 
 static const CGFloat TextRowHeaderHeight = ICInspectorRowHeight, TextRowTileGap = 6, TextRowBottomInset = 8;
 
+// The host sizes an inspector view once, so the gallery's height is fixed:
+// two and a half rows of tiles, the half row showing there is more to scroll.
+static const CGFloat TextRowVisibleRows = 2.5;
+
+// Tiles fill rows from the top, so the grid is flipped.
+@interface TextTemplateGrid : NSView
+@end
+@implementation TextTemplateGrid
+- (BOOL)isFlipped {
+  return YES;
+}
+@end
+
 @implementation TextTemplateRow {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
-  NSScrollView *_strip;
+  ICFadingScrollView *_grid;
   NSArray<TextTemplateTile *> *_tiles;
   NSInteger _selectedNumber;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
-  CGFloat height = TextRowHeaderHeight + TextTemplateTileSize.height + TextRowBottomInset;
+  CGFloat gridHeight = TextRowVisibleRows * TextTemplateTileSize.height + floor(TextRowVisibleRows) * TextRowTileGap;
+  CGFloat height = TextRowHeaderHeight + gridHeight + TextRowBottomInset;
   if (!(self = [super initWithFrame:NSMakeRect(0, 0, 320, height)])) return nil;
   _apiManager = apiManager;
   _clock = clock;
@@ -46,15 +60,11 @@ static const CGFloat TextRowHeaderHeight = ICInspectorRowHeight, TextRowTileGap 
   creator.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
   [self addSubview:creator];
 
-  _strip = [[NSScrollView alloc] initWithFrame:NSMakeRect(ICInspectorLabelInset - 2, TextRowBottomInset / 2,
-                                                          320 - ICInspectorLabelInset - 6,
-                                                          TextTemplateTileSize.height)];
-  _strip.autoresizingMask = NSViewWidthSizable;
-  _strip.drawsBackground = NO;
-  _strip.hasHorizontalScroller = YES;
-  _strip.autohidesScrollers = YES;
-  _strip.scrollerStyle = NSScrollerStyleOverlay;
-  [self addSubview:_strip];
+  _grid = [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(ICInspectorLabelInset - 2, TextRowBottomInset / 2,
+                                                               320 - ICInspectorLabelInset - 6, gridHeight)];
+  _grid.autoresizingMask = NSViewWidthSizable;
+  _grid.documentView = [[TextTemplateGrid alloc] initWithFrame:NSZeroRect];
+  [self addSubview:_grid];
   [self rebuildTiles];
   [NSNotificationCenter.defaultCenter addObserver:self
                                          selector:@selector(libraryDidChange:)
@@ -68,24 +78,39 @@ static const CGFloat TextRowHeaderHeight = ICInspectorRowHeight, TextRowTileGap 
 }
 
 - (void)rebuildTiles {
+  for (TextTemplateTile *tile in _tiles) [tile removeFromSuperview];
   NSMutableArray<TextTemplateTile *> *tiles = [NSMutableArray array];
-  NSView *content = [[NSView alloc] initWithFrame:NSZeroRect];
-  CGFloat x = 0;
   __weak TextTemplateRow *weakSelf = self;
   for (TextTemplate *textTemplate in [TextTemplateLibrary shared].templates) {
     TextTemplateTile *tile = [[TextTemplateTile alloc] initWithTemplate:textTemplate];
-    tile.frameOrigin = NSMakePoint(x, 0);
     tile.selected = textTemplate.number == _selectedNumber;
     tile.onPick = ^(TextTemplate *picked) {
       [weakSelf applyTemplate:picked];
     };
-    [content addSubview:tile];
+    [_grid.documentView addSubview:tile];
     [tiles addObject:tile];
-    x += TextTemplateTileSize.width + TextRowTileGap;
   }
-  content.frame = NSMakeRect(0, 0, MAX(x - TextRowTileGap, 0), TextTemplateTileSize.height);
-  _strip.documentView = content;
   _tiles = tiles;
+  [self layOutTiles];
+}
+
+// As many columns as the width holds, filled left to right from the top.
+- (void)layOutTiles {
+  CGFloat width = NSWidth(_grid.contentView.bounds);
+  NSUInteger columns = MAX((NSUInteger)1, (NSUInteger)floor((width + TextRowTileGap) /
+                                                            (TextTemplateTileSize.width + TextRowTileGap)));
+  [_tiles enumerateObjectsUsingBlock:^(TextTemplateTile *tile, NSUInteger i, BOOL *__unused stop) {
+    tile.frameOrigin = NSMakePoint((i % columns) * (TextTemplateTileSize.width + TextRowTileGap),
+                                   (i / columns) * (TextTemplateTileSize.height + TextRowTileGap));
+  }];
+  NSUInteger rows = (_tiles.count + columns - 1) / columns;
+  CGFloat height = rows ? rows * TextTemplateTileSize.height + (rows - 1) * TextRowTileGap : 0;
+  _grid.documentView.frameSize = NSMakeSize(width, height);
+}
+
+- (void)setFrameSize:(NSSize)size {
+  [super setFrameSize:size];
+  [self layOutTiles];
 }
 
 - (void)libraryDidChange:(NSNotification *)notification {

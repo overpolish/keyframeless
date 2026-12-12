@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -63,3 +63,10 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -framework AppKit -framework Foundation -framework CoreGraphics \
   -o "$test_tmp/ChoiceRowTests"
 "$test_tmp/ChoiceRowTests"
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
+  -fsanitize=address,undefined \
+  -I "$root/InspectorControls/Sources/InspectorControls/include" \
+  "$root/InspectorControls/Tests/ScrollFadeTests.m" "$test_tmp/ICFadingScrollView.o" \
+  -framework AppKit -framework Foundation -framework QuartzCore \
+  -o "$test_tmp/ScrollFadeTests"
+"$test_tmp/ScrollFadeTests"

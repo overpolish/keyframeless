@@ -20,7 +20,8 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
   -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap"
 inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
-  $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m"
+  $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
+  $inspector/ICFadingScrollView.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
   $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
@@ -37,7 +38,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter \
     $includes -I "$sources/Inspector" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
-    -framework Metal -framework FxPlug -framework Accelerate \
+    -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
     $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTemplateTile.m" \
@@ -81,7 +82,7 @@ for suite in FontRowTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
     -I "$sources/Core" -I "$sources/Layout" -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
-    -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText \
+    -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
     "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" $text_rows "$host"/*.m $inspector_sources \
     -o "$test_tmp/$suite"
   "$test_tmp/$suite"

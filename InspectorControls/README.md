@@ -67,6 +67,10 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 `ICChoiceRow` shows groups of icon buttons, one option chosen per group, as Final Cut Pro's text inspector shows alignment. Each `ICChoice` is an SF Symbol with the words VoiceOver reads and the tooltip shows. `selectIndex:inGroup:` shows a choice from the host without reporting it, and `onChoice` reports a pick with its group and index; reading and writing the values stays with the plugin.
 
+## Scroll areas
+
+`ICFadingScrollView` scrolls vertically, and its content fades out at an end that has more beyond it, as Screenwide's scroll areas do. The fade is a gradient mask on the clip view rather than a band painted over the content, so it reads the same on any background, and the overlay scroller sits outside it. `ICEdgeFadesAt` gives the fade at each end: up to `ICScrollFadeLength`, 16 points, growing with the first 16 points scrolled from that end so it arrives with the scroll, and none when everything fits. Give it a flipped document view so content starts at the top.
+
 ## Header
 
 `ICInspectorHeader` accepts a logo, accessory buttons, and a `menuProvider` block for the settings cog. Without a menu the cog is hidden, and with no controls at all the logo is centred, so the header is branding alone, as Text uses it. The plugin supplies the menu, button states, actions, and undo handling. Keep logo resources in the plugin bundle and use a weak reference to the header in the menu callback.
@@ -79,7 +83,7 @@ From the repository root:
 InspectorControls/Tests/run.sh
 ```
 
-The tests compile the controls with AppKit and CoreGraphics under AddressSanitizer and UndefinedBehaviorSanitizer: slider geometry, row configuration and layout, the header, value-field focus, and the font row (family sorting, nearest faces across families, stored and missing faces, choices and layout). Host writes, undo and refresh belong to the plugin's own tests. Check event handling and visual alignment in Motion and FCP as well.
+The tests compile the controls with AppKit and CoreGraphics under AddressSanitizer and UndefinedBehaviorSanitizer: slider geometry, row configuration and layout, the header, value-field focus, the font row (family sorting, nearest faces across families, stored and missing faces, choices and layout), and scroll fades (the fade at each end as the view scrolls, and none when the content fits). Host writes, undo and refresh belong to the plugin's own tests. Check event handling and visual alignment in Motion and FCP as well.
 
 Value fields and popup triggers accept a `contextMenuProvider` for right-click and Control-click menus. `ICAppendDefaultMenuItems` adds Set Default and Restore Factory Default actions to a consumer-owned menu. The consumer supplies the action target, context, storage, and host refresh handling.
 
