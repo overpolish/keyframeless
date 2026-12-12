@@ -22,11 +22,11 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
   id<MTLComputePipelineState> seed = [metal computePipelineWithFunction:@"RSJumpFloodSeed"];
   id<MTLComputePipelineState> step = [metal computePipelineWithFunction:@"RSJumpFloodStep"];
   id<MTLComputePipelineState> measure = [metal computePipelineWithFunction:@"RSJumpFloodDistance"];
-  id<MTLTexture> seeds = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float
+  id<MTLTexture> seeds = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Uint
                                                    width:coverage.width
                                                   height:coverage.height
                                              forCommands:commands];
-  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA32Float
+  id<MTLTexture> other = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Uint
                                                    width:coverage.width
                                                   height:coverage.height
                                              forCommands:commands];

@@ -93,11 +93,15 @@ static BOOL SSCompileToSPIRV(const std::string &glsl, std::vector<unsigned int> 
   return linked;
 }
 
-static void SSReflect(spvc_compiler compiler, SSShader *shader) {
+// Only the resources the shader reads are reported, so a host can skip making
+// a texture no shader samples; the prelude declares every one for all.
+static void SSReflect(spvc_compiler compiler, spvc_set active, SSShader *shader) {
   const char *entry = spvc_compiler_get_cleansed_entry_point_name(compiler, "main", SpvExecutionModelFragment);
   if (entry) shader.fragmentName = @(entry);
   spvc_resources resources = nullptr;
-  if (spvc_compiler_create_shader_resources(compiler, &resources) != SPVC_SUCCESS) return;
+  if ((active ? spvc_compiler_create_shader_resources_for_active_variables(compiler, &resources, active)
+              : spvc_compiler_create_shader_resources(compiler, &resources)) != SPVC_SUCCESS)
+    return;
   const spvc_reflected_resource *list = nullptr;
   size_t count = 0;
   spvc_resources_get_resource_list_for_type(resources, SPVC_RESOURCE_TYPE_UNIFORM_BUFFER, &list, &count);
@@ -126,8 +130,13 @@ static void SSCompileToMetal(const std::vector<unsigned int> &spirv, SSShader *s
     // Locals start at zero, as WebGL gives them, which golfed shaders rely on.
     spvc_compiler_options_set_uint(options, SPVC_COMPILER_OPTION_FORCE_ZERO_INITIALIZED_VARIABLES, 1);
     spvc_compiler_install_compiler_options(compiler, options);
+    spvc_set active = nullptr;
+    if (spvc_compiler_get_active_interface_variables(compiler, &active) == SPVC_SUCCESS)
+      spvc_compiler_set_enabled_interface_variables(compiler, active);
+    else
+      active = nullptr;
     if (spvc_compiler_compile(compiler, &msl) == SPVC_SUCCESS && msl) {
-      SSReflect(compiler, shader);
+      SSReflect(compiler, active, shader);
       shader.msl = [@(msl) stringByAppendingString:SSVertexSource];
     }
   }

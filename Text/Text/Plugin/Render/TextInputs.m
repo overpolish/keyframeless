@@ -73,14 +73,15 @@ static CGRect TextInputRegion(TextScene *scene, CGSize frame, CGRect image, CGRe
 }
 
 TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                          id<MTLCommandBuffer> commands, BOOL *fresh) {
+                          id<MTLCommandBuffer> commands, BOOL measureText, BOOL measureSaid, BOOL *fresh) {
   *fresh = NO;
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
   CGFloat reach = scene ? (TextInputReach + scene.state.look.outlineWidth) * scene.em : 0;
   CGRect region = scene ? TextInputRegion(scene, frame, image, tile, reach) : CGRectNull;
   NSMutableData *key = scene ? [scene.inputKey mutableCopy] : [NSMutableData data];
   const double placed[] = {frame.width, frame.height, image.origin.x, image.origin.y, image.size.width, image.size.height,
-                           region.origin.x, region.origin.y, region.size.width, region.size.height, reach};
+                           region.origin.x, region.origin.y, region.size.width, region.size.height, reach,
+                           measureText, measureSaid};
   [key appendBytes:placed length:sizeof placed];
   TextInputs *kept = [TextInputsKept() objectForKey:key];
   if (kept) return kept;
@@ -104,18 +105,20 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.shape = TextUploaded(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.opacity = TextUploaded(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.words = TextUploaded(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
-  inputs.textField = [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
-  BOOL said = scene && scene.said.word != NSNotFound;
-  inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : inputs.textField;
+  BOOL said = measureSaid && scene && scene.said.word != NSNotFound;
+  id<MTLTexture> unmeasured = (!measureText || !said) ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1] : nil;
+  inputs.textField = measureText ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
+  inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
   float reachPixels = (float)(reach * scaleX);
   if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.saidField ||
-      !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||
+      (measureText &&
+       !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField)) ||
       (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
                                       inputs.saidField)))
     return nil;
   if ([TextInputsSeen() objectForKey:key]) {
     inputs.key = key;
-    inputs.cost = width * height * (4 + 4 + 1 + 8 + (said ? 8 : 0));
+    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0));
   } else {
     [TextInputsSeen() setObject:NSNull.null forKey:key];
   }

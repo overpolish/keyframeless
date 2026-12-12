@@ -183,7 +183,7 @@ static void testStillFramesShareTheirInputs(void) {
   TextInputs *(^draw)(double) = ^TextInputs *(double elapsed) {
     BOOL drawnFresh = NO;
     id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
-    TextInputs *inputs = TextInputsFor(at(elapsed), Frame.size, Frame, Frame, metal, commands, &drawnFresh);
+    TextInputs *inputs = TextInputsFor(at(elapsed), Frame.size, Frame, Frame, metal, commands, YES, NO, &drawnFresh);
     assert(inputs && drawnFresh);
     [commands commit];
     [commands waitUntilCompleted];
@@ -192,9 +192,9 @@ static void testStillFramesShareTheirInputs(void) {
   };
   TextInputs *once = draw(2), *first = draw(2.2);
   assert(once != first);
-  TextInputs *later = TextInputsFor(at(3), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], &fresh);
+  TextInputs *later = TextInputsFor(at(3), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, &fresh);
   assert(later == first && !fresh);
-  TextInputs *moving = TextInputsFor(at(0.1), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], &fresh);
+  TextInputs *moving = TextInputsFor(at(0.1), Frame.size, Frame, Frame, metal, [metal.queue commandBuffer], YES, NO, &fresh);
   assert(moving != first && fresh);
   // The first two renders of a text not seen before draw its inputs, keeping
   // them the second time; the third uses the kept ones, and all give the same

@@ -45,39 +45,43 @@ struct RSDistanceUniforms {
 
 // Jump flooding keeps, for each pixel, the nearest shape pixel found so far
 // for two channels at once: xy for the first, zw for the second, -1 for none.
+// Seeds are pixel positions held as 16-bit integers, half the traffic of
+// floats on every pass; none is marked by the largest value.
+constant ushort RSNoSeed = 0xffff;
+
 kernel void RSJumpFloodSeed(texture2d<float, access::read> coverage [[texture(0)]],
-                            texture2d<float, access::write> seeds [[texture(1)]],
+                            texture2d<ushort, access::write> seeds [[texture(1)]],
                             constant RSDistanceUniforms &uniforms [[buffer(0)]],
                             uint2 pixel [[thread_position_in_grid]]) {
   if (pixel.x >= seeds.get_width() || pixel.y >= seeds.get_height()) return;
   float4 covered = coverage.read(pixel);
-  float4 seed = float4(-1.0);
-  if (covered[uniforms.channels.x] >= 0.5) seed.xy = float2(pixel);
-  if (covered[uniforms.channels.y] >= 0.5) seed.zw = float2(pixel);
+  ushort4 seed = ushort4(RSNoSeed);
+  if (covered[uniforms.channels.x] >= 0.5) seed.xy = ushort2(pixel);
+  if (covered[uniforms.channels.y] >= 0.5) seed.zw = ushort2(pixel);
   seeds.write(seed, pixel);
 }
 
-kernel void RSJumpFloodStep(texture2d<float, access::read> from [[texture(0)]],
-                            texture2d<float, access::write> to [[texture(1)]],
+kernel void RSJumpFloodStep(texture2d<ushort, access::read> from [[texture(0)]],
+                            texture2d<ushort, access::write> to [[texture(1)]],
                             constant int &jump [[buffer(0)]],
                             uint2 pixel [[thread_position_in_grid]]) {
   uint width = to.get_width(), height = to.get_height();
   if (pixel.x >= width || pixel.y >= height) return;
   float2 here = float2(pixel);
-  float4 best = from.read(pixel);
-  float first = best.x < 0.0 ? INFINITY : distance_squared(here, best.xy);
-  float second = best.z < 0.0 ? INFINITY : distance_squared(here, best.zw);
+  ushort4 best = from.read(pixel);
+  float first = best.x == RSNoSeed ? INFINITY : distance_squared(here, float2(best.xy));
+  float second = best.z == RSNoSeed ? INFINITY : distance_squared(here, float2(best.zw));
   for (int dy = -1; dy <= 1; ++dy)
     for (int dx = -1; dx <= 1; ++dx) {
       int2 other = int2(pixel) + int2(dx, dy) * jump;
       if (other.x < 0 || other.y < 0 || other.x >= int(width) || other.y >= int(height)) continue;
-      float4 seed = from.read(uint2(other));
-      if (seed.x >= 0.0 && distance_squared(here, seed.xy) < first) {
-        first = distance_squared(here, seed.xy);
+      ushort4 seed = from.read(uint2(other));
+      if (seed.x != RSNoSeed && distance_squared(here, float2(seed.xy)) < first) {
+        first = distance_squared(here, float2(seed.xy));
         best.xy = seed.xy;
       }
-      if (seed.z >= 0.0 && distance_squared(here, seed.zw) < second) {
-        second = distance_squared(here, seed.zw);
+      if (seed.z != RSNoSeed && distance_squared(here, float2(seed.zw)) < second) {
+        second = distance_squared(here, float2(seed.zw));
         best.zw = seed.zw;
       }
     }
@@ -86,26 +90,27 @@ kernel void RSJumpFloodStep(texture2d<float, access::read> from [[texture(0)]],
 
 // A partly covered pixel sits about half a pixel less its coverage from the
 // edge; an uncovered one half a pixel short of the nearest covered centre.
-static float RSShapeDistance(float2 seed, float2 here, float covered, float reach) {
+static float RSShapeDistance(ushort2 seed, float2 here, float covered, float reach) {
   if (covered > 0.0) return max(0.5 - covered, 0.0);
-  return seed.x < 0.0 ? reach : min(distance(here, seed) - 0.5, reach);
+  return seed.x == RSNoSeed ? reach : min(distance(here, float2(seed)) - 0.5, reach);
 }
 
 // The value at the nearest shape pixel; a partly covered pixel is its own.
-static float RSNearestValue(texture2d<float, access::read> values, float2 seed, uint2 here, float covered,
+static float RSNearestValue(texture2d<float, access::read> values, ushort2 seed, uint2 here, float covered,
                             uint channel) {
   if (covered > 0.0) return values.read(here)[channel];
-  return seed.x < 0.0 ? 0.0 : values.read(uint2(seed))[channel];
+  return seed.x == RSNoSeed ? 0.0 : values.read(uint2(seed))[channel];
 }
 
-kernel void RSJumpFloodDistance(texture2d<float, access::read> seeds [[texture(0)]],
+kernel void RSJumpFloodDistance(texture2d<ushort, access::read> seeds [[texture(0)]],
                                 texture2d<float, access::read> coverage [[texture(1)]],
                                 texture2d<float, access::read> values [[texture(2)]],
                                 texture2d<float, access::write> field [[texture(3)]],
                                 constant RSDistanceUniforms &uniforms [[buffer(0)]],
                                 uint2 pixel [[thread_position_in_grid]]) {
   if (pixel.x >= field.get_width() || pixel.y >= field.get_height()) return;
-  float4 seed = seeds.read(pixel), covered = coverage.read(pixel);
+  ushort4 seed = seeds.read(pixel);
+  float4 covered = coverage.read(pixel);
   float2 here = float2(pixel);
   uint first = uniforms.channels.x, second = uniforms.channels.y;
   field.write(float4(RSShapeDistance(seed.xy, here, covered[first], uniforms.reach),

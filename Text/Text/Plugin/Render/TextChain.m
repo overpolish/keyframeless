@@ -86,9 +86,18 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     return NO;
   }
   commands.label = @"Text Render";
+  // Shapes are measured only for the layers that read them.
+  NSMutableArray<SSShader *> *shaders = [NSMutableArray array];
+  BOOL measureText = NO, measureSaid = NO;
+  for (TextLayer *layer in scene.state.look.layers) {
+    SSShader *shader = SSTranspile(layer.source, TextShaderHost.host);
+    [shaders addObject:shader];
+    measureText |= [shader textureIndexForName:@"iTextDistance"] != NSNotFound;
+    measureSaid |= [shader textureIndexForName:@"iSaidDistance"] != NSNotFound;
+  }
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, &fresh))) {
+  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, measureText, measureSaid, &fresh))) {
     if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
     return NO;
   }
@@ -119,8 +128,10 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     samplerDescriptor.minFilter = samplerDescriptor.magFilter = MTLSamplerMinMagFilterLinear;
     id<MTLSamplerState> sampler = [metal.device newSamplerStateWithDescriptor:samplerDescriptor];
     SSPipelines *pipelines = TextPipelinesFor(metal.device);
-    for (TextLayer *layer in scene.state.look.layers) {
-      SSShader *shader = SSTranspile(layer.source, TextShaderHost.host);
+    NSArray<TextLayer *> *layers = scene.state.look.layers;
+    for (NSUInteger index = 0; index < layers.count; ++index) {
+      TextLayer *layer = layers[index];
+      SSShader *shader = shaders[index];
       id<MTLRenderPipelineState> pipeline = [pipelines pipelineForShader:shader format:MTLPixelFormatRGBA16Float error:NULL];
       if (!pipeline) continue;
       MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];

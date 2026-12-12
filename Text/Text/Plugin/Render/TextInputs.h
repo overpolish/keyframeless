@@ -35,8 +35,13 @@ NS_ASSUME_NONNULL_BEGIN
 // once, do not push out those holding still. The kept ones
 // stay within a memory budget, the least used going first. Nil when the GPU
 // cannot make room.
+//
+// Only the distance fields some layer reads are measured, `measureText` for
+// the glyphs' and `measureSaid` for the said word's; one not measured is a
+// single empty pixel.
 TextInputs *_Nullable TextInputsFor(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile,
-                                    RSMetal *metal, id<MTLCommandBuffer> commands, BOOL *fresh);
+                                    RSMetal *metal, id<MTLCommandBuffer> commands, BOOL measureText,
+                                    BOOL measureSaid, BOOL *fresh);
 void TextInputsKeep(TextInputs *inputs);
 
 NS_ASSUME_NONNULL_END
