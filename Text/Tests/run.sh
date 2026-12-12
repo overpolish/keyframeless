@@ -21,7 +21,9 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
 inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
-  $inspector/ICFadingScrollView.m $inspector/ICSearchField.m"
+  $inspector/ICFadingScrollView.m $inspector/ICSearchField.m $inspector/ICCard.m $inspector/ICCardGrid.m
+  $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICPopUpRow.m
+  $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
   $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
@@ -41,8 +43,8 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTemplateTile.m" \
-    "$sources/Creator"/*.m "$host"/*.m $inspector_sources $inspector/ICSliderView.m -o "$test_tmp/ParameterExport"
+    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" \
+    "$sources/Creator"/*.m "$host"/*.m $inspector_sources -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
@@ -85,5 +87,5 @@ for suite in FontRowTests; do
     -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
     "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" $text_rows "$host"/*.m $inspector_sources \
     -o "$test_tmp/$suite"
-  "$test_tmp/$suite"
+  KF_FONTS="$sources/Resources/Fonts" "$test_tmp/$suite"
 done

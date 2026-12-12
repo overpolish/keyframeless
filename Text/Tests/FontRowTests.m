@@ -58,9 +58,30 @@ static void testRefusedWritesShowTheStoredFace(void) {
   [clock removeView:row];
 }
 
+// The templates' faces, registered for the process alone, show under their
+// family and style, even where the system lists a family of the same name
+// without them.
+static void testBundledFacesShowByFamily(void) {
+  NSURL *fonts = [NSURL fileURLWithPath:@(getenv("KF_FONTS"))];
+  for (NSURL *file in [NSFileManager.defaultManager contentsOfDirectoryAtURL:fonts includingPropertiesForKeys:nil options:0 error:NULL])
+    if ([file.pathExtension isEqualToString:@"ttf"])
+      CTFontManagerRegisterFontsForURL((__bridge CFURLRef)file, kCTFontManagerScopeProcess, NULL);
+  InspectorHost *host = [InspectorHost new];
+  KFInspectorClock *clock = [[KFInspectorClock alloc] initWithManager:host];
+  TextFontRow *row = [[TextFontRow alloc] initWithAPIManager:host clock:clock];
+  for (NSArray<NSString *> *face in @[ @[ @"Inter-Regular_SemiBold", @"Inter" ], @[ @"Montserrat-ExtraBold", @"Montserrat" ] ]) {
+    host.values[@(TextParameterFontName)] = face[0];
+    [row refreshInspectorValuesInAction:host];
+    ICFontFace *found = [ICFontCatalog.installed faceNamed:face[0]];
+    assert(found && [found.familyName isEqualToString:face[1]] && found.styleName.length);
+    assert([row.familyMenu.titleOfSelectedItem isEqualToString:face[1]]);
+  }
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
+    testBundledFacesShowByFamily();
     testRefreshShowsTheStoredFace();
     testPicksWriteOneUndoStep();
     testRefusedWritesShowTheStoredFace();

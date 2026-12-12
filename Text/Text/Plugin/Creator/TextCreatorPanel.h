@@ -14,6 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
 // The Creator's controls, top to bottom: the name, the type, each effect
 // under its switch, and the motion. Every edit goes straight into the model
 // and is reported, so the preview follows it.
+// The panel's width in points, wide enough for InspectorControls' rows to
+// keep their labels whole.
+static const CGFloat TextCreatorPanelWidth = 380;
+
 @interface TextCreatorPanel : NSView
 - (instancetype)initWithModel:(TextCreatorModel *)model;
 @property(nonatomic, copy, nullable) void (^onChange)(void);

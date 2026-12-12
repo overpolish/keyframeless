@@ -61,7 +61,7 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 
 `ICFontRow` picks a font with two pop-ups, family then face (Regular, Bold, Italic and so on), each menu item drawn in its own face. It shows and reports a face by its PostScript name in `fontName` and `onFontChange`; reading and writing the value stays with the plugin, which should skip refreshes while `interacting` is true. Changing family picks the new family's face nearest to the current one: the same slant first, then the nearest weight. A name the catalog does not hold stays on show, marked missing, so a project from another Mac keeps its font until the user picks one. Closed, each pop-up draws its title in the selected item's face at the readout size (`ICPopUpButton.readoutFont`), so the row previews the font; other pop-ups keep the inspector's readout font. The family menu is filled only when it opens, because drawing every family in its own face loads every font.
 
-`ICFontCatalog.installed` reads this Mac's fonts once per process, leaving out the system's private families. macOS leaves some installed families, such as Courier, out of every font list yet loads them by name, so the installed catalog adds a family the first time one of its faces is asked for. Tests build a catalog from their own faces.
+`ICFontCatalog.installed` reads this Mac's fonts once per process, leaving out the system's private families. macOS leaves some installed families, such as Courier, out of every font list yet loads them by name, so the installed catalog adds a family the first time one of its faces is asked for. Tests build a catalog from their own faces. A face a plug-in registered for its own process, such as a variable font's named instance, joins its family even when the system already lists that family without it.
 
 ## Icon choices
 
@@ -70,6 +70,14 @@ Slider rows reserve their value area separately from the track. Changing suffix 
 ## Scroll areas
 
 `ICFadingScrollView` scrolls vertically, and its content fades out at an end that has more beyond it, as Screenwide's scroll areas do. The fade is a gradient mask on the clip view rather than a band painted over the content, so it reads the same on any background, and the overlay scroller sits outside it. `ICEdgeFadesAt` gives the fade at each end: up to `ICScrollFadeLength`, 16 points, growing with the first 16 points scrolled from that end so it arrives with the scroll, and none when everything fits. Give it a flipped document view so content starts at the top.
+
+## Cards
+
+`ICCardGrid` shows choices as cards in a grid that scrolls down and fades at its edges, sized once by the rows it shows, since a host sizes an inspector view only once. Its columns follow its width: as many as fit at `ICInspectorCardMinimumWidth`, widened so each row spans the grid exactly, with column edges rounded one by one (`ICCardColumnsForWidth`, `ICCardFrame`). An `isShown` block filters the cards, and when cards exist but none show, an `ICEmptyState` (an SF Symbol over a message) stands in their place. Each `ICCard` is a picture the consumer draws through `imageProvider`, asked again only when its size or scale changes, on a rounded card that fills its frame, with its title beneath and a ring in the host's accent inside its edge when selected.
+
+## Forms
+
+`ICTitleBar` is a row's title line: a label, an accessory such as a search field filling the space after it, and a trailing button (`buttonWithTitle:target:action:`), all centred on the line where rows centre their labels. `ICFormRow` lays a label and a control out in the inspector's columns at any width; `ICColorRow` (a swatch and a hex field, in place of a colour well whose panel a host's remote window may not show) and `ICPopUpRow` (a pop-up that shows a value its items lack as an extra item) build on it. `ICSwitchRow` heads a group of rows with the checkbox that turns it on, `ICListItemHeading` heads an item in an ordered list with buttons that move it forward or back and remove it, and `ICHeadingLabel` gives a group's heading. Sliders use `ICSliderRow`.
 
 ## Search
 
@@ -87,7 +95,7 @@ From the repository root:
 InspectorControls/Tests/run.sh
 ```
 
-The tests compile the controls with AppKit and CoreGraphics under AddressSanitizer and UndefinedBehaviorSanitizer: slider geometry, row configuration and layout, the header, value-field focus, the font row (family sorting, nearest faces across families, stored and missing faces, choices and layout), scroll fades (the fade at each end as the view scrolls, and none when the content fits), and the search field (no focus ring, accent caret and selection). Host writes, undo and refresh belong to the plugin's own tests. Check event handling and visual alignment in Motion and FCP as well.
+The tests compile the controls with AppKit and CoreGraphics under AddressSanitizer and UndefinedBehaviorSanitizer: slider geometry, row configuration and layout, the header, value-field focus, the font row (family sorting, nearest faces across families, stored and missing faces, choices and layout), scroll fades (the fade at each end as the view scrolls, and none when the content fits), the search field (no focus ring, accent caret and selection), card grids (columns spanning the width, filtering and the empty state, picks and one draw per size), and form rows (hex colours, pop-ups with any value, switches, list headings and title bars lining up). Host writes, undo and refresh belong to the plugin's own tests. Check event handling and visual alignment in Motion and FCP as well.
 
 Value fields and popup triggers accept a `contextMenuProvider` for right-click and Control-click menus. `ICAppendDefaultMenuItems` adds Set Default and Restore Factory Default actions to a consumer-owned menu. The consumer supplies the action target, context, storage, and host refresh handling.
 

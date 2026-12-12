@@ -23,6 +23,17 @@ static const CGFloat ICInspectorValueSuffixGap = 1;
 static const CGFloat ICInspectorFieldTextInset = 2; // Borderless NSTextFieldCell.
 static const CGFloat ICInspectorSliderValueSlotWidth = 70;
 static const CGFloat ICInspectorSliderValueGap = 8;
+// Space from a row's trailing controls to the inspector's edge.
+static const CGFloat ICInspectorTrailingInset = 8;
+// Cards in a grid (ICCardGrid): their narrowest width, picture height and
+// title line, the gap between them, their corner radius, and the ring that
+// marks the selected one, drawn inside the card's edge.
+static const CGFloat ICInspectorCardMinimumWidth = 96;
+static const CGFloat ICInspectorCardImageHeight = 54;
+static const CGFloat ICInspectorCardTitleHeight = 16;
+static const CGFloat ICInspectorCardGap = 6;
+static const CGFloat ICInspectorCardCornerRadius = 5;
+static const CGFloat ICInspectorCardRingWidth = 2;
 
 typedef struct {
   NSRect value;
@@ -71,6 +82,8 @@ static inline NSRect ICInspectorGutterIconFrame(NSTextField *label) {
 @property(class, nonatomic, readonly) NSColor *brandAmber;
 @property(class, nonatomic, readonly) NSColor *inactiveControlColor;
 @property(class, nonatomic, readonly) NSColor *selectionColor;
+// A card's face behind its picture.
+@property(class, nonatomic, readonly) NSColor *cardFillColor;
 @property(class, nonatomic, readonly) NSArray<NSColor *> *curveColors;
 @property(class, nonatomic, readonly) NSArray<NSColor *> *linkGroupColors;
 @property(class, nonatomic, readonly) NSColor *sliderTrackColor;

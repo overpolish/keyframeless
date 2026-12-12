@@ -23,6 +23,17 @@ static const NSInteger ICRegularWeight = 5;
 }
 @end
 
+// A face NSFontManager does not list, described from the font itself.
+static ICFontFace *ICFaceOfFont(NSFont *font, NSString *family) {
+  NSString *style = [font.fontDescriptor objectForKey:NSFontFaceAttribute] ?: font.displayName ?: font.fontName;
+  NSFontTraitMask traits = [NSFontManager.sharedFontManager traitsOfFont:font];
+  return [[ICFontFace alloc] initWithPostScriptName:font.fontName
+                                          styleName:style
+                                         familyName:family
+                                             weight:[NSFontManager.sharedFontManager weightOfFont:font]
+                                             italic:(traits & NSItalicFontMask) != 0];
+}
+
 // The faces NSFontManager lists for a family: PostScript name, style name,
 // weight and traits.
 static NSArray<ICFontFace *> *ICInstalledFaces(NSString *family) {
@@ -94,8 +105,19 @@ static NSArray<ICFontFace *> *ICInstalledFaces(NSString *family) {
   @synchronized(self) {
     ICFontFace *face = _faces[postScriptName];
     if (face || !_resolvesUnlisted || !postScriptName.length) return face;
-    NSString *family = [NSFont fontWithName:postScriptName size:NSFont.systemFontSize].familyName;
-    if (!family.length || [family hasPrefix:@"."] || _families[family]) return nil;
+    NSFont *font = [NSFont fontWithName:postScriptName size:NSFont.systemFontSize];
+    NSString *family = font.familyName;
+    if (!family.length || [family hasPrefix:@"."]) return nil;
+    // A face a plug-in registered for its process, such as a variable font's
+    // named instance, can belong to a family the system already lists without
+    // it; it joins that family rather than going missing.
+    if (_families[family]) {
+      if (![font.fontName isEqualToString:postScriptName]) return nil;
+      ICFontFace *added = ICFaceOfFont(font, family);
+      _families[family] = [_families[family] arrayByAddingObject:added];
+      _faces[postScriptName] = added;
+      return added;
+    }
     NSArray<ICFontFace *> *faces = ICInstalledFaces(family);
     if (!faces.count) return nil;
     _families[family] = faces;

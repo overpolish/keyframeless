@@ -7,7 +7,6 @@
 
 @import InspectorControls;
 
-#import "TextCreatorControls.h"
 #import "TextCreatorPanel.h"
 #import "TextPreview.h"
 
@@ -58,7 +57,7 @@ static const double TextPreviewHold = 1.2;
   _model = model;
   _text = text.length ? [text copy] : @"Text";
   _size = size > 0 ? size : 100;
-  CGFloat side = TextCreatorRowWidth + 20, previewWidth = NSWidth(frame) - side - 32;
+  CGFloat side = TextCreatorPanelWidth + 20, previewWidth = NSWidth(frame) - side - 32;
   _preview = [[TextCreatorPreview alloc]
       initWithFrame:NSMakeRect(16, NSHeight(frame) - 16 - previewWidth * 9 / 16, previewWidth, previewWidth * 9 / 16)];
   _preview.wantsLayer = YES;

@@ -30,6 +30,7 @@
 }
 + (NSColor *)inactiveControlColor { return [self.labelColor colorWithAlphaComponent:0.55]; }
 + (NSColor *)selectionColor { return [self.accentMatchingHost colorWithAlphaComponent:0.3]; }
++ (NSColor *)cardFillColor { return [NSColor colorWithWhite:0.32 alpha:1]; }
 + (NSArray<NSColor *> *)curveColors {
   static NSArray<NSColor *> *colors;
   static dispatch_once_t once;
