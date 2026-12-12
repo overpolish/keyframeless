@@ -21,6 +21,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithDevice:(id<MTLDevice>)device library:(id<MTLLibrary>)library;
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic, readonly) id<MTLCommandQueue> queue;
+// One of a few queues, taken in turn, for work a host may ask for on several
+// threads at once: renders that each wait for their own GPU work then run side
+// by side rather than queueing behind one another on one queue, as Apple's
+// FxPlug template takes a queue per render from a cache.
+- (id<MTLCommandQueue>)nextQueue;
 // A pipeline from the library. Packages ship their shaders as source the
 // plugin includes, so everything compiles into the plugin's one library.
 // Fragments are written as they are, replacing what the target held.

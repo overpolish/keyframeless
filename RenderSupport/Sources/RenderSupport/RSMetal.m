@@ -7,6 +7,8 @@
 
 // How much memory textures waiting to be handed out again may take.
 static const NSUInteger RSPoolBudget = 256u << 20;
+// How many queues renders take in turn.
+static const NSUInteger RSQueueCount = 8;
 
 @implementation RSMetal {
   id<MTLLibrary> _library;
@@ -15,6 +17,8 @@ static const NSUInteger RSPoolBudget = 256u << 20;
   // Scratch textures waiting, by format and size, and the memory they take.
   NSMutableDictionary<NSString *, NSMutableArray<id<MTLTexture>> *> *_pool;
   NSUInteger _pooledBytes;
+  NSArray<id<MTLCommandQueue>> *_queues;
+  NSUInteger _nextQueue;
 }
 
 + (instancetype)metalForRegistryID:(uint64_t)registryID {
@@ -99,6 +103,21 @@ static const NSUInteger RSPoolBudget = 256u << 20;
     kernel = code ? [_device newComputePipelineStateWithFunction:code error:NULL] : nil;
     if (kernel) _kernels[function] = kernel;
     return kernel;
+  }
+}
+
+- (id<MTLCommandQueue>)nextQueue {
+  @synchronized(self) {
+    if (!_queues) {
+      NSMutableArray<id<MTLCommandQueue>> *queues = [NSMutableArray arrayWithObject:_queue];
+      while (queues.count < RSQueueCount) {
+        id<MTLCommandQueue> queue = [_device newCommandQueue];
+        if (!queue) break;
+        [queues addObject:queue];
+      }
+      _queues = queues;
+    }
+    return _queues[_nextQueue++ % _queues.count];
   }
 }
 

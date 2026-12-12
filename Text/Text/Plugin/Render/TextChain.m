@@ -80,7 +80,7 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
 
 BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
                      NSError **error) {
-  id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
+  id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
   if (!commands || frame.width <= 0 || frame.height <= 0) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;

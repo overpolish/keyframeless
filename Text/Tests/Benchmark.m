@@ -80,6 +80,28 @@ int main(void) {
       printf("%-12s %9.2f %9.2f %9.2f %9.0f %+10.1f\n", textTemplate.identifier.UTF8String, pose, render, longest * 1000,
              1000 / (pose + render), FootprintMB() - before);
     }
+    // Twenty titles at once, a different template each, rendered on threads
+    // side by side as Final Cut Pro calls the render, over a second of 60 fps
+    // frames: how many titles a second the render keeps up with.
+    if (!chosen) {
+      enum { Titles = 20, Frames = 60 };
+      NSArray<TextTemplate *> *bundled = [templates subarrayWithRange:NSMakeRange(2, templates.count - 2)];
+      NSMutableArray<id<MTLTexture>> *outputs = [NSMutableArray array];
+      for (int i = 0; i < Titles; ++i) [outputs addObject:[metal.device newTextureWithDescriptor:descriptor]];
+      double started = Now();
+      for (int frame = 0; frame < Frames; ++frame) {
+        dispatch_apply(Titles, DISPATCH_APPLY_AUTO, ^(size_t title) {
+          @autoreleasepool {
+            TextTemplate *textTemplate = bundled[title % bundled.count];
+            TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, 1.5 + frame / 60.0) frame:Frame4K];
+            TextRenderScene(scene, Frame4K, whole, whole, metal, outputs[title], NULL);
+          }
+        });
+      }
+      double took = Now() - started;
+      printf("\n%d titles at once: %.0f titles/s, %.1f fps for all %d (60 needs %d titles/s)\n", Titles,
+             Titles * Frames / took, Frames / took, Titles, Titles * 60);
+    }
   }
   return 0;
 }
