@@ -16,15 +16,15 @@
         }
       },
       {
+        "shader": "face"
+      },
+      {
         "shader": "pill",
         "values": {
           "uColor": "#ffd60a",
           "uPadding": 0.12,
           "uRadius": 0.25
         }
-      },
-      {
-        "shader": "face"
       }
     ],
     "motion": {

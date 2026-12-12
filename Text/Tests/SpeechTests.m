@@ -63,8 +63,9 @@ static void testSpeechStopsWhereTheOutMotionStarts(void) {
   assert(SpeechScene(@"one two three", @"{}", (TextTiming){1.1, 4, Both}).said.word == NSNotFound);
 }
 
-// A pill sits behind the said word, padded past it, and slides from the word
-// before; the word on it takes black, which reads on yellow.
+// A pill sits over the said word, padded past it, and slides from the word
+// before; the type it covers takes black, which reads on yellow, and type it
+// has not reached yet keeps the face's colour.
 static void testPillsSlideToTheSaidWord(void) {
   NSString *pill = @"{\"layers\": [{\"shader\": \"pill\", \"values\": {\"uPadding\": 0.1}}]}";
   TextScene *scene = SpeechScene(@"one two three", pill, (TextTiming){1.5, 3, Both});
@@ -74,11 +75,16 @@ static void testPillsSlideToTheSaidWord(void) {
   TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1 + TextSaidSlide / 2, 3, Both});
   CGRect moving = InkRect(sliding);
   assert(CGRectGetMinX(moving) > CGRectGetMinX(words[0].bounds) && CGRectGetMinX(moving) < CGRectGetMinX(box) - 5);
-  NSString *onPill = @"{\"layers\": [{\"shader\": \"pill\"}, {\"shader\": \"face\"}]}";
+  NSString *onPill = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\"}]}";
   TextScene *both = SpeechScene(@"one two three", onPill, (TextTiming){1.5, 3, Both});
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   simd_float4 said = SolidColour(both, plain, word), other = SolidColour(both, plain, words[2].bounds);
   assert(Near(said.x, 0, 0.01) && Near(said.w, 1, 0.01) && Near(other.x, 1, 0.01));
+  TextTiming halfway = {1 + TextSaidSlide / 2, 3, Both};
+  CGFloat reach = CGRectGetMaxX(InkRect(SpeechScene(@"one two three", pill, halfway))) + 3;
+  assert(reach < CGRectGetMaxX(word) - 6);
+  CGRect ahead = CGRectMake(reach, CGRectGetMinY(word), CGRectGetMaxX(word) - reach, CGRectGetHeight(word));
+  assert(Near(SolidColour(SpeechScene(@"one two three", onPill, halfway), plain, ahead).x, 1, 0.01));
 }
 
 // An underline runs under the said word at its distance below the baseline,

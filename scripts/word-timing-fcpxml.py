@@ -6,8 +6,8 @@
 One Text title per template, back to back in a 1080p project, each with a
 sentence and the Word parameter keyframed with when each word is said. The
 value counts the words: 0 at the clip's start, each word's number from 1 as
-it starts, and one past the last word once the marks clear. Import it into Final Cut Pro with Text's Motion
-template installed (scripts/motion-template.py install Text).
+it starts, and one past the last word once the marks clear. Import it into
+Final Cut Pro with Text's Motion template installed (scripts/motion-template.py install Text).
 
     scripts/word-timing-fcpxml.py [--out FILE] [--text TEXT] [--times SECONDS,...]
                                   [--templates ID,...]
@@ -15,6 +15,7 @@ template installed (scripts/motion-template.py install Text).
 
 import argparse
 import json
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
@@ -30,7 +31,11 @@ PARAMETERS = {"Text": 1, "Size": 4, "Color": 5, "Font Name": 7, "Look": 15, "Tem
 # parameters.
 STYLE_ONLY = {"font", "textColor", "alignment", "anchor", "lineSpacing", "tracking"}
 CLIP_SECONDS = 6
+# Every title starts its own media at an hour, and its keyframes are at
+# seconds from the clip's start on the title's own timeline, which Final Cut
+# Pro stretches over the clip; times are whole frames of the 60 fps project.
 START = 3600
+FPS = 60
 
 TEXT = "Every word lights up right as it is said"
 # Uneven on purpose, with a pause in the middle, so even pacing would not match.
@@ -39,8 +44,15 @@ DEFAULT_TEMPLATES = "highlight,karaoke,underline,glow,punch,stagger,flip"
 
 
 def time(seconds):
-    """An FCPXML time, as a fraction of 6000ths of a second."""
-    return f"{round(seconds * 6000)}/6000s"
+    """An FCPXML time on a whole frame, in 6000ths of a second."""
+    return f"{round(seconds * FPS) * (6000 // FPS)}/6000s"
+
+
+def template_seconds():
+    """How long the Motion title's own timeline runs, from its scene settings."""
+    scene = ElementTree.parse(ROOT / "Text/Template/title.moti").find(".//scene/sceneSettings")
+    rate = float(scene.findtext("frameRate")) * (1000 / 1001 if scene.findtext("NTSC") == "1" else 1)
+    return float(scene.findtext("duration")) / rate
 
 
 def colour(hex_value):
@@ -57,16 +69,16 @@ def param(name, value):
 def title(manifest, text, times, offset):
     style = manifest.get("style", {})
     look = {key: value for key, value in style.items() if key not in STYLE_ONLY}
-    start = START + offset
     keyframes = [(0, 0)] + [(seconds, index + 1) for index, seconds in enumerate(times)]
     keyframes.append((times[-1] + 0.8, len(times) + 1))
+    stretch = template_seconds() / CLIP_SECONDS
     word = "".join(
-        f'<keyframe time="{time(start + seconds)}" value="{number}" interp="linear" curve="linear"/>'
+        f'<keyframe time="{time(seconds * stretch)}" value="{number}" interp="linear" curve="linear"/>'
         for seconds, number in keyframes
     )
     return (
-        f'<title ref="r2" lane="1" offset="{time(start)}" name={quoteattr(manifest["name"])} '
-        f'start="{time(start)}" duration="{time(CLIP_SECONDS)}">'
+        f'<title ref="r2" lane="1" offset="{time(START + offset)}" name={quoteattr(manifest["name"])} '
+        f'start="{time(START)}" duration="{time(CLIP_SECONDS)}">'
         + param("Text", text)
         + param("Font Name", style.get("font", "HelveticaNeue"))
         + param("Color", colour(style.get("textColor", "#ffffff")))

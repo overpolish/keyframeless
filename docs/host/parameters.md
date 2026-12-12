@@ -61,10 +61,12 @@ A custom parameter's value is decoded with secure coding through `classesForCust
 
 Verified: MagicMove's plugin and on-screen control share one class table for this reason (`MagicMove/MagicMove/Plugin/Core/Plugin.m` on the `magicmove-next` branch). Host versions were not recorded.
 
-## Reading a parameter's keyframes
+## Keyframes on a title's plugin parameters
 
-`FxKeyframeAPI_v3` lists a parameter's keyframes by index, each with its time and segment style but no value.
+Final Cut Pro stretches a Motion title's timeline over the clip, and keyframes on the plugin's parameters stretch with it. FCPXML writes those keyframes at seconds from the clip's start, not on the title's `start`-based media time other elements use, and FCP scales them by the clip's length over the template's (Text's title runs 150 frames at 29.97 fps, 5.005 seconds).
 
-Verified in FCP (2026-12-12, from Text's log reading a title imported from FCPXML): the API listed all ten of the Word parameter's keyframes, but on a clock of its own. The clip started at 3606.000 on the render clock while its first keyframes came back at 7929.357, 7929.776 and 7930.076, their spacing 1.2 times the 0.35 and 0.25 seconds written. Reading the parameter at those times returned 1 for each, not the keyframes' values. The API was also missing in some calls.
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12), from Text's log reading a hidden float parameter keyframed by FCPXML on titles with `start="3600s"`. Keyframes written at 0, 0.5 and 1.5 seconds were listed by `FxKeyframeAPI_v3` at 3600 + 0, 0.599 and 1.798 on a 6-second clip (6 / 5.005 = 1.199), at 3600 + 0, 0.500 and 1.499 on a 5-second clip, and at 3600 + 0, 1.199 and 3.596 on a 12-second clip. Written at 3600.5 and on, as `start`-based times, they landed an hour later. Reading the parameter with `getFloatValue:fromParameter:atTime:` at render time 3600 + r returned the value written for r divided by the same stretch: 0.834 at 0.5 seconds on the 6-second clip, where the keyframes 0 at 0 and 1 at 0.5 give 0.834 at 0.417. The keyframe API was also missing in some calls.
 
-Text therefore does not use it. It reads the Word parameter's value at times on the render's own clock, which `getFloatValue:fromParameter:atTime:` answers correctly, and has the value count the words so that rounding it down gives the word being said and halving the stretch before now finds when a word started (`Text/Text/Plugin/Core/TextState.m`). Unverified: that this reads the imported timings correctly in FCP.
+FCPXML also rejects a time that is not on a whole frame of the project ("The item is not on an edit frame boundary"), so every offset, duration and keyframe time is rounded to the frame rate.
+
+Reading past the clip's end returns the value at its end, so a plugin cannot undo the stretch by reading later: on a 6-second clip, words written after 5.005 seconds were never reached. Text reads the Word parameter at the frame's own time, as keyframes set in FCP's inspector expect, and `scripts/word-timing-fcpxml.py` writes a word said t seconds in at t × template length / clip length, inside the template's timeline (`Text/Text/Plugin/Core/TextState.m`). Steno's caption titles used the same clip-relative times on parameters their Motion templates published.

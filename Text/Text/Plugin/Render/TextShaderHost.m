@@ -125,19 +125,20 @@ static TextColour TextInkOn(simd_float4 colour) {
   return light ? (TextColour){0, 0, 0, 1} : (TextColour){1, 1, 1, 1};
 }
 
-// The said word's own colour: the look's, or failing that type that reads on
-// the frontmost pill. NO when the said word keeps the face's colours.
+// The said word's colour: the look's, or failing that type that reads on the
+// frontmost pill. A pill inks the type it covers itself, so the face colours
+// the said word apart (the result) only when no pill does, or the whole word
+// would turn while the pill is still sliding onto it.
 static BOOL TextSaidColour(TextLook *look, TextColour *colour) {
-  if (look.words.coloured) {
-    *colour = look.words.colour;
-    return YES;
-  }
+  TextLayer *pill = nil;
   for (TextLayer *layer in look.layers.reverseObjectEnumerator)
     if ([layer.shader isEqualToString:@"pill"]) {
-      *colour = TextInkOn([layer valueNamed:@"uColor" fallback:(simd_float4){1, 0.839f, 0.039f, 1}]);
-      return YES;
+      pill = layer;
+      break;
     }
-  return NO;
+  if (look.words.coloured) *colour = look.words.colour;
+  else if (pill) *colour = TextInkOn([pill valueNamed:@"uColor" fallback:(simd_float4){1, 0.839f, 0.039f, 1}]);
+  return look.words.coloured && !pill;
 }
 
 void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement placement) {

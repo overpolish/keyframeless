@@ -43,9 +43,10 @@ static NSUInteger TextWordCount(NSString *markup) {
   return count;
 }
 
-// The Word parameter's keyframes are read through its value at times on the
-// render's own clock, because FCP lists keyframe times on another, scaled
-// clock (docs/host/parameters.md).
+// The Word parameter is read at the frame's own time, where keyframes set in
+// Final Cut Pro sit. FCPXML that writes them scales its times to the title's
+// timeline, which FCP stretches over the clip (docs/host/parameters.md); a
+// reading past the clip's end would only find the value there.
 static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime time, NSUInteger count, TextLook *look) {
   id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   id<FxTimingAPI_v4> timing = [apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];

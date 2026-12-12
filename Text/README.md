@@ -23,7 +23,7 @@ Everything else is hidden and set by a template, the Creator or the on-screen co
 - **Position**: the box's anchor point, as a point parameter.
 - **Look**: the rest of the style as JSON: capitals, accent, arrangement, words, the layer stack with each layer's shader and values, and motion (`Plugin/Look/TextLookJSON.h`). A clip keeps its look whole, so it renders the same wherever its template went. FCPXML imports it but, as with Text, does not export it.
 - **Template**: the number of the template the clip came from, 0 for a style made in the Creator and not saved. It is a number so FCPXML export keeps it.
-- **Word**: when each word is said, as keyframes FCPXML sets from a transcript's timings. The value counts the words said: below 1 before the first, each word's number from 1 as it starts, and one past the last word once the marks clear, so it only ever rises. The word being said is the value rounded down, read on the render's clock, so any interpolation that does not overshoot works. With no keyframes the words are paced evenly.
+- **Word**: when each word is said, as keyframes FCPXML sets from a transcript's timings. The value counts the words said: below 1 before the first, each word's number from 1 as it starts, and one past the last word once the marks clear, so it only ever rises. The word being said is the value rounded down, so any interpolation that does not overshoot works. Text reads it at the frame's time, like any parameter. FCPXML writes keyframe times from the clip's start on the title's own timeline, which Final Cut Pro stretches from the template's 5.005 seconds to the clip's length, so a word said t seconds in is written at t × 5.005 / clip length. With no keyframes the words are paced evenly.
 
 A new clip takes the first bundled template's style.
 
@@ -81,7 +81,7 @@ The generated title pins the plugin node's ID, so FCPXML reaches each parameter 
 
 ## Word timings
 
-`scripts/word-timing-fcpxml.py` writes `scripts/word-timing.fcpxml`, one Text title per template that marks the said word, back to back, each with a sentence and the Word parameter keyframed with uneven word timings and a pause in the middle, counting from 0 at the clip's start to one past the last word. Import it into Final Cut Pro with the Motion template installed. `--text`, `--times` (seconds into the clip at which each word starts) and `--templates` (identifiers) change what it writes.
+`scripts/word-timing-fcpxml.py` writes `scripts/word-timing.fcpxml`, one Text title per template that marks the said word, back to back, each with a sentence and the Word parameter keyframed with uneven word timings and a pause in the middle, counting from 0 at the clip's start to one past the last word, with every time on a whole frame and the keyframes at seconds from the clip's start. Import it into Final Cut Pro with the Motion template installed. `--text`, `--times` (seconds into the clip at which each word starts) and `--templates` (identifiers) change what it writes.
 
 ## Layout
 
