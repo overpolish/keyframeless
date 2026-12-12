@@ -196,6 +196,37 @@ static void testSavedTemplatesReload(void) {
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
 }
 
+// A template copied into the watched folder, as a restore from the Trash puts
+// one back, joins the library and is announced once things settle; taken out
+// again, it leaves.
+static void testWatchedFolderReloads(void) {
+  NSURL *user = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+  TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:nil userDirectory:user];
+  __block NSUInteger notices = 0;
+  id observer = [NSNotificationCenter.defaultCenter addObserverForName:TextTemplateLibraryDidChangeNotification
+                                                                object:library
+                                                                 queue:nil
+                                                            usingBlock:^(NSNotification *__unused note) {
+                                                              ++notices;
+                                                            }];
+  [library watchSavedTemplates];
+  BOOL (^waitFor)(NSUInteger) = ^BOOL(NSUInteger wanted) {
+    for (int i = 0; i < 100 && notices < wanted; ++i) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    return notices == wanted;
+  };
+  // The watch makes the folder; give it a moment to start before writing.
+  for (int i = 0; i < 40 && ![NSFileManager.defaultManager fileExistsAtPath:user.path]; ++i) usleep(25000);
+  usleep(100000);
+  NSData *manifest = [NSJSONSerialization dataWithJSONObject:@{@"id" : @"back", @"number" : @5150, @"name" : @"Back"} options:0 error:NULL];
+  NSURL *file = [user URLByAppendingPathComponent:@"back.kftemplate"];
+  assert([manifest writeToURL:file atomically:YES]);
+  assert(waitFor(1) && [library templateWithNumber:5150] && [library canDeleteTemplate:[library templateWithNumber:5150]]);
+  [NSFileManager.defaultManager removeItemAtURL:file error:NULL];
+  assert(waitFor(2) && ![library templateWithNumber:5150]);
+  [NSNotificationCenter.defaultCenter removeObserver:observer];
+  [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
+}
+
 static TextTemplate *plainTemplate(void) {
   return [TextTemplate templateWithManifest:@{@"id" : @"plain", @"number" : @9, @"name" : @"Plain"}];
 }
@@ -236,6 +267,7 @@ int main(void) {
     testManifestsOverTheBase();
     testBundledTemplates();
     testSavedTemplatesReload();
+    testWatchedFolderReloads();
     testCreatorModelRoundTrip();
   }
   puts("LookTests passed");

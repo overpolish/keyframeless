@@ -5,7 +5,13 @@
 
 #import "TextTemplate.h"
 
+#import <fcntl.h>
+#import <unistd.h>
+
 static NSString *const TextTemplateExtension = @"kftemplate";
+// How long the user directory has to stay still before it is read again, so
+// a Finder copy or a restore from the Trash reloads once.
+static const double TextTemplateSettleSeconds = 0.25;
 
 NSNotificationName const TextTemplateLibraryDidChangeNotification = @"TextTemplateLibraryDidChange";
 
@@ -14,6 +20,11 @@ NSNotificationName const TextTemplateLibraryDidChangeNotification = @"TextTempla
   NSArray<TextTemplate *> *_templates;
   // Each saved template's file, as read on the last reload.
   NSMapTable<TextTemplate *, NSURL *> *_savedFiles;
+  // The user directory's watch and the queue it reports on. `_changes`
+  // counts reports so only the last of a burst reloads.
+  dispatch_queue_t _watchQueue;
+  dispatch_source_t _watch;
+  NSUInteger _changes;
 }
 
 - (instancetype)initWithBundledDirectory:(NSURL *)bundled userDirectory:(NSURL *)user {
@@ -126,6 +137,59 @@ static NSArray<TextTemplate *> *TextTemplatesIn(NSURL *directory, NSMapTable<Tex
   [self reload];
   [NSNotificationCenter.defaultCenter postNotificationName:TextTemplateLibraryDidChangeNotification object:self];
   return trashed ?: file;
+}
+
+- (void)watchSavedTemplates {
+  if (!_user) return;
+  @synchronized(self) {
+    if (_watchQueue) return;
+    _watchQueue = dispatch_queue_create("Text template folder", DISPATCH_QUEUE_SERIAL);
+  }
+  dispatch_async(_watchQueue, ^{
+    [self startWatching];
+  });
+}
+
+// Runs on the watch queue. The directory may itself be removed or renamed,
+// so then the watch is made again on a fresh one.
+- (void)startWatching {
+  [NSFileManager.defaultManager createDirectoryAtURL:_user withIntermediateDirectories:YES attributes:nil error:NULL];
+  int folder = open(_user.fileSystemRepresentation, O_EVTONLY);
+  if (folder < 0) return;
+  dispatch_source_t watch = dispatch_source_create(
+      DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)folder,
+      DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE, _watchQueue);
+  __weak TextTemplateLibrary *weakSelf = self;
+  dispatch_source_set_event_handler(watch, ^{
+    TextTemplateLibrary *library = weakSelf;
+    if (!library) return;
+    BOOL gone = dispatch_source_get_data(watch) & (DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_REVOKE);
+    if (gone) {
+      dispatch_source_cancel(watch);
+      [library startWatching];
+    }
+    [library folderChanged];
+  });
+  dispatch_source_set_cancel_handler(watch, ^{
+    close(folder);
+  });
+  _watch = watch;
+  dispatch_resume(watch);
+}
+
+- (void)folderChanged {
+  NSUInteger change = ++_changes;
+  __weak TextTemplateLibrary *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(TextTemplateSettleSeconds * NSEC_PER_SEC)), _watchQueue, ^{
+    TextTemplateLibrary *library = weakSelf;
+    if (!library || change != library->_changes) return;
+    NSArray *before = [library.templates valueForKey:@"manifest"];
+    [library reload];
+    if ([before isEqual:[library.templates valueForKey:@"manifest"]]) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [NSNotificationCenter.defaultCenter postNotificationName:TextTemplateLibraryDidChangeNotification object:library];
+    });
+  });
 }
 
 @end

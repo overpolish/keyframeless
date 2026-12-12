@@ -63,8 +63,8 @@ BOOL TextTemplateMatches(TextTemplate *textTemplate, NSString *query);
 // the plain look.
 NSDictionary<NSString *, id> *TextTemplateBaseStyle(void);
 
-// Posted on the library after a template is saved or deleted, so galleries
-// redraw.
+// Posted on the library, on the main queue when the folder watch finds the
+// change, after a template is saved or deleted, so galleries redraw.
 extern NSNotificationName const TextTemplateLibraryDidChangeNotification;
 
 // Where templates come from: the ones bundled with the plugin, then the ones
@@ -90,6 +90,12 @@ extern NSNotificationName const TextTemplateLibraryDidChangeNotification;
 // not. Clips styled from it keep their look, which each holds in its own Look
 // parameter.
 - (nullable NSURL *)deleteTemplate:(TextTemplate *)textTemplate error:(NSError **)error;
+// Watches the user directory, creating it if need be, so templates that
+// arrive or leave by other means, restored from the Trash, copied in, or
+// saved from another clip's window, reload without a button. A burst of
+// changes reloads once it settles, and the change notification is posted
+// only when the templates differ. Calling it again does nothing.
+- (void)watchSavedTemplates;
 @end
 
 NS_ASSUME_NONNULL_END

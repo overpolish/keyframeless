@@ -63,6 +63,7 @@ static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = 
     return TextTemplateMatches(card.representedObject, search.stringValue ?: @"");
   };
   [self addSubview:_grid];
+  [[TextTemplateLibrary shared] watchSavedTemplates];
   [self rebuildCards];
   [NSNotificationCenter.defaultCenter addObserver:self
                                          selector:@selector(libraryDidChange:)
