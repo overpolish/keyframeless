@@ -21,7 +21,7 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
 inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/ICPopUpButton.m $inspector/ICChoiceRow.m $inspector/ICInspectorHeader.m
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
-  $inspector/ICFadingScrollView.m"
+  $inspector/ICFadingScrollView.m $inspector/ICSearchField.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
   $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"

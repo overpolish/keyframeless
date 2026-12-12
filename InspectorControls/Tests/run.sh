@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -70,3 +70,12 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -framework AppKit -framework Foundation -framework QuartzCore \
   -o "$test_tmp/ScrollFadeTests"
 "$test_tmp/ScrollFadeTests"
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
+  -fsanitize=address,undefined \
+  -I "$root/InspectorControls/Sources/InspectorControls/include" \
+  "$root/InspectorControls/Tests/SearchFieldTests.m" "$test_tmp/ICSearchField.o" "$test_tmp/ICValueFieldEditor.o" \
+  "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueTextField+Scrub.o" "$test_tmp/ICValueFieldNavigation.o" \
+  "$test_tmp/ICContextMenu.o" "$test_tmp/InspectorTokens.o" \
+  -framework AppKit -framework Foundation -framework CoreGraphics \
+  -o "$test_tmp/SearchFieldTests"
+"$test_tmp/SearchFieldTests"

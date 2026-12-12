@@ -18,3 +18,4 @@
 
 #import "ICContextMenu.h"
 #import "ICFadingScrollView.h"
+#import "ICSearchField.h"

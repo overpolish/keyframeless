@@ -33,7 +33,7 @@ static const CGFloat TextRowVisibleRows = 2.5;
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
   ICFadingScrollView *_grid;
-  NSSearchField *_search;
+  ICSearchField *_search;
   NSArray<TextTemplateTile *> *_tiles;
   NSInteger _selectedNumber;
 }
@@ -71,9 +71,7 @@ static const CGFloat TextRowVisibleRows = 2.5;
   // The search shares the header line, between the label and the button, so
   // the row's height stays what the host was first told.
   CGFloat searchX = NSMaxX(title.frame) + 10;
-  _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-  _search.controlSize = NSControlSizeSmall;
-  _search.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+  _search = [[ICSearchField alloc] initWithFrame:NSZeroRect];
   [_search sizeToFit];
   _search.frame = NSMakeRect(searchX, round(middle - NSHeight(_search.frame) / 2), NSMinX(creator.frame) - 8 - searchX,
                              NSHeight(_search.frame));
