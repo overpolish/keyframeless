@@ -50,4 +50,4 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with Text's Creator: opened fro
 
 `FxDynamicParameterAPI_v3` sets a parameter's minimum, maximum and slider range after registration (`setParameter:intMinimum:maximum:sliderMinimum:sliderMaximum:`). Text's Text row uses it to run Said Word's slider from 0 to one past the text's last word whenever the word count changes, from inside the inspector clock's refresh action, leaving the parameter's own limit at 10000 so no keyframed value is clamped (`Text/Text/Plugin/Inspector/TextTextRow.m`).
 
-From the SDK: `FxDynamicParameterAPI.h`. Unverified: that FCP 13 offers the API to a custom view's refresh action and redraws the slider with the new range.
+From the SDK: `FxDynamicParameterAPI.h`. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12); typing words in the Text field moved the end of Said Word's slider in the inspector.

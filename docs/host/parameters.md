@@ -73,4 +73,4 @@ Reading past the clip's end returns the value at its end, so a plugin cannot und
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12). `scripts/word-timing-hold.fcpxml`, with times scaled this way, held the first word on a 6-second Highlight title until 4.3 seconds and then stepped through the rest, reaching the last word at 5.2 seconds.
 
-Said Word is an integer slider, so the word between two keyframes depends on how FCP fills in an integer between them. Text reads it rounded down by `getIntValue:`, which holds each word until the next keyframe if FCP steps or truncates. Unverified: whether FCP 13 steps, truncates or rounds a keyframed FxPlug integer; rounding would move each word on halfway to its keyframe.
+Said Word is an integer slider, so the word between two keyframes depends on how FCP fills in an integer between them. Text reads it rounded down by `getIntValue:`, which holds each word until the next keyframe if FCP steps or truncates. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12); with Said Word keyframed to 1 and then 3, each word held until the next keyframe rather than moving on halfway.
