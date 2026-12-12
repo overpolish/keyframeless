@@ -138,4 +138,12 @@ static CGPoint TextCentre(CGRect rect) {
   return key;
 }
 
+- (BOOL)wordsShowWhole {
+  const CGFloat *alphas = _alphas.bytes;
+  NSUInteger count = _alphas.length / sizeof(CGFloat);
+  for (NSUInteger i = 0; i < count; ++i)
+    if (alphas[i] != 1) return NO;
+  return YES;
+}
+
 @end

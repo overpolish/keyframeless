@@ -74,18 +74,22 @@ BOOL TextRasterizeInputs(TextScene *scene, CGSize frame, CGRect image, CGRect re
                   {accents, TextGlyphsAccented, TextWordPickAll},
                   {said, TextGlyphsAll, TextWordPickSaid},
                   {said, TextGlyphsAll, TextWordPickPrevious}};
-  NSMutableData *full = [NSMutableData dataWithLength:pixels], *showing = [NSMutableData dataWithLength:pixels];
+  // With every word at full opacity what shows is the whole shape, so it is
+  // drawn once rather than again at each word's opacity.
+  BOOL whole = scene.wordsShowWhole;
+  NSMutableData *full = [NSMutableData dataWithLength:pixels], *showing = whole ? nil : [NSMutableData dataWithLength:pixels];
   uint8_t *fullPlane = full.mutableBytes, *showingPlane = showing.mutableBytes;
   for (size_t channel = 0; channel < 4; ++channel) {
     if (!classes[channel].wanted) continue;
     if (!TextRasterizePlane(scene, classes[channel].which, classes[channel].pick, YES, frame, image, region, fullPlane) ||
-        !TextRasterizePlane(scene, classes[channel].which, classes[channel].pick, NO, frame, image, region, showingPlane))
+        (!whole &&
+         !TextRasterizePlane(scene, classes[channel].which, classes[channel].pick, NO, frame, image, region, showingPlane)))
       return NO;
     for (size_t i = 0; i < pixels; ++i) {
       uint8_t covered = fullPlane[i];
       if (!covered) continue;
       shape[i * 4 + channel] = covered;
-      opacity[i * 4 + channel] = (uint8_t)MIN(255, (showingPlane[i] * 255 + covered / 2) / covered);
+      opacity[i * 4 + channel] = whole ? 255 : (uint8_t)MIN(255, (showingPlane[i] * 255 + covered / 2) / covered);
     }
   }
   return YES;

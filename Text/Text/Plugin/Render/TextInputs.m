@@ -10,9 +10,10 @@
 #import "TextChain.h"
 #import "TextRaster.h"
 
-// How much memory kept inputs may take: twenty titles of caption size at 4K, a
-// busy frame, fit.
-static const NSUInteger TextInputsBudget = 256u << 20;
+// How much memory kept inputs may take while titles play: a frame of many
+// large titles at 4K fits, and it all goes once nothing has drawn for a few
+// seconds. Less, and a busy frame draws every title fresh again.
+static const NSUInteger TextInputsBudget = 512u << 20;
 // How long nothing has to be drawn before kept inputs and scratch textures go,
 // and how often that is checked.
 static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;

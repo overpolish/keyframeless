@@ -167,20 +167,39 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   return self;
 }
 
+// Laying text out takes Core Text a good part of a frame's work, and a title's
+// layout stays the same from frame to frame while only its motion changes,
+// so layouts are kept by everything they are made from.
+static NSCache<NSString *, TextLayout *> *TextLayoutsKept(void) {
+  static NSCache *kept;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    kept = [[NSCache alloc] init];
+    kept.countLimit = 256;
+  });
+  return kept;
+}
+
 - (TextLayout *)layoutForFrame:(CGSize)frame {
   TextAccent *accent = self.look.accent;
-  TextAccentSpans *spans = accent && self.markup.accentRanges.count
-                               ? [[TextAccentSpans alloc] initWithRanges:self.markup.accentRanges
-                                                                fontName:accent.fontName
-                                                                   scale:accent.scale]
-                               : nil;
+  NSArray<NSValue *> *ranges = accent ? self.markup.accentRanges : @[];
   CGFloat step = self.look.arrangement == TextArrangementStaircase ? self.look.step : 0;
-  return [TextLayout layoutWithText:self.displayText
-                              style:self.style
-                              frame:frame
-                          placement:self.placement
-                            accents:spans
-                               step:step];
+  TextStyle *style = self.style;
+  TextPlacement placement = self.placement;
+  NSString *key = [NSString stringWithFormat:@"%@\x1f%@\x1f%@ %g\x1f%@ %g %g %g\x1f%g %g %g %d %d\x1f%g\x1f%g %g",
+                                             self.displayText, [ranges componentsJoinedByString:@","], accent.fontName ?: @"",
+                                             accent.scale, style.fontName, style.size, style.lineSpacing, style.tracking,
+                                             placement.position.x, placement.position.y, placement.width,
+                                             (int)placement.alignment, (int)placement.anchor, step, frame.width, frame.height];
+  TextLayout *layout = [TextLayoutsKept() objectForKey:key];
+  if (layout) return layout;
+  TextAccentSpans *spans = ranges.count ? [[TextAccentSpans alloc] initWithRanges:ranges
+                                                                         fontName:accent.fontName
+                                                                            scale:accent.scale]
+                                        : nil;
+  layout = [TextLayout layoutWithText:self.displayText style:style frame:frame placement:placement accents:spans step:step];
+  if (layout) [TextLayoutsKept() setObject:layout forKey:key];
+  return layout;
 }
 
 - (NSData *)data {

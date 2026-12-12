@@ -51,6 +51,9 @@ typedef struct {
 @property(nonatomic, readonly) CGRect glyphBounds;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
+// Whether every word shows at full opacity, so what shows of the glyphs is
+// their whole shape.
+@property(nonatomic, readonly) BOOL wordsShowWhole;
 // Draws the `which` glyphs of the `pick` words into `context`, whose
 // transform maps frame space to its pixels, in its current text drawing mode:
 // each word in its pose and at its opacity, or with `shape` at full strength,
