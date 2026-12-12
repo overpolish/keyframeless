@@ -69,8 +69,10 @@ static NSString *const TextTileSample = @"Title";
   return _image;
 }
 
+// The card fills the tile, so its edges line up with what sits beside the
+// gallery; the ring is drawn inside the card's edge rather than outside it.
 - (void)drawRect:(NSRect)dirtyRect {
-  NSRect card = NSInsetRect(self.card, 1.5, 1.5);
+  NSRect card = self.card;
   NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:card xRadius:5 yRadius:5];
   [[NSColor colorWithWhite:0.32 alpha:1] setFill];
   [shape fill];
@@ -82,9 +84,10 @@ static NSString *const TextTileSample = @"Title";
     [NSGraphicsContext restoreGraphicsState];
   }
   if (self.selected) {
+    NSBezierPath *ring = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(card, 1, 1) xRadius:4 yRadius:4];
     [ICInspectorTokens.accentMatchingHost setStroke];
-    shape.lineWidth = 2;
-    [shape stroke];
+    ring.lineWidth = 2;
+    [ring stroke];
   }
 }
 

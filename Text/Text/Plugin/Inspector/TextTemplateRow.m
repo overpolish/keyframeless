@@ -83,8 +83,8 @@ static const CGFloat TextRowVisibleRows = 2.5;
   [self addSubview:_search];
 
   // The grid runs to the button's right edge, its tiles widening to fill it.
-  _grid = [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(ICInspectorLabelInset - 2, TextRowBottomInset / 2,
-                                                               320 - (ICInspectorLabelInset - 2) - 8, gridHeight)];
+  _grid = [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(ICInspectorLabelInset, TextRowBottomInset / 2,
+                                                               NSMaxX(creator.frame) - ICInspectorLabelInset, gridHeight)];
   _grid.autoresizingMask = NSViewWidthSizable;
   _grid.documentView = [[TextTemplateGrid alloc] initWithFrame:NSZeroRect];
   [self addSubview:_grid];
@@ -143,19 +143,22 @@ static const CGFloat TextRowVisibleRows = 2.5;
 }
 
 // The tiles that match the search, as many to a row as fit at their
-// narrowest, widened so each row spans the grid, filled from the top.
+// narrowest, widened so each row spans the grid, filled from the top. Column
+// edges are rounded one by one, so the last column ends exactly at the
+// grid's edge on whole points.
 - (void)layOutTiles {
   CGFloat width = NSWidth(_grid.contentView.bounds);
   NSUInteger columns = MAX((NSUInteger)1, (NSUInteger)floor((width + TextRowTileGap) /
                                                             (TextTemplateTileSize.width + TextRowTileGap)));
-  CGFloat tileWidth = floor((width - (columns - 1) * TextRowTileGap) / columns);
+  CGFloat pitch = (width + TextRowTileGap) / columns;
   NSString *query = _search.stringValue ?: @"";
   NSUInteger shown = 0;
   for (TextTemplateTile *tile in _tiles) {
     tile.hidden = !TextTemplateMatches(tile.textTemplate, query);
     if (tile.hidden) continue;
-    tile.frame = NSMakeRect((shown % columns) * (tileWidth + TextRowTileGap),
-                            (shown / columns) * (TextTemplateTileSize.height + TextRowTileGap), tileWidth,
+    NSUInteger column = shown % columns;
+    CGFloat left = round(column * pitch), right = round((column + 1) * pitch) - TextRowTileGap;
+    tile.frame = NSMakeRect(left, (shown / columns) * (TextTemplateTileSize.height + TextRowTileGap), right - left,
                             TextTemplateTileSize.height);
     ++shown;
   }
