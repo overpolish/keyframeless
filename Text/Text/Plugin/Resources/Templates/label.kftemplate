@@ -1,0 +1,74 @@
+{
+  "formatVersion": 1,
+  "id": "label",
+  "number": 18,
+  "name": "Label",
+  "summary": "Type on a solid rounded box in one colour, with a tail you can draw out to what it is about.",
+  "style": {
+    "font": "Inter-Regular_Bold",
+    "textColor": "#111111",
+    "layers": [
+      {
+        "shader": "label"
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [
+          {
+            "property": "scale",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.8
+              },
+              {
+                "atMs": 220,
+                "value": 1,
+                "easing": "back-out",
+                "overshoot": 2
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 80,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

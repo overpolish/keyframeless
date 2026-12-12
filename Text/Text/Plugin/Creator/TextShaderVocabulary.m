@@ -1,0 +1,75 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#import "TextShaderVocabulary.h"
+
+// Each name with what it is and what accepting it inserts.
+static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
+  return @[
+    @[ @"iResolution", @"vec3: the frame's size", @"iResolution" ], @[ @"iTime", @"float: seconds into the clip", @"iTime" ],
+    @[ @"iDuration", @"float: the clip's length", @"iDuration" ], @[ @"iEm", @"float: the type size", @"iEm" ],
+    @[ @"iOutline", @"float: the look's outline width", @"iOutline" ],
+    @[ @"iPixel", @"float: frame pixels per output pixel", @"iPixel" ],
+    @[ @"iOpacity", @"float: the whole text's opacity", @"iOpacity" ], @[ @"iBox", @"vec4: the text's box", @"iBox" ],
+    @[ @"iLineCount", @"int: how many lines", @"iLineCount" ], @[ @"iLine", @"vec4 iLine(int): a line's box", @"iLine(" ],
+    @[ @"iTextColor", @"vec4: the clip's Color", @"iTextColor" ], @[ @"iAccentColor", @"vec4: the accent's colour", @"iAccentColor" ],
+    @[ @"iSaidColor", @"vec4: the said word's colour", @"iSaidColor" ],
+    @[ @"iAccentApart", @"bool: accents take their colour", @"iAccentApart" ],
+    @[ @"iSaidApart", @"bool: the said word takes its colour", @"iSaidApart" ],
+    @[ @"iHasSaid", @"bool: a word is being said", @"iHasSaid" ], @[ @"iSaidFrom", @"vec4: the word before's box", @"iSaidFrom" ],
+    @[ @"iSaidTo", @"vec4: the said word's box", @"iSaidTo" ],
+    @[ @"iSaidLine", @"vec4: baselines and type sizes", @"iSaidLine" ], @[ @"iSaidSlide", @"float: 0 to 1", @"iSaidSlide" ],
+    @[ @"iSaidFade", @"float: 0 to 1", @"iSaidFade" ], @[ @"iSaidOpacity", @"float: the said word's opacity", @"iSaidOpacity" ],
+    @[ @"iChannel0", @"sampler2D: the layers below", @"iChannel0" ], @[ @"below", @"vec4 below(vec2 p)", @"below(" ],
+    @[ @"textMasks", @"vec4 textMasks(vec2 p): all, accent, said, before", @"textMasks(" ],
+    @[ @"textDistance", @"float textDistance(vec2 p)", @"textDistance(" ],
+    @[ @"textNearOpacity", @"float textNearOpacity(vec2 p)", @"textNearOpacity(" ],
+    @[ @"accentDistance", @"float accentDistance(vec2 p)", @"accentDistance(" ],
+    @[ @"saidDistance", @"float saidDistance(vec2 p)", @"saidDistance(" ],
+    @[ @"saidNearOpacity", @"float saidNearOpacity(vec2 p)", @"saidNearOpacity(" ],
+    @[ @"previousDistance", @"float previousDistance(vec2 p)", @"previousDistance(" ],
+    @[ @"previousNearOpacity", @"float previousNearOpacity(vec2 p)", @"previousNearOpacity(" ],
+    @[ @"wholeRest", @"vec2 wholeRest(vec2 p)", @"wholeRest(" ], @[ @"saidRest", @"vec2 saidRest(vec2 p)", @"saidRest(" ],
+    @[ @"over", @"vec4 over(vec4 top, vec4 under)", @"over(" ],
+    @[ @"premultiplied", @"vec4 premultiplied(vec4 c)", @"premultiplied(" ], @[ @"edge", @"float edge(float d)", @"edge(" ],
+    @[ @"boxDistance", @"float boxDistance(vec2 p, vec4 box, float radius)", @"boxDistance(" ],
+    @[ @"grow", @"vec4 grow(vec4 box, float by)", @"grow(" ]
+  ];
+}
+
+NSSet<NSString *> *TextShaderNames(void) {
+  NSMutableSet<NSString *> *names = [NSMutableSet set];
+  for (NSArray<NSString *> *entry in TextShaderEntries()) [names addObject:entry[0]];
+  return names;
+}
+
+NSSet<NSString *> *TextShaderDirectiveKinds(void) {
+  return [NSSet setWithArray:@[ @"#float", @"#int", @"#bool", @"#color", @"#point", @"#title" ]];
+}
+
+NSArray<CECompletion *> *TextShaderCompletions(void) {
+  static NSArray<CECompletion *> *completions;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSMutableArray<CECompletion *> *all = [NSMutableArray array];
+    for (NSArray<NSString *> *entry in TextShaderEntries())
+      [all addObject:[[CECompletion alloc] initWithName:entry[0] detail:entry[1] insert:entry[2]]];
+    NSArray<NSArray<NSString *> *> *directives = @[
+      @[ @"#float", @"a slider", @"#float label=\"Amount\" min=0 max=1 default=0.5" ],
+      @[ @"#int", @"a whole-number slider", @"#int label=\"Count\" min=1 max=10 default=3" ],
+      @[ @"#bool", @"a switch", @"#bool label=\"On\" default=true" ],
+      @[ @"#color", @"a colour", @"#color label=\"Color\" default=\"#ffffff\"" ],
+      @[ @"#point", @"a handle, in ems from the box's centre", @"#point label=\"Point\" default=\"0,0\"" ],
+      @[ @"#title", @"the layer's name", @"#title \"Name\"" ]
+    ];
+    for (NSArray<NSString *> *entry in directives)
+      [all addObject:[[CECompletion alloc] initWithName:entry[0] detail:entry[1] insert:entry[2]]];
+    for (NSString *function in @[ @"mix", @"smoothstep", @"clamp", @"length", @"distance", @"normalize", @"fract", @"floor",
+                                  @"step", @"sin", @"cos", @"abs", @"min", @"max", @"pow", @"mod", @"texture", @"radians" ])
+      [all addObject:[[CECompletion alloc] initWithName:function detail:@"GLSL" insert:[function stringByAppendingString:@"("]]];
+    completions = all;
+  });
+  return completions;
+}

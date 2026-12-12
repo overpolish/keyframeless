@@ -1,0 +1,43 @@
+/*
+ * SPDX-FileCopyrightText: 2026 overpolish
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
+
+#pragma once
+
+#import <AppKit/AppKit.h>
+
+#import "CECompletion.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+// A GLSL code editor: monospaced text that scrolls rather than wraps, with
+// line numbers, syntax colouring (CEGrammar.h), a list completing the word at
+// the caret, and a bar under the text for the host's error, its line marked
+// in the text and the gutter. Nothing typed is auto-corrected. Edits are
+// reported once typing pauses.
+@interface CEEditorView : NSView
+// The text; setting it reports nothing and clears the undo history.
+@property(nonatomic, copy) NSString *text;
+// Called 0.4 seconds after the last edit with the whole text.
+@property(nonatomic, copy, nullable) void (^onChange)(NSString *text);
+// Names the host provides to the code, coloured like the source's own
+// uniforms.
+@property(nonatomic, copy) NSSet<NSString *> *names;
+// The directive kinds the host reads, which colour green; nil colours any.
+@property(nonatomic, copy, nullable) NSSet<NSString *> *directiveKinds;
+// What the completion list offers, matched against the word being typed.
+@property(nonatomic, copy) NSArray<CECompletion *> *completions;
+// Shows `message` in the error bar, naming `line` (from 1, 0 for none) and
+// marking it, or hides the bar for nil.
+- (void)showError:(nullable NSString *)message line:(NSInteger)line;
+@property(nonatomic, readonly, copy, nullable) NSString *errorMessage;
+@property(nonatomic, readonly) NSInteger errorLine;
+// The text view, for focusing and tests.
+@property(nonatomic, readonly) NSTextView *textView;
+// The completions showing for the word at the caret, empty when the list is
+// hidden.
+@property(nonatomic, readonly, copy) NSArray<CECompletion *> *shownCompletions;
+@end
+
+NS_ASSUME_NONNULL_END

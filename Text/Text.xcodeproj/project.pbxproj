@@ -22,6 +22,7 @@
 		D1000000000000000000002E /* PluginHost in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006D /* PluginHost */; };
 		D1000000000000000000002F /* inspector-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000001A /* inspector-logo.png */; };
 		D10000000000000000000032 /* ShaderSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006F /* ShaderSupport */; };
+		D10000000000000000000033 /* CodeEditor in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000035 /* CodeEditor */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +113,7 @@
 			files = (
 				D1000000000000000000002B /* RenderSupport in Frameworks */,
 				D10000000000000000000032 /* ShaderSupport in Frameworks */,
+				D10000000000000000000033 /* CodeEditor in Frameworks */,
 				D1000000000000000000002C /* OnScreenControls in Frameworks */,
 				D1000000000000000000002D /* InspectorControls in Frameworks */,
 				D1000000000000000000002E /* PluginHost in Frameworks */,
@@ -207,6 +209,7 @@
 			packageProductDependencies = (
 				D10000000000000000000066 /* RenderSupport */,
 				D1000000000000000000006F /* ShaderSupport */,
+				D10000000000000000000035 /* CodeEditor */,
 				D10000000000000000000067 /* OnScreenControls */,
 				D1000000000000000000006C /* InspectorControls */,
 				D1000000000000000000006D /* PluginHost */,
@@ -245,6 +248,7 @@
 				D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */,
 				D10000000000000000000068 /* XCLocalSwiftPackageReference "../RenderSupport" */,
 				D1000000000000000000006E /* XCLocalSwiftPackageReference "../ShaderSupport" */,
+				D10000000000000000000034 /* XCLocalSwiftPackageReference "../CodeEditor" */,
 				D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */,
 				D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */,
 				D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */,
@@ -609,6 +613,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		D10000000000000000000034 /* XCLocalSwiftPackageReference "../CodeEditor" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../CodeEditor;
+		};
 		D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../WrapperApplication;
@@ -636,6 +644,11 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		D10000000000000000000035 /* CodeEditor */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10000000000000000000034 /* XCLocalSwiftPackageReference "../CodeEditor" */;
+			productName = CodeEditor;
+		};
 		D10000000000000000000065 /* WrapperApplication */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D10000000000000000000062 /* XCLocalSwiftPackageReference "../WrapperApplication" */;

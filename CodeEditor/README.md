@@ -1,0 +1,17 @@
+# CodeEditor
+
+A GLSL code editor for a plugin's own windows, with no FxPlug code and no knowledge of what the code is for: the host supplies the names it gives the code, the directive kinds it reads, what to complete, and its errors.
+
+- `CEEditorView` is a solid dark box, whatever the window around it, holding monospaced text that scrolls sideways rather than wrapping, with line numbers beside it (`CEGutterView`). Nothing typed is auto-corrected; Tab indents by two spaces and Return keeps the line's indent (`CETextView`). Edits are reported through `onChange` once typing has paused for 0.4 seconds; setting `text` reports nothing and clears the undo history. `showError:line:` shows the host's message in a bar under the text, naming the line, since it may be scrolled out of sight, and marks it in the text and the gutter; nil hides the bar.
+- `CEGrammar` colours comments, preprocessor lines, numbers, keywords and types, function calls, the host's `names` and the source's own uniforms, and lays Mirage-style directives over the comment colour: a `// #kind` the host reads in green, and its `key=value` attributes as keys, strings and numbers.
+- `CECompletion` is one thing the completion list offers: a name the typed word is matched against, a detail shown beside it, and the text accepting it inserts. The list follows the word at the caret, a directive's leading `#` included, showing up to eight names that start with it in any case. The arrows move through it, Return or Tab inserts the pick in place of the word, Escape hides it, and a click accepts a row.
+
+The theme, grammar, gutter and set-up are adapted from the archived Keyframeless editor, trimmed to one section of GLSL.
+
+## Tests
+
+```sh
+CodeEditor/Tests/run.sh
+```
+
+Types into an editor in a window off screen: completions start with the typed word in any case and never repeat it; keywords, the host's names, the source's uniforms, function calls and known directives take their colours while an unknown directive stays a comment; the list follows the word, moves with the arrows, inserts on Return and hides on Escape; Tab and Return keep indentation; edits are reported once typing pauses and setting the text reports nothing; and the host's error marks its line until it clears.

@@ -11,7 +11,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-enum { TextOSCPartText = 1 };
+// The text's box, then each point a layer's shader declares, in stack order.
+enum { TextOSCPartText = 1, TextOSCPartFirstPoint = 2 };
 
 // Editing state. Control callbacks arrive on several threads, so every read
 // and write of it holds @synchronized(self). The host keeps a control per
@@ -32,6 +33,15 @@ enum { TextOSCPartText = 1 };
 // The pointer moved during an editing press: the caret follows it, keeping
 // the press's anchor.
 - (BOOL)extendSelection:(OSCDrag)drag atTime:(CMTime)time;
+@end
+
+// A handle for each `#point` a layer's shader declares, where the shader
+// receives it: the text box's centre plus its value in ems. Dragging one
+// writes the new value into the clip's look.
+@interface TextOSC (Points)
+- (NSUInteger)pointBoxes:(OSCBox *)boxes capacity:(NSUInteger)capacity state:(TextState *)state layout:(TextLayout *)layout;
+- (BOOL)beginPointDrag:(OSCDrag)drag state:(TextState *)state layout:(TextLayout *)layout;
+- (BOOL)continuePointDrag:(OSCDrag)drag atTime:(CMTime)time;
 @end
 
 NS_ASSUME_NONNULL_END

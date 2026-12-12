@@ -48,7 +48,12 @@ static SSDiagnostic *SSFirstError(NSString *log) {
     return [[SSDiagnostic alloc] initWithLine:0 message:trimmed.length ? trimmed : @"The shader could not be compiled."];
   }
   NSUInteger line = (NSUInteger)[[log substringWithRange:[match rangeAtIndex:1]] integerValue];
-  NSString *message = [[log substringWithRange:[match rangeAtIndex:2]]
+  // glslang names the token it stopped at, as '' when it has none to name.
+  NSString *message = [[log substringWithRange:[match rangeAtIndex:2]] stringByReplacingOccurrencesOfString:@"^'' :\\s*"
+                                                                                                withString:@""
+                                                                                                   options:NSRegularExpressionSearch
+                                                                                                     range:NSMakeRange(0, [match rangeAtIndex:2].length)];
+  message = [[message stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, message.length)]
       stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
   return [[SSDiagnostic alloc] initWithLine:line >= SSWrapperLine ? 0 : line message:message];
 }

@@ -64,6 +64,9 @@ static void testDirectiveErrorsNameTheirLine(void) {
 static void testErrorsLandOnTheAuthorsLine(void) {
   SSShader *broken = SSTranspile(@"void mainImage(out vec4 c, in vec2 p) {\n  c = vec4(1.0);\n  c.x = nope;\n}\n", TestHost());
   assert(!broken.msl && broken.error.line == 3 && [broken.error.message containsString:@"nope"]);
+  SSShader *stray = SSTranspile(@"oops\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }\n", TestHost());
+  // glslang's empty token name and doubled spaces are cleaned away.
+  assert(stray.error.line == 1 && [stray.error.message isEqualToString:@"syntax error, unexpected IDENTIFIER"]);
   SSShader *noEntry = SSTranspile(@"float f() { return 1.0; }\n", TestHost());
   assert(!noEntry.msl && noEntry.error.line == 0);
   SSShader *directive = SSTranspile(@"// #float default=x\nuniform float u;\n", TestHost());

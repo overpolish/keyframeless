@@ -65,6 +65,8 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 - (instancetype)init NS_UNAVAILABLE;
 // The face alone, standing still.
 + (instancetype)plain;
+// This look with `layers` in place of its own.
+- (instancetype)lookWithLayers:(NSArray<TextLayer *> *)layers;
 @property(nonatomic, readonly) BOOL allCaps;
 // Nil when the look sets no words apart, so a clip's choice of words shows
 // nothing and the Creator offers no accent.

@@ -46,3 +46,6 @@ A font registered with `CTFontManagerRegisterFontsForURL` at process scope in th
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11): Text's Rise template drew in Montserrat ExtraBold and Box in Instrument Serif, both registered from the plug-in's resources.
 
+## Shaders compiled while the plug-in runs
+
+Unverified. Text compiles each layer's shader from Metal source with `newLibraryWithSource:options:error:` inside its XPC service, once per source and pixel format, and keeps the pipelines per GPU. It works in a plain process on macOS 26.2 (ShaderSupport's tests); whether FCP 11 or 12's sandbox allows it in the service, and how long a first compile stalls a render there, has not been checked yet.

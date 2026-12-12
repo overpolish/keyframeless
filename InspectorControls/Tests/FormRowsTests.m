@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The form rows: colours as hex, pop-ups that show values their items lack,
-// switches, list headings, and title bars lining their parts up.
+// switches, list headings, title bars lining their parts up, and button rows.
 #import <AppKit/AppKit.h>
 #import <assert.h>
 #import <stdio.h>
 
+#import "ICButtonRow.h"
 #import "ICColorRow.h"
 #import "ICListItemHeading.h"
 #import "ICPopUpRow.h"
@@ -45,6 +46,19 @@ static void testPopUpRowsShowAnyValue(void) {
   [row.popUp selectItemWithTitle:@"None"];
   [row.popUp sendAction:row.popUp.action to:row.popUp.target];
   assert([picked isEqualToString:@"None"]);
+}
+
+// A button row presses through to its action, its button in the control
+// column.
+static void testButtonRowsPress(void) {
+  ICButtonRow *row = [[ICButtonRow alloc] initWithLabel:@"" title:@"Edit Code…"];
+  row.frame = NSMakeRect(0, 0, 360, 24);
+  __block NSUInteger presses = 0;
+  row.onPress = ^{
+    ++presses;
+  };
+  [row.button performClick:nil];
+  assert(presses == 1 && NSMinX(row.button.frame) == row.controlX);
 }
 
 // Switches report their state; list headings disable moves past the ends.
@@ -91,7 +105,8 @@ int main(void) {
     testPopUpRowsShowAnyValue();
     testSwitchesAndListHeadings();
     testTitleBarsLineUp();
+    testButtonRowsPress();
   }
-  puts("FormRowsTests: hex colours, pop-ups with any value, switches, list headings and title bars passed");
+  puts("FormRowsTests: hex colours, pop-ups with any value, switches, list headings, title bars and button rows passed");
   return 0;
 }

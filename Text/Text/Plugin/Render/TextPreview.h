@@ -29,9 +29,10 @@ void TextPreviewUseMetal(RSMetal *metal);
 // the frame and standing still, as a gallery tile shows it.
 TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat size);
 
-// `state` moved so its box sits in the middle of a picture shaped like
-// `aspect`, with `frame` set to a frame zoomed until the box, with room for
-// an outline and glow around it, fills `fill` of it, at most four times in either direction
+// `state` moved so its box, with any points its layers declare, sits in the
+// middle of a picture shaped like `aspect`, with `frame` set to a frame
+// zoomed until they, with room for an outline and glow around them, fill
+// `fill` of it, at most four times in either direction
 // from a 1080-high frame, so a short word and a stacked line both show whole.
 TextState *TextPreviewFitted(TextState *state, CGSize aspect, CGFloat fill, CGSize *frame);
 

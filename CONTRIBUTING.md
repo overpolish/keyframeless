@@ -4,7 +4,10 @@
 
 - `Text/` owns the Text generator: its parameters, layout, rendering of its content, inspector, and what its on-screen control's boxes are and what dragging them writes.
 - `ControlGeometry/` holds host-independent control geometry in plain C.
-- `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources and the pass that fills a CPU coverage mask into an output texture.
+- `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources, distance fields and copies.
+- `ShaderSupport/` turns Shadertoy-style GLSL with control directives into Metal pipelines, knowing nothing of what a host gives the shader.
+- `CodeEditor/` holds the GLSL code editor, with no FxPlug code and no plugin's vocabulary.
+- `ThirdParty/` holds glslang and SPIRV-Cross as submodules and the script that builds them.
 - `OnScreenControls/` holds the FxPlug side of on-screen controls: a base class each plugin's control subclasses, the drawing pass, shaders and look tokens.
 - `InspectorControls/` holds AppKit inspector rows and controls, with no FxPlug code.
 - `PluginHost/` holds the FxPlug side of a plugin's own inspector views: host actions, the refresh clock and parameter registration shapes.

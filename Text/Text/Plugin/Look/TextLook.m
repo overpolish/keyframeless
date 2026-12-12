@@ -81,6 +81,16 @@
                                 motion:[TextMotion still]];
 }
 
+- (instancetype)lookWithLayers:(NSArray<TextLayer *> *)layers {
+  return [[TextLook alloc] initWithAllCaps:self.allCaps
+                                    accent:self.accent
+                               arrangement:self.arrangement
+                                      step:self.step
+                                     words:self.words
+                                    layers:layers
+                                    motion:self.motion];
+}
+
 - (CGFloat)outlineWidth {
   CGFloat width = 0;
   for (TextLayer *layer in self.layers)

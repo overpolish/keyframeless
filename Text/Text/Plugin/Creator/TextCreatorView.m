@@ -3,11 +3,8 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextCreatorView.h"
+#import "TextCreatorView_Private.h"
 
-@import InspectorControls;
-
-#import "TextCreatorPanel.h"
 #import "TextPreview.h"
 
 // The preview is shaped like a 1080p frame and zoomed until the text fills
@@ -17,14 +14,6 @@
 static const CGSize TextPreviewFrame = {1920, 1080};
 static const CGFloat TextPreviewFill = 0.7;
 static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
-
-// The picture of the clip in the style being made, still or playing.
-@interface TextCreatorPreview : NSView
-@property(nonatomic, nullable) TextState *state;
-// The frame the state is shown in, smaller than a whole 1080p frame when
-// zoomed in on the text.
-@property(nonatomic) CGSize pictureFrame;
-@end
 
 @implementation TextCreatorPreview
 - (void)drawRect:(NSRect)dirtyRect {
@@ -40,17 +29,7 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 }
 @end
 
-@implementation TextCreatorView {
-  TextCreatorModel *_model;
-  NSString *_text;
-  CGFloat _size;
-  TextCreatorPreview *_preview;
-  NSButton *_play, *_apply, *_save;
-  NSTextField *_status;
-  ICFadingScrollView *_scroll;
-  NSTimer *_timer;
-  CFTimeInterval _playStart;
-}
+@implementation TextCreatorView
 
 - (instancetype)initWithModel:(TextCreatorModel *)model sampleText:(NSString *)text typeSize:(CGFloat)size {
   if (!(self = [super initWithFrame:(NSRect){NSZeroPoint, TextCreatorWindowSize}])) return nil;
@@ -74,16 +53,20 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
   _status.lineBreakMode = NSLineBreakByTruncatingTail;
   [self addSubview:_status];
 
-  TextCreatorPanel *panel = [[TextCreatorPanel alloc] initWithModel:model];
+  _panel = [[TextCreatorPanel alloc] initWithModel:model];
   __weak TextCreatorView *weakSelf = self;
-  panel.onChange = ^{
+  _panel.onChange = ^{
     [weakSelf refreshPreview];
   };
+  _panel.onEditCode = ^(TextLayer *layer) {
+    [weakSelf editLayer:layer];
+  };
   _scroll = [[ICFadingScrollView alloc] initWithFrame:NSZeroRect];
-  _scroll.documentView = panel;
+  _scroll.documentView = _panel;
   [self addSubview:_scroll];
+  [self addCodeEditor];
   [self layOut];
-  [panel scrollPoint:NSZeroPoint];
+  [_panel scrollPoint:NSZeroPoint];
   [self refreshPreview];
   return self;
 }
@@ -91,21 +74,22 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 // The host's window can be resized, and the content is pinned to it, so the
 // parts are placed again for every size: the panel at a fixed width down the
 // right, the preview filling the rest at 16:9 with Play beneath it, and the
-// status and buttons along the bottom.
+// status and buttons along the bottom. While a layer's code is open the
+// preview gives up most of the height to the editor below it.
 - (void)layOut {
   NSRect bounds = self.bounds;
   CGFloat side = TextCreatorPanelWidth + 20, margin = 16, buttonHeight = 28;
   _scroll.frame = NSMakeRect(NSWidth(bounds) - side, 0, side, NSHeight(bounds));
   CGFloat left = margin, right = NSWidth(bounds) - side - margin;
   CGFloat bottomBar = margin + buttonHeight + margin, playRow = buttonHeight + 12;
-  CGFloat width = MAX(right - left, 0);
-  CGFloat height = MIN(width * 9 / 16, MAX(NSHeight(bounds) - margin - bottomBar - playRow, 0));
-  width = height * 16 / 9;
-  _preview.frame = NSMakeRect(left, NSHeight(bounds) - margin - height, width, height);
+  CGFloat width = MAX(right - left, 0), room = MAX(NSHeight(bounds) - margin - bottomBar - playRow, 0);
+  CGFloat height = MIN(width * 9 / 16, _editing ? room * 0.4 : room);
+  _preview.frame = NSMakeRect(left, NSHeight(bounds) - margin - height, height * 16 / 9, height);
   _play.frame = NSMakeRect(left, NSMinY(_preview.frame) - playRow, 90, buttonHeight);
   _save.frame = NSMakeRect(right - 150, margin, 150, buttonHeight);
   _apply.frame = NSMakeRect(NSMinX(_save.frame) - 140, margin, 130, buttonHeight);
   _status.frame = NSMakeRect(left, margin + 4, MAX(NSMinX(_apply.frame) - left - 8, 0), 18);
+  [self layOutCodeEditorBetween:bottomBar and:NSMinY(_play.frame) - 8 left:left right:right];
 }
 
 - (void)setFrameSize:(NSSize)size {

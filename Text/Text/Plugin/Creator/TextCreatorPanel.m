@@ -31,6 +31,10 @@ static const CGFloat TextPanelSectionGap = 10;
   return self;
 }
 
+- (void)reload {
+  [self build];
+}
+
 - (void)build {
   for (NSView *row in _rows) [row removeFromSuperview];
   [_rows removeAllObjects];

@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+// The editor as someone typing meets it: colours that tell code apart, a
+// completion list that follows the word and inserts the pick, indentation
+// that keeps its place, edits reported once typing pauses, and the host's
+// error on its line.
+#import <assert.h>
+
+#import "CodeEditor.h"
+#import "CETextView.h"
+
+static CEEditorView *Editor(void) {
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
+                                                 styleMask:NSWindowStyleMaskTitled
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:YES];
+  CEEditorView *editor = [[CEEditorView alloc] initWithFrame:NSMakeRect(0, 0, 600, 400)];
+  [window.contentView addSubview:editor];
+  [window makeFirstResponder:editor.textView];
+  return editor;
+}
+
+static NSColor *ColourAt(CEEditorView *editor, NSString *word) {
+  NSRange range = [editor.text rangeOfString:word];
+  assert(range.location != NSNotFound);
+  return [editor.textView.textStorage attribute:NSForegroundColorAttributeName atIndex:range.location effectiveRange:NULL];
+}
+
+static void Settle(NSTimeInterval seconds) {
+  [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+static void Type(CEEditorView *editor, NSString *text) {
+  [editor.textView insertText:text replacementRange:editor.textView.selectedRange];
+}
+
+static void Key(CEEditorView *editor, unsigned short code) {
+  NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                windowNumber:0 context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:code];
+  [editor.textView keyDown:event];
+}
+
+// Completions start with the typed word in any case, never repeat it
+// exactly, and stop at the limit.
+static void testCompletionsMatchTheWord(void) {
+  NSArray *all = @[
+    [[CECompletion alloc] initWithName:@"iTime" detail:@"" insert:@"iTime"],
+    [[CECompletion alloc] initWithName:@"iText" detail:@"" insert:@"iText"],
+    [[CECompletion alloc] initWithName:@"mix" detail:@"" insert:@"mix("]
+  ];
+  NSArray<CECompletion *> *matches = CECompletionsMatching(all, @"IT", 8);
+  assert(matches.count == 2 && [matches[0].name isEqualToString:@"iTime"]);
+  assert(CECompletionsMatching(all, @"iTime", 8).count == 0 && CECompletionsMatching(all, @"i", 1).count == 1);
+  assert(CECompletionsMatching(all, @"", 8).count == 0);
+}
+
+// Keywords, the host's names, the source's own uniforms, function calls and
+// known directives each take their colour; an unknown directive stays a
+// comment.
+static void testColoursTellCodeApart(void) {
+  CEEditorView *editor = Editor();
+  editor.names = [NSSet setWithObject:@"iTime"];
+  editor.directiveKinds = [NSSet setWithObject:@"#float"];
+  editor.text = @"// #float label=\"Amount\" max=2\nuniform float uAmount;\n// #nope\nvoid f() { mix(iTime, uAmount, 0.5); }\n";
+  Settle(0.05);
+  assert([ColourAt(editor, @"void") isEqual:CEKeyword()] && [ColourAt(editor, @"iTime") isEqual:CEName()]);
+  assert([ColourAt(editor, @"uAmount;") isEqual:CEName()] && [ColourAt(editor, @"mix") isEqual:CEFunction()]);
+  assert([ColourAt(editor, @"#float") isEqual:CEDirective()] && [ColourAt(editor, @"#nope") isEqual:CEComment()]);
+  assert([ColourAt(editor, @"\"Amount\"") isEqual:CEString()] && [ColourAt(editor, @"2\n") isEqual:CENumber()]);
+}
+
+// Typing shows the completions for the word; the arrows move through them,
+// Return inserts the pick in place of the word, and Escape hides the list.
+static void testCompletingTheWord(void) {
+  CEEditorView *editor = Editor();
+  editor.completions = @[
+    [[CECompletion alloc] initWithName:@"textMasks" detail:@"(p)" insert:@"textMasks("],
+    [[CECompletion alloc] initWithName:@"textDistance" detail:@"(p)" insert:@"textDistance("]
+  ];
+  Type(editor, @"float d = tex");
+  assert(editor.shownCompletions.count == 2);
+  Key(editor, 125);
+  Key(editor, 36);
+  assert([editor.text isEqualToString:@"float d = textDistance("] && !editor.shownCompletions.count);
+  Type(editor, @" text");
+  assert(editor.shownCompletions.count == 2);
+  Key(editor, 53);
+  assert(!editor.shownCompletions.count && [editor.text hasSuffix:@" text"]);
+}
+
+// Tab indents by two spaces and a new line keeps the indent of the one it
+// breaks.
+static void testIndentKeepsItsPlace(void) {
+  CEEditorView *editor = Editor();
+  [editor.textView insertTab:nil];
+  Type(editor, @"a;");
+  [editor.textView insertNewline:nil];
+  Type(editor, @"b;");
+  assert([editor.text isEqualToString:@"  a;\n  b;"]);
+}
+
+// Edits are reported once typing pauses, setting the text reports nothing,
+// and the host's error marks its line until it clears.
+static void testEditsAndErrors(void) {
+  CEEditorView *editor = Editor();
+  __block NSUInteger reports = 0;
+  __block NSString *reported = nil;
+  editor.onChange = ^(NSString *text) {
+    ++reports;
+    reported = text;
+  };
+  editor.text = @"one\ntwo\n";
+  Settle(0.6);
+  assert(reports == 0);
+  Type(editor, @"x");
+  Type(editor, @"y");
+  Settle(0.1);
+  assert(reports == 0);
+  Settle(0.6);
+  assert(reports == 1 && [reported hasPrefix:@"xy"]);
+  [editor showError:@"'two' : undeclared identifier" line:2];
+  NSUInteger two = [editor.text rangeOfString:@"two"].location;
+  assert(editor.errorLine == 2 &&
+         [editor.textView.textStorage attribute:NSBackgroundColorAttributeName atIndex:two effectiveRange:NULL]);
+  [editor showError:nil line:2];
+  assert(editor.errorLine == 0 && !editor.errorMessage &&
+         ![editor.textView.textStorage attribute:NSBackgroundColorAttributeName atIndex:two effectiveRange:NULL]);
+}
+
+int main(void) {
+  @autoreleasepool {
+    [NSApplication sharedApplication];
+    testCompletionsMatchTheWord();
+    testColoursTellCodeApart();
+    testCompletingTheWord();
+    testIndentKeepsItsPlace();
+    testEditsAndErrors();
+    puts("CodeEditorTests passed");
+  }
+  return 0;
+}

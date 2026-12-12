@@ -11,17 +11,19 @@ inspector="$plugin/../InspectorControls/Sources/InspectorControls"
 host="$plugin/../PluginHost/Sources/PluginHost"
 render="$plugin/../RenderSupport/Sources/RenderSupport"
 shaders="$plugin/../ShaderSupport/Sources/ShaderSupport"
+editor="$plugin/../CodeEditor/Sources/CodeEditor"
 third_party="$plugin/../ThirdParty"
 [ -f "$third_party/build/lib/libshadertranspiler.a" ] || "$third_party/build-transpiler.sh"
 # Plug-in sources import these packages as modules, so each gets a module map.
-for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render" ShaderSupport:"$shaders"; do
+for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render" ShaderSupport:"$shaders" CodeEditor:"$editor"; do
   printf 'module %s { umbrella header "%s/include/%s.h" export * }\n' "${package%%:*}" "${package#*:}" "${package%%:*}" \
     > "$test_tmp/${package%%:*}.modulemap"
 done
 modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.modulemap
   -I $host/include -fmodule-map-file=$test_tmp/PluginHost.modulemap
   -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap
-  -I $shaders/include -fmodule-map-file=$test_tmp/ShaderSupport.modulemap"
+  -I $shaders/include -fmodule-map-file=$test_tmp/ShaderSupport.modulemap
+  -I $editor/include -fmodule-map-file=$test_tmp/CodeEditor.modulemap"
 # The transpiler's one C++ file is built once and linked with glslang and
 # SPIRV-Cross into every suite that renders or reads shader layers.
 xcrun clang++ -std=c++17 -fobjc-arc -I "$shaders/include" -I "$shaders" \
@@ -59,7 +61,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
     $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" \
-    "$sources/Creator"/*.m "$host"/*.m $inspector_sources -o "$test_tmp/ParameterExport"
+    "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi

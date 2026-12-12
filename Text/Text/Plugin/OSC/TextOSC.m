@@ -26,15 +26,20 @@
   if (!capacity || !state) return 0;
   TextLayout *layout = [state layoutForFrame:[self frameSize]];
   if (!layout) return 0;
-  OSCHandles handles = [self isEditing] ? OSCHandlesNone : OSCHandlesCorners | OSCHandlesLeftRight;
-  boxes[0] = (OSCBox){layout.box, TextOSCPartText, handles};
-  return 1;
+  if ([self isEditing]) {
+    boxes[0] = (OSCBox){layout.box, TextOSCPartText, OSCHandlesNone};
+    return 1;
+  }
+  boxes[0] = (OSCBox){layout.box, TextOSCPartText, OSCHandlesCorners | OSCHandlesLeftRight};
+  return 1 + [self pointBoxes:boxes + 1 capacity:capacity - 1 state:state layout:layout];
 }
 
 - (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
-  TextState *state = drag.part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
+  TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!state) return NO;
   TextLayout *layout = [state layoutForFrame:drag.frame];
+  if (drag.part >= TextOSCPartFirstPoint) return layout && [self beginPointDrag:drag state:state layout:layout];
+  if (drag.part != TextOSCPartText) return NO;
   if ([self beginEditingPress:drag text:state.text layout:layout]) return YES;
   if (!layout) return NO;
   CGRect box = layout.box;
@@ -49,6 +54,7 @@
 // parameters it leaves alone.
 - (BOOL)continueDrag:(OSCDrag)drag atTime:(CMTime)time {
   if ([self isSelecting]) return [self extendSelection:drag atTime:time];
+  if (drag.part >= TextOSCPartFirstPoint) return [self continuePointDrag:drag atTime:time];
   TextGeometry start;
   CGRect box;
   @synchronized(self) {
@@ -82,6 +88,7 @@
 // Placing the caret or selecting writes nothing, so it opens no undo group.
 - (NSString *)undoNameForDrag:(OSCDrag)drag {
   if ([self isSelecting]) return nil;
+  if (drag.part >= TextOSCPartFirstPoint) return @"Move Point";
   if (OSCHandleIsCorner(drag.handle)) return @"Scale Text";
   if (drag.handle == OSCHandleBody) return @"Move Text";
   return @"Change Text Width";

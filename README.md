@@ -9,7 +9,9 @@ Motion graphics plugins for Final Cut Pro and Motion.
 - [InspectorControls](InspectorControls/README.md): AppKit rows and controls styled for the FCP and Motion inspectors, including the font picker.
 - [PluginHost](PluginHost/README.md): host actions, the refresh clock and parameter shapes for a plugin's own inspector views.
 - [ControlGeometry](ControlGeometry/README.md): host-independent geometry for those controls.
-- [RenderSupport](RenderSupport/README.md): per-GPU Metal resources and filling a CPU-drawn mask into an output texture.
+- [RenderSupport](RenderSupport/README.md): per-GPU Metal resources, distance fields and copies into an output texture.
+- [ShaderSupport](ShaderSupport/README.md): Shadertoy-style GLSL with Mirage's control directives, transpiled to Metal through glslang and SPIRV-Cross.
+- [CodeEditor](CodeEditor/README.md): a GLSL code editor for a plugin's own windows.
 - [WrapperApplication](WrapperApplication/README.md): the application each plugin ships inside, which is also its uninstaller.
 - [Distribution](Distribution/README.md): the Keyframeless installer.
 
@@ -17,7 +19,12 @@ Motion graphics plugins for Final Cut Pro and Motion.
 
 ## Build and test
 
-Requires macOS, Xcode, and the FxPlug SDK installed under `/Library/Developer/Frameworks`.
+Requires macOS, Xcode, the FxPlug SDK installed under `/Library/Developer/Frameworks`, and CMake and Ninja for the shader transpiler. Before the first build, fetch glslang and SPIRV-Cross and build them into `ThirdParty/build`:
+
+```sh
+git submodule update --init ThirdParty/glslang ThirdParty/SPIRV-Cross
+ThirdParty/build-transpiler.sh
+```
 
 Open `Keyframeless.xcworkspace`, select the **Text** scheme, and build. From the repository root:
 
