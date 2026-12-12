@@ -5,12 +5,19 @@
 
 #import "TextOSC_Private.h"
 
+#import <os/log.h>
+
 #import "TextLookJSON.h"
 #import "TextParameters.h"
 
-// A point's handle is a small square, a fixed share of the type size so it
-// scales with the text it belongs to.
-static const CGFloat TextPointHandleEms = 0.14, TextPointHandleMinimum = 10;
+// Diagnostics for point drags in the host, while dragging is being checked:
+// `log stream --predicate 'subsystem == "com.keyframeless.Text"'`.
+static os_log_t TextPointLog(void) {
+  static os_log_t log;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ log = os_log_create("com.keyframeless.Text", "points"); });
+  return log;
+}
 
 // A point a layer declares: which layer, which control, and where it sits.
 typedef struct {
@@ -36,20 +43,22 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
 
 @implementation TextOSC (Points)
 
+// Each point is a disc, as a box's corners are.
 - (NSUInteger)pointBoxes:(OSCBox *)boxes capacity:(NSUInteger)capacity state:(TextState *)state layout:(TextLayout *)layout {
   TextPoint points[OSCMaximumBoxes];
   NSUInteger count = TextPoints(state, layout, points, MIN(capacity, (NSUInteger)OSCMaximumBoxes));
-  CGFloat size = MAX(state.style.size * TextPointHandleEms, TextPointHandleMinimum);
   for (NSUInteger i = 0; i < count; ++i)
-    boxes[i] = (OSCBox){CGRectMake(points[i].frame.x - size / 2, points[i].frame.y - size / 2, size, size),
-                        TextOSCPartFirstPoint + (NSInteger)i, OSCHandlesNone};
+    boxes[i] = (OSCBox){CGRectMake(points[i].frame.x, points[i].frame.y, 0, 0), TextOSCPartFirstPoint + (NSInteger)i,
+                        OSCHandlesPoint};
   return count;
 }
 
 - (BOOL)beginPointDrag:(OSCDrag)drag state:(TextState *)state layout:(TextLayout *)layout {
   TextPoint points[OSCMaximumBoxes];
   NSUInteger index = (NSUInteger)(drag.part - TextOSCPartFirstPoint);
-  return index < TextPoints(state, layout, points, OSCMaximumBoxes);
+  BOOL begun = index < TextPoints(state, layout, points, OSCMaximumBoxes);
+  os_log(TextPointLog(), "begin part %ld index %lu begun %d", (long)drag.part, (unsigned long)index, begun);
+  return begun;
 }
 
 // The point moves with the pointer, its value kept in ems so it follows the
@@ -60,7 +69,10 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
   TextLayout *layout = [state layoutForFrame:drag.frame];
   TextPoint points[OSCMaximumBoxes];
   NSUInteger index = (NSUInteger)(drag.part - TextOSCPartFirstPoint);
-  if (!layout || index >= TextPoints(state, layout, points, OSCMaximumBoxes)) return NO;
+  if (!layout || index >= TextPoints(state, layout, points, OSCMaximumBoxes)) {
+    os_log(TextPointLog(), "continue found no point %lu (state %d layout %d)", (unsigned long)index, state != nil, layout != nil);
+    return NO;
+  }
   CGFloat em = state.style.size;
   if (em <= 0) return NO;
   NSMutableArray<TextLayer *> *layers = [NSMutableArray array];
@@ -69,7 +81,14 @@ static NSUInteger TextPoints(TextState *state, TextLayout *layout, TextPoint *po
                                                       (float)((drag.point.y - CGRectGetMidY(layout.box)) / em), 0, 0}
                            forParameter:points[index].parameter];
   id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-  return set && [set setStringParameterValue:[state.look lookWithLayers:layers].JSONString toParameter:TextParameterLook];
+  NSString *look = [state.look lookWithLayers:layers].JSONString;
+  BOOL wrote = set && [set setStringParameterValue:look toParameter:TextParameterLook];
+  NSString *reread = nil;
+  [[self.apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)] getStringParameterValue:&reread
+                                                                                    fromParameter:TextParameterLook];
+  os_log(TextPointLog(), "continue point %lu to (%.1f, %.1f) set %d wrote %d kept %d", (unsigned long)index, drag.point.x,
+         drag.point.y, set != nil, wrote, [reread isEqualToString:look]);
+  return wrote;
 }
 
 @end

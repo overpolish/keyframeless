@@ -55,11 +55,10 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 
   _panel = [[TextCreatorPanel alloc] initWithModel:model];
   __weak TextCreatorView *weakSelf = self;
+  // A change to the stack moves the code tabs with it.
   _panel.onChange = ^{
     [weakSelf refreshPreview];
-  };
-  _panel.onEditCode = ^(TextLayer *layer) {
-    [weakSelf editLayer:layer];
+    [weakSelf refreshCodeTabs];
   };
   _scroll = [[ICFadingScrollView alloc] initWithFrame:NSZeroRect];
   _scroll.documentView = _panel;
@@ -74,8 +73,8 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 // The host's window can be resized, and the content is pinned to it, so the
 // parts are placed again for every size: the panel at a fixed width down the
 // right, the preview filling the rest at 16:9 with Play beneath it, and the
-// status and buttons along the bottom. While a layer's code is open the
-// preview gives up most of the height to the editor below it.
+// status and buttons along the bottom. The preview gives most of the height
+// to the layers' code below it.
 - (void)layOut {
   NSRect bounds = self.bounds;
   CGFloat side = TextCreatorPanelWidth + 20, margin = 16, buttonHeight = 28;
@@ -83,7 +82,7 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
   CGFloat left = margin, right = NSWidth(bounds) - side - margin;
   CGFloat bottomBar = margin + buttonHeight + margin, playRow = buttonHeight + 12;
   CGFloat width = MAX(right - left, 0), room = MAX(NSHeight(bounds) - margin - bottomBar - playRow, 0);
-  CGFloat height = MIN(width * 9 / 16, _editing ? room * 0.4 : room);
+  CGFloat height = MIN(width * 9 / 16, room * 0.42);
   _preview.frame = NSMakeRect(left, NSHeight(bounds) - margin - height, height * 16 / 9, height);
   _play.frame = NSMakeRect(left, NSMinY(_preview.frame) - playRow, 90, buttonHeight);
   _save.frame = NSMakeRect(right - 150, margin, 150, buttonHeight);

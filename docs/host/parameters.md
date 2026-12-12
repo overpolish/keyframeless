@@ -47,9 +47,11 @@ Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), faces picked in the menu d
 
 `-getRedValue:greenValue:blueValue:alphaValue:fromParameter:atTime:` returns 0 to 1 floats with straight alpha. The header names no colour space or transfer function.
 
-From the SDK: `FxParameterAPI.h`. Text passes the values to the output unconverted (`Text/Text/Plugin/Render/TextRenderer.m`).
+From the SDK: `FxParameterAPI.h` and `FxTypes.h`. The host converts a colour parameter's values to its working colour space unless the parameter has `kFxParameterFlag_DONT_REMAP_COLORS`, which hands them back as they were set.
 
-Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), text filled this way matches a Motion rectangle given the same colour, so the values arrive in the space the output texture is in. Unverified: FCP 13.0, and whether the match was also checked in a wide-gamut HDR project.
+Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), text filled with the remapped values unconverted matched a Motion rectangle given the same colour. Verified by the user in FCP (2026-12): with the values unconverted, a template's #111111 text came out #494949 and #FFCC00 came out #FFE700, a linear working space reading sRGB numbers as linear light.
+
+Text now sets `kFxParameterFlag_DONT_REMAP_COLORS` on its hidden Color, keeps every colour as sRGB, and converts each into the output tile's `colorSpace` when it renders (`Text/Text/Plugin/Render/TextChain.h`). Unverified: that FCP's tile `colorSpace` names its linear working space in both Rec. 709 and wide-gamut HDR projects, and Motion with the flag.
 
 ## Custom parameter classes
 

@@ -29,7 +29,7 @@ static CGPoint Unit(CGPoint vector) {
   CGFloat scale = [self screenScale];
   for (NSUInteger i = 0; i < count; ++i) {
     CGRect rect = listed[i].rect;
-    if (CGRectIsNull(rect) || CGRectIsEmpty(rect)) continue;
+    if (CGRectIsNull(rect) || (CGRectIsEmpty(rect) && !(listed[i].handles & OSCHandlesPoint))) continue;
     CGPoint origin = [self canvasFromFrame:rect.origin frame:frame];
     CGPoint right = [self canvasFromFrame:CGPointMake(CGRectGetMaxX(rect), CGRectGetMinY(rect)) frame:frame];
     CGPoint top = [self canvasFromFrame:CGPointMake(CGRectGetMinX(rect), CGRectGetMaxY(rect)) frame:frame];
@@ -49,6 +49,17 @@ static CGPoint Unit(CGPoint vector) {
 - (void)placeHandlesOfBox:(NSUInteger)b inLayout:(OSCLayout *)layout scale:(CGFloat)scale {
   OSCHandles shown = layout->boxes[b].handles;
   const CGPoint *c = layout->corners[b];
+  if (shown & OSCHandlesPoint) {
+    CGRect rect = layout->boxes[b].rect;
+    OSCPlacedHandle *placed = &layout->handles[layout->handleCount++];
+    placed->target = OSCTarget(layout->boxes[b].part, OSCHandleBody);
+    placed->box = b;
+    placed->centre = [self canvasFromFrame:CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect)) frame:layout->frame];
+    placed->outward = CGPointZero;
+    placed->axis = CGPointMake(1, 0);
+    placed->length = placed->thickness = OSCCornerHandleDiameter * scale;
+    return;
+  }
   CGPoint across = Offset(c[0], c[1]), up = Offset(c[0], c[3]);
   CGFloat width = hypot(across.x, across.y), height = hypot(up.x, up.y);
   CGPoint acrossUnit = Unit(across), upUnit = Unit(up);
@@ -89,7 +100,9 @@ static CGPoint Unit(CGPoint vector) {
           ControlCapsuleDistance(canvas, handle->centre, handle->axis, handle->length, handle->thickness) <= reach)
         return handle->target;
     }
-    if (CGRectContainsPoint(layout.boxes[b].rect, point)) return OSCTarget(layout.boxes[b].part, OSCHandleBody);
+    // A point is grabbed by its disc alone.
+    if (!(layout.boxes[b].handles & OSCHandlesPoint) && CGRectContainsPoint(layout.boxes[b].rect, point))
+      return OSCTarget(layout.boxes[b].part, OSCHandleBody);
   }
   return OSCPartNone;
 }

@@ -31,6 +31,20 @@ static void testHandlesComeBeforeTheBody(void) {
   assert(HitTest(control, Canvas(60, 52.5)) == OSCTarget(1, OSCHandleBody));
 }
 
+// A point is grabbed by the disc at its centre, a corner's size with the
+// same reach, which drags its body; it has no outline to grab.
+static void testPointsAreDiscs(void) {
+  MockHost *host = [[MockHost alloc] init];
+  BoxControl *control = [[BoxControl alloc] initWithAPIManager:host];
+  control.handles = OSCHandlesPoint;
+  control.rect = CGRectMake(60, 35, 0, 0);
+  NSInteger body = OSCTarget(1, OSCHandleBody);
+  assert(HitTest(control, Canvas(60, 35)) == body && HitTest(control, Canvas(63.5, 35)) == body);
+  assert(HitTest(control, Canvas(64.5, 35)) == OSCPartNone);
+  control.rect = CGRectMake(40, 20, 40, 30);
+  assert(HitTest(control, Canvas(45, 25)) == OSCPartNone && HitTest(control, Canvas(60, 35)) == body);
+}
+
 // A side too short on screen for its pill to clear the corner discs shows
 // none, so the corners stay easy to grab on a small box.
 static void testShortSidesHideTheirHandles(void) {
@@ -142,6 +156,7 @@ int main(void) {
     testHitTestIncludesTheScreenMargin();
     testHandlesComeBeforeTheBody();
     testShortSidesHideTheirHandles();
+    testPointsAreDiscs();
     testHoverRedrawsOnlyOnChangeAndPicksTheCursor();
     testDragsTickInTheirOwnUndoGroups();
     testHandleDragsNameTheirHandle();

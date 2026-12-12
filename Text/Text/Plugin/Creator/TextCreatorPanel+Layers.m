@@ -67,7 +67,8 @@ static NSString *const TextNewShaderTitle = @"New Shader";
   [self addGap];
 }
 
-// One row per control the layer's shader declares, then Edit Code.
+// One row per control the layer's shader declares; its code is in the
+// editor's tab for the layer.
 - (void)addRowsForLayer:(TextLayer *)layer {
   for (SSParameter *parameter in layer.parameters) {
     simd_float4 value = [layer valueForParameter:parameter];
@@ -125,13 +126,6 @@ static NSString *const TextNewShaderTitle = @"New Shader";
     }
     }
   }
-  ICButtonRow *code = [[ICButtonRow alloc] initWithLabel:@"" title:@"Edit Code…"];
-  __weak TextCreatorPanel *weakSelf = self;
-  code.onPress = ^{
-    TextCreatorPanel *panel = weakSelf;
-    if (panel.onEditCode) panel.onEditCode(layer);
-  };
-  [self add:code];
 }
 
 // Rebuilt on the next turn of the run loop, since the control that asked is

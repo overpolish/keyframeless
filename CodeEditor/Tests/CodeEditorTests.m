@@ -126,6 +126,28 @@ static void testEditsAndErrors(void) {
          ![editor.textView.textStorage attribute:NSBackgroundColorAttributeName atIndex:two effectiveRange:NULL]);
 }
 
+// Tabs show for sections and hide without them; picking one reports a
+// waiting edit first, then the tab.
+static void testTabsPickSections(void) {
+  CEEditorView *editor = Editor();
+  assert(!editor.tabTitles.count);
+  editor.tabTitles = @[ @"Face", @"Outline" ];
+  NSMutableArray<NSString *> *events = [NSMutableArray array];
+  editor.onChange = ^(NSString *text) {
+    [events addObject:[@"change " stringByAppendingString:text]];
+  };
+  editor.onSelectTab = ^(NSUInteger index) {
+    [events addObject:[NSString stringWithFormat:@"tab %lu", (unsigned long)index]];
+  };
+  Type(editor, @"face");
+  [editor selectTab:1];
+  assert([events isEqualToArray:(@[ @"change face", @"tab 1" ])] && editor.selectedTab == 1);
+  Settle(0.6);
+  assert(events.count == 2);
+  [editor selectTab:5];
+  assert(editor.selectedTab == 1);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -134,6 +156,7 @@ int main(void) {
     testCompletingTheWord();
     testIndentKeepsItsPlace();
     testEditsAndErrors();
+    testTabsPickSections();
     puts("CodeEditorTests passed");
   }
   return 0;

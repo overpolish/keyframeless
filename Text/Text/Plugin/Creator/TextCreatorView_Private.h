@@ -34,25 +34,27 @@ NS_ASSUME_NONNULL_BEGIN
   TextCreatorPanel *_panel;
   NSTimer *_timer;
   CFTimeInterval _playStart;
-  // The layer whose code is open, its editor, and the controls its source
+  // The layer whose code shows, the editor, and the controls its source
   // declared when the panel was last built.
   TextLayer *_Nullable _editing;
   CEEditorView *_editor;
-  NSTextField *_editingTitle;
-  NSButton *_done;
   NSArray<NSString *> *_declared;
 }
 - (void)refreshPreview;
 - (void)layOut;
 @end
 
-// Editing a layer's shader: the editor opens under the preview, checks the
-// code as typing pauses, marks the first error on its line, and gives the
-// layer the code once it compiles, so the preview and the panel's controls
-// follow.
+// The layers' shaders, always showing under the preview: a tab for each
+// layer, front first as the panel lists them. The code is checked as typing
+// pauses, the first error marked on its line, and code that compiles becomes
+// the layer's own, so the preview and the panel's controls follow.
 @interface TextCreatorView (Code)
 - (void)addCodeEditor;
+// Shows `layer`'s code, picking its tab.
 - (void)editLayer:(TextLayer *)layer;
+// Follows the stack after layers are added, removed or moved, keeping the
+// layer showing when it is still there.
+- (void)refreshCodeTabs;
 - (void)layOutCodeEditorBetween:(CGFloat)bottom and:(CGFloat)top left:(CGFloat)left right:(CGFloat)right;
 @end
 

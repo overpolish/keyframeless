@@ -36,9 +36,10 @@ static inline TextScene *MakeScene(NSString *text, TextStyle *style, TextPlaceme
                              frame:Frame.size];
 }
 
-// `tile` of a frame rendered as `image`, as premultiplied RGBA floats, four
-// a pixel, first row the tile's bottom.
-static inline float *Render(TextScene *scene, CGRect image, CGRect tile) {
+// `tile` of a frame rendered as `image` in colour space `space` (NULL for
+// Text's own sRGB), as premultiplied RGBA floats, four a pixel, first row
+// the tile's bottom.
+static inline float *RenderIn(TextScene *scene, CGRect image, CGRect tile, CGColorSpaceRef space) {
   RSMetal *metal = TestMetal();
   size_t width = (size_t)CGRectGetWidth(tile), height = (size_t)CGRectGetHeight(tile);
   MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
@@ -48,10 +49,14 @@ static inline float *Render(TextScene *scene, CGRect image, CGRect tile) {
   descriptor.usage = MTLTextureUsageRenderTarget;
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
-  assert(TextRenderScene(scene, Frame.size, image, tile, metal, output, NULL));
+  assert(TextRenderScene(scene, Frame.size, image, tile, space, metal, output, NULL));
   float *pixels = malloc(width * height * 4 * sizeof(float));
   [output getBytes:pixels bytesPerRow:width * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0];
   return pixels;
+}
+
+static inline float *Render(TextScene *scene, CGRect image, CGRect tile) {
+  return RenderIn(scene, image, tile, NULL);
 }
 
 // How much of each pixel the render covers, a byte a pixel.

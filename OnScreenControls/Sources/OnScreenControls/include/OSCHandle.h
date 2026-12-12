@@ -22,12 +22,15 @@ typedef NS_ENUM(NSInteger, OSCHandle) {
 };
 
 // Which handles a box shows. Corners draw as discs, sides as pills lying
-// along their side.
+// along their side. A box showing a point stands for the point at its centre,
+// which may be empty: it draws no outline, only a disc there like a corner's,
+// and a press on the disc drags its body.
 typedef NS_OPTIONS(NSUInteger, OSCHandles) {
   OSCHandlesNone = 0,
   OSCHandlesCorners = 1 << 0,
   OSCHandlesLeftRight = 1 << 1,
   OSCHandlesTopBottom = 1 << 2,
+  OSCHandlesPoint = 1 << 3,
 };
 
 static inline BOOL OSCHandleIsCorner(OSCHandle handle) {

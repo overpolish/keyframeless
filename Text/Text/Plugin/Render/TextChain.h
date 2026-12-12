@@ -24,7 +24,10 @@ static const CGFloat TextInputReach = 2;
 // on the GPU, then each layer's shader runs over the whole tile, reading what
 // the layers below drew and replacing it. A layer whose shader does not
 // compile is passed over. A nil scene clears the output. Waits for the GPU.
-BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLTexture> output, NSError **error);
+// Text's colours are sRGB, its own and every layer's; each is converted into
+// `space`, the output's colour space, so the layers work in it, or passed as
+// it is when `space` is NULL.
+BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, CGColorSpaceRef _Nullable space,
+                     RSMetal *metal, id<MTLTexture> output, NSError **error);
 
 NS_ASSUME_NONNULL_END

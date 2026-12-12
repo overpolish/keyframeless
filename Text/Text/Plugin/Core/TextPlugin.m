@@ -129,7 +129,10 @@ static TextTemplate *TextDefaultTemplate(void) {
                                 defaultGreen:colour.green
                                  defaultBlue:colour.blue
                                 defaultAlpha:colour.alpha
-                              parameterFlags:hidden] &&
+                              // Text keeps every colour as sRGB, as templates and the
+                              // Creator write them, and converts to the output's space
+                              // when it renders (Render/TextChain.h).
+                              parameterFlags:hidden | kFxParameterFlag_DONT_REMAP_COLORS] &&
          [creation addPointParameterWithName:@"Position"
                                  parameterID:TextParameterPosition
                                     defaultX:0.5

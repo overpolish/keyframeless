@@ -11,10 +11,11 @@
 #import "CECompletionListView.h"
 #import "CEGrammar.h"
 #import "CEGutterView.h"
+#import "CETabBar.h"
 #import "CETextView.h"
 #import "CETheme.h"
 
-static const CGFloat CEGutterWidth = 36, CEErrorHeight = 24;
+static const CGFloat CEGutterWidth = 36, CEErrorHeight = 24, CETabHeight = 28;
 static const NSTimeInterval CEPause = 0.4;
 static const NSUInteger CECompletionLimit = 8;
 
@@ -28,6 +29,7 @@ static const NSUInteger CECompletionLimit = 8;
   NSView *_errorBar;
   NSTextField *_errorLabel;
   CECompletionListView *_list;
+  CETabBar *_tabs;
   CEGrammar *_grammar;
   NSTimer *_pause;
   NSRange _word;
@@ -97,6 +99,14 @@ static const NSUInteger CECompletionLimit = 8;
   [_errorBar addSubview:_errorLabel];
   [self addSubview:_errorBar];
 
+  _tabs = [[CETabBar alloc] initWithFrame:NSZeroRect];
+  _tabs.hidden = YES;
+  _tabs.onSelect = ^(NSUInteger index) {
+    [weakSelf selectTab:index];
+  };
+  [self addSubview:_tabs];
+  _tabTitles = @[];
+
   _list = [[CECompletionListView alloc] initWithFrame:NSZeroRect];
   _list.hidden = YES;
   _list.onAccept = ^(CECompletion *completion) {
@@ -118,13 +128,45 @@ static const NSUInteger CECompletionLimit = 8;
 }
 
 - (void)layOut {
-  CGFloat error = _errorBar.hidden ? 0 : CEErrorHeight;
+  CGFloat error = _errorBar.hidden ? 0 : CEErrorHeight, tabs = _tabs.hidden ? 0 : CETabHeight;
   NSRect bounds = self.bounds;
+  CGFloat text = MAX(NSHeight(bounds) - error - tabs, 0);
+  _tabs.frame = NSMakeRect(0, NSHeight(bounds) - tabs, NSWidth(bounds), tabs);
   _errorBar.frame = NSMakeRect(0, 0, NSWidth(bounds), error);
   _errorLabel.frame = NSMakeRect(8, 4, MAX(NSWidth(bounds) - 16, 0), 16);
-  _gutter.frame = NSMakeRect(0, error, CEGutterWidth, MAX(NSHeight(bounds) - error, 0));
-  _scroll.frame = NSMakeRect(CEGutterWidth, error, MAX(NSWidth(bounds) - CEGutterWidth, 0), MAX(NSHeight(bounds) - error, 0));
+  _gutter.frame = NSMakeRect(0, error, CEGutterWidth, text);
+  _scroll.frame = NSMakeRect(CEGutterWidth, error, MAX(NSWidth(bounds) - CEGutterWidth, 0), text);
+  // The text view is at least as big as what shows, so short code starts at
+  // the left edge rather than wherever an empty view's frame left it.
+  _text.minSize = _scroll.contentSize;
+  [_text sizeToFit];
   _gutter.needsDisplay = YES;
+}
+
+- (void)setTabTitles:(NSArray<NSString *> *)tabTitles {
+  _tabTitles = [tabTitles copy];
+  _tabs.titles = _tabTitles;
+  _tabs.hidden = !_tabTitles.count;
+  if (_selectedTab >= _tabTitles.count) _selectedTab = 0;
+  _tabs.selected = _selectedTab;
+  [self layOut];
+}
+
+- (void)setSelectedTab:(NSUInteger)selectedTab {
+  _selectedTab = selectedTab;
+  _tabs.selected = selectedTab;
+}
+
+- (void)selectTab:(NSUInteger)index {
+  if (index >= self.tabTitles.count) return;
+  // An edit waiting for typing to pause belongs to the section it was made in.
+  if (_pause.valid) {
+    [_pause invalidate];
+    _pause = nil;
+    if (self.onChange) self.onChange(self.text);
+  }
+  self.selectedTab = index;
+  if (self.onSelectTab) self.onSelectTab(index);
 }
 
 - (NSTextView *)textView {
@@ -141,7 +183,8 @@ static const NSUInteger CECompletionLimit = 8;
   _text.string = text ?: @"";
   [_text.undoManager removeAllActions];
   _text.selectedRange = NSMakeRange(0, 0);
-  [_text scrollRangeToVisible:NSMakeRange(0, 0)];
+  [_scroll.contentView scrollToPoint:NSZeroPoint];
+  [_scroll reflectScrolledClipView:_scroll.contentView];
   [self hideList];
 }
 

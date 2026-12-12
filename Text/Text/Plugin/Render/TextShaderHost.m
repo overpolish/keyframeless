@@ -85,8 +85,25 @@ static simd_float4 TextRectLane(CGRect rect) {
   return (simd_float4){(float)rect.origin.x, (float)rect.origin.y, (float)rect.size.width, (float)rect.size.height};
 }
 
-static simd_float4 TextColourLane(TextColour colour) {
-  return (simd_float4){(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
+simd_float4 TextWorkingColour(simd_float4 colour, CGColorSpaceRef space) {
+  if (!space) return colour;
+  static CGColorSpaceRef sRGB;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); });
+  CGFloat components[4] = {colour.x, colour.y, colour.z, 1};
+  CGColorRef source = CGColorCreate(sRGB, components);
+  CGColorRef matched = source ? CGColorCreateCopyByMatchingToColorSpace(space, kCGRenderingIntentDefault, source, NULL) : NULL;
+  if (matched && CGColorGetNumberOfComponents(matched) >= 3) {
+    const CGFloat *converted = CGColorGetComponents(matched);
+    colour = (simd_float4){(float)converted[0], (float)converted[1], (float)converted[2], colour.w};
+  }
+  if (matched) CGColorRelease(matched);
+  if (source) CGColorRelease(source);
+  return colour;
+}
+
+static simd_float4 TextColourLane(TextColour colour, CGColorSpaceRef space) {
+  return TextWorkingColour((simd_float4){(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha}, space);
 }
 
 // A transform's inverse as two lanes: the matrix, then the translation.
@@ -127,12 +144,12 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   lanes[1] = (simd_float4){(float)scene.em, (float)(look.outlineWidth * scene.em), (float)placement.pixel.width,
                            (float)scene.wholeOpacity};
   lanes[2] = TextRectLane(scene.layout.box);
-  lanes[3] = TextColourLane(state.style.colour);
+  lanes[3] = TextColourLane(state.style.colour, placement.space);
   TextAccent *accent = look.accent;
-  lanes[4] = TextColourLane(accent.coloured ? accent.colour : state.style.colour);
+  lanes[4] = TextColourLane(accent.coloured ? accent.colour : state.style.colour, placement.space);
   TextColour said = state.style.colour;
   BOOL saidApart = scene.said.word != NSNotFound && TextSaidColour(look, &said);
-  lanes[5] = TextColourLane(said);
+  lanes[5] = TextColourLane(said, placement.space);
   NSArray<TextLine *> *lines = scene.layout.lines;
   NSUInteger lineCount = 0;
   for (TextLine *line in lines) {

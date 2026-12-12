@@ -15,26 +15,25 @@
   _editor.names = TextShaderNames();
   _editor.directiveKinds = TextShaderDirectiveKinds();
   _editor.completions = TextShaderCompletions();
-  _editor.hidden = YES;
   __weak TextCreatorView *weakSelf = self;
   _editor.onChange = ^(NSString *text) {
     [weakSelf codeChanged:text];
   };
+  _editor.onSelectTab = ^(NSUInteger index) {
+    [weakSelf pickTab:index];
+  };
   [self addSubview:_editor];
-  _editingTitle = [NSTextField labelWithString:@""];
-  _editingTitle.textColor = NSColor.secondaryLabelColor;
-  _editingTitle.hidden = YES;
-  [self addSubview:_editingTitle];
-  _done = [NSButton buttonWithTitle:@"Done" target:self action:@selector(closeEditor:)];
-  _done.hidden = YES;
-  [self addSubview:_done];
   _declared = @[];
+  [self refreshCodeTabs];
 }
 
 - (void)layOutCodeEditorBetween:(CGFloat)bottom and:(CGFloat)top left:(CGFloat)left right:(CGFloat)right {
-  _done.frame = NSMakeRect(right - 80, top + 8, 80, 28);
-  _editingTitle.frame = NSMakeRect(NSMaxX(_play.frame) + 12, top + 14, MAX(NSMinX(_done.frame) - NSMaxX(_play.frame) - 24, 0), 18);
   _editor.frame = NSMakeRect(left, bottom, MAX(right - left, 0), MAX(top - bottom, 0));
+}
+
+// The layers front first, as the panel lists them.
+- (NSArray<TextLayer *> *)tabLayers {
+  return _model.layers.reverseObjectEnumerator.allObjects;
 }
 
 static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
@@ -44,27 +43,45 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   return names;
 }
 
-- (void)editLayer:(TextLayer *)layer {
-  _editing = layer;
-  _declared = TextDeclaredNames(layer);
-  _editor.text = layer.source;
-  [self checkCode:layer.source];
-  _editingTitle.stringValue = [NSString stringWithFormat:@"Editing %@", layer.title];
-  _editor.hidden = _editingTitle.hidden = _done.hidden = NO;
-  [self layOut];
-  [self.window makeFirstResponder:_editor.textView];
-  [self refreshPreview];
+- (void)refreshCodeTabs {
+  NSArray<TextLayer *> *layers = [self tabLayers];
+  NSMutableArray<NSString *> *titles = [NSMutableArray array];
+  for (TextLayer *layer in layers) [titles addObject:layer.title];
+  _editor.tabTitles = titles;
+  NSUInteger index = _editing ? [layers indexOfObjectIdenticalTo:_editing] : NSNotFound;
+  if (index == NSNotFound) {
+    [self showLayer:layers.firstObject];
+    index = 0;
+  }
+  _editor.selectedTab = index;
 }
 
-- (void)closeEditor:(id)sender {
-  _editing = nil;
-  _editor.hidden = _editingTitle.hidden = _done.hidden = YES;
-  [self layOut];
-  [self refreshPreview];
+- (void)editLayer:(TextLayer *)layer {
+  NSUInteger index = [[self tabLayers] indexOfObjectIdenticalTo:layer];
+  if (index == NSNotFound) return;
+  [self showLayer:layer];
+  _editor.selectedTab = index;
+  [self.window makeFirstResponder:_editor.textView];
+}
+
+- (void)pickTab:(NSUInteger)index {
+  NSArray<TextLayer *> *layers = [self tabLayers];
+  if (index < layers.count) [self showLayer:layers[index]];
+}
+
+- (void)showLayer:(nullable TextLayer *)layer {
+  _editing = layer;
+  _declared = layer ? TextDeclaredNames(layer) : @[];
+  _editor.text = layer.source ?: @"";
+  [self checkCode:_editor.text];
 }
 
 // The first problem, from the directives or the compiler, on its line.
 - (BOOL)checkCode:(NSString *)text {
+  if (!text.length) {
+    [_editor showError:nil line:0];
+    return NO;
+  }
   SSShader *shader = SSTranspile(text, TextShaderHost.host);
   [_editor showError:shader.error.message line:(NSInteger)shader.error.line];
   return shader.msl != nil;
@@ -77,12 +94,12 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   TextLayer *layer = _editing;
   if (!layer || ![self checkCode:text] || [text isEqualToString:layer.source]) return;
   [layer setOwnSource:text];
-  _editingTitle.stringValue = [NSString stringWithFormat:@"Editing %@", layer.title];
   NSArray<NSString *> *declared = TextDeclaredNames(layer);
   if (![declared isEqualToArray:_declared]) {
     _declared = declared;
     [_panel reload];
   }
+  [self refreshCodeTabs];
   [self refreshPreview];
 }
 

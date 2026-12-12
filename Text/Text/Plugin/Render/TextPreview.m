@@ -81,7 +81,9 @@ CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels)
   size_t width = (size_t)ceil(pixels.width), height = (size_t)ceil(pixels.height);
   RSMetal *metal = TextPreviewMetal();
   if (!width || !height || frame.width <= 0 || frame.height <= 0 || !metal) return NULL;
-  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+  // The layers work in linear light, as they do in Final Cut Pro, and the
+  // target encodes what they leave to sRGB as it is written.
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB
                                                                                        width:width
                                                                                       height:height
                                                                                    mipmapped:NO];
@@ -89,7 +91,10 @@ CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels)
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
   CGRect image = CGRectMake(0, 0, width, height);
-  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, metal, output, NULL))
+  static CGColorSpaceRef linear;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ linear = CGColorSpaceCreateWithName(kCGColorSpaceLinearSRGB); });
+  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, linear, metal, output, NULL))
     return NULL;
   // The render stores its bottom row first and images their top row.
   size_t bytesPerRow = width * 4;

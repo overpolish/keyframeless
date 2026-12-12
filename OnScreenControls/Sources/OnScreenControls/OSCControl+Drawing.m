@@ -46,8 +46,11 @@ static simd_float2 Float2(CGPoint point) {
   // Pressing keeps the active colour, so a drag changes only the cursor.
   NSInteger active = self.draggedTarget ?: self.hoveredTarget;
   OSCBoxShape boxes[OSCMaximumBoxes];
+  NSUInteger outlined = 0;
   for (NSUInteger b = 0; b < layout.boxCount; ++b) {
-    OSCBoxShape *shape = &boxes[b];
+    // A point draws its disc and no outline.
+    if (layout.boxes[b].handles & OSCHandlesPoint) continue;
+    OSCBoxShape *shape = &boxes[outlined++];
     for (int c = 0; c < 4; ++c) shape->corners[c] = Float2(layout.corners[b][c]);
     shape->lineWidth = OSCLineWidth * scale;
     shape->edgeWidth = OSCEdgeWidth * scale;
@@ -75,7 +78,7 @@ static simd_float2 Float2(CGPoint point) {
                              : 0;
   OSCFillShape fills[OSCMaximumMarks];
   for (NSUInteger m = 0; m < markCount; ++m) [self fillOfMark:marks[m] frame:layout.frame scale:scale into:&fills[m]];
-  OSCDrawControls(metal, texture, boxes, layout.boxCount, handles, layout.handleCount, fills, markCount);
+  OSCDrawControls(metal, texture, boxes, outlined, handles, layout.handleCount, fills, markCount);
 }
 
 @end

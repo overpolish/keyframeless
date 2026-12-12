@@ -33,6 +33,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showError:(nullable NSString *)message line:(NSInteger)line;
 @property(nonatomic, readonly, copy, nullable) NSString *errorMessage;
 @property(nonatomic, readonly) NSInteger errorLine;
+// Section tabs along the top, one title a section; none hides the strip. The
+// host keeps each section's text and sets it when its tab is picked.
+@property(nonatomic, copy) NSArray<NSString *> *tabTitles;
+@property(nonatomic) NSUInteger selectedTab;
+// A tab was picked. An edit still waiting for typing to pause is reported
+// first, so it lands in the section it was made in.
+@property(nonatomic, copy, nullable) void (^onSelectTab)(NSUInteger index);
+// Picks tab `index` as a click would.
+- (void)selectTab:(NSUInteger)index;
 // The text view, for focusing and tests.
 @property(nonatomic, readonly) NSTextView *textView;
 // The completions showing for the word at the caret, empty when the list is

@@ -48,8 +48,10 @@ static void TextClear(id<MTLCommandBuffer> commands, id<MTLTexture> texture) {
 }
 
 // A layer's lanes: the host's, then each control's value, a point moved from
-// ems about the text box's centre into frame pixels.
-static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const simd_float4 *host, TextScene *scene) {
+// ems about the text box's centre into frame pixels and a colour into the
+// output's space.
+static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const simd_float4 *host, TextScene *scene,
+                                     CGColorSpaceRef space) {
   NSMutableData *lanes = [NSMutableData dataWithLength:shader.uniformCount * sizeof(simd_float4)];
   simd_float4 *values = lanes.mutableBytes;
   memcpy(values, host, TextHostLaneCount * sizeof(simd_float4));
@@ -58,13 +60,14 @@ static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const s
     simd_float4 value = [layer valueForParameter:parameter];
     if (parameter.kind == SSParameterPoint)
       value = (simd_float4){(float)(CGRectGetMidX(box) + value.x * scene.em), (float)(CGRectGetMidY(box) + value.y * scene.em), 0, 0};
+    if (parameter.kind == SSParameterColor) value = TextWorkingColour(value, space);
     values[TextHostLaneCount + i] = value;
   }];
   return lanes;
 }
 
-BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
-                     NSError **error) {
+BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, CGColorSpaceRef space, RSMetal *metal,
+                     id<MTLTexture> output, NSError **error) {
   NSUInteger width = output.width, height = output.height;
   id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
   id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height];
@@ -122,7 +125,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                                                  (CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY),
                                      CGSizeMake(width, height),
                                      inputFrame,
-                                     CGSizeMake(inputWidth, inputHeight)};
+                                     CGSizeMake(inputWidth, inputHeight),
+                                     space};
     simd_float4 host[TextHostLaneCount];
     TextFillHostLanes(host, scene, placement);
     MTLSamplerDescriptor *samplerDescriptor = [[MTLSamplerDescriptor alloc] init];
@@ -139,7 +143,7 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
       pass.colorAttachments[0].storeAction = MTLStoreActionStore;
       id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
       encoder.label = layer.title;
-      NSMutableData *lanes = TextLayerLanes(shader, layer, host, scene);
+      NSMutableData *lanes = TextLayerLanes(shader, layer, host, scene, space);
       SSEncodeShader(encoder, pipeline, shader, lanes.bytes,
                      @{
                        @"iChannel0" : current,
