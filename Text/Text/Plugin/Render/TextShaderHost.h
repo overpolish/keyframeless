@@ -56,8 +56,8 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    of their length, ending in a round pen tip
 //   strokeRadius(p)                  half the letter's thickness at the nearest stroke
 //   strokeWritten(p, upTo)           0 to 1, how much of p the pen has written by upTo:
-//                                    the letter and what is drawn around it, revealed
-//                                    along the strokes with a round tip
+//                                    each pixel of the letter, and what is drawn around
+//                                    it, once the pen passes its stroke, with a round tip
 //   wholeRest(p), saidRest(p)        p moved back to where the text or the said word rests
 //   over(top, under), premultiplied(c), edge(d), boxDistance(p, box, radius), grow(box, by)
 @interface TextShaderHost : NSObject

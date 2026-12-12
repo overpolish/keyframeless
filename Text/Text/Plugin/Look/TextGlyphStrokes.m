@@ -86,6 +86,14 @@ static NSData *TextStrokeWithRadii(TextTraceImage image, NSData *points) {
   // A stroke font's line may stray just outside the outline built round it.
   for (NSUInteger i = 0; i < count; ++i)
     if (out[i].radius <= 0) out[i].radius = known;
+  // Where strokes join, the middle line runs through the thick of the join,
+  // which would make the stroke swallow part of the next; it is kept near
+  // the stroke's usual thickness.
+  NSMutableArray<NSNumber *> *radii = [NSMutableArray arrayWithCapacity:count];
+  for (NSUInteger i = 0; i < count; ++i) [radii addObject:@(out[i].radius)];
+  [radii sortUsingSelector:@selector(compare:)];
+  CGFloat usual = radii[count / 2].doubleValue * 1.25;
+  for (NSUInteger i = 0; i < count; ++i) out[i].radius = MIN(out[i].radius, usual);
   return stroke;
 }
 

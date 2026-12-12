@@ -45,7 +45,7 @@ look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/T
 layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m
   $sources/Layout/TextArrangement.m"
 render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $sources/Render/TextRaster.m
-  $sources/Render/TextShaderHost.m $sources/Render/TextChain.m $sources/Render/TextInputs.m $sources/Render/TextStrokes.m
+  $sources/Render/TextShaderHost.m $sources/Render/TextShaderStrokes.m $sources/Render/TextChain.m $sources/Render/TextInputs.m $sources/Render/TextStrokes.m
   $sources/Render/TextPreview.m $render/RSPasses.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 

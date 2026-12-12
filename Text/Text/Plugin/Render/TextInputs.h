@@ -22,9 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
 // How far each pixel is from the text's pen strokes, in x and z, and the
 // numbers of the nearest segments, earliest and latest where strokes cross,
-// counting from 1 in 65535ths, in y and w (TextStrokes.h); and the segments,
-// 1024 to a row, two texels each.
-@property(nonatomic, readonly) id<MTLTexture> strokeField, strokeSegments;
+// counting from 1 in 65535ths, in y and w (TextStrokes.h); the segments,
+// 1024 to a row, two texels each; and where along the strokes the pen
+// writes each pixel they cover, with how fast that changes, or -1.
+@property(nonatomic, readonly) id<MTLTexture> strokeField, strokeSegments, strokeOwner;
 @property(nonatomic, readonly) CGRect frame;
 @end
 

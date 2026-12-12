@@ -35,10 +35,13 @@ static const NSUInteger TextStrokeSegmentLimit = 65534;
 // two bytes a pixel, the number of the segment drawn there, counting from 1,
 // so the shaders can measure the exact distance to it. Where strokes cross,
 // `earliest` keeps the segment the pen reaches first and `latest` the one it
-// reaches last, so a pixel near a crossing measures both strokes. The
-// strokes are TextGlyphStrokes's, for any font. All three
+// reaches last, so a pixel near a crossing measures both strokes. `owner`,
+// two floats a pixel, holds for each pixel the strokes cover with their
+// thickness where along them the pen writes it, from the first stroke that
+// reaches it, and how much that changes a frame pixel on; -1 where none
+// covers it. The strokes are TextGlyphStrokes's, for any font. All four
 // planes are cleared first.
 BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                          uint16_t *earliest, uint16_t *latest, NSData *_Nullable *_Nonnull segments);
+                          uint16_t *earliest, uint16_t *latest, simd_float2 *owner, NSData *_Nullable *_Nonnull segments);
 
 NS_ASSUME_NONNULL_END
