@@ -18,14 +18,22 @@ static NSInteger TextChoice(double value) {
 // Render time and the effect's start share the input's clock in FCP
 // (docs/host/time.md), so their difference is the time into the clip. The
 // host hands back invalid times while a clip is still being placed.
+TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMotionPlay play) {
+  if (!isfinite(elapsed) || !isfinite(length) || length <= 0) return TextTimingStill;
+  if (frame > 0 && frame < length) length -= frame;
+  return (TextTiming){elapsed, length, play};
+}
+
 static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, TextMotionPlay play) {
   id<FxTimingAPI_v4> timing = [apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];
-  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid;
+  if (!timing) return TextTimingStill;
+  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid, frame = kCMTimeInvalid;
   [timing startTimeForEffect:&start];
   [timing durationTimeForEffect:&duration];
-  double elapsed = CMTimeGetSeconds(CMTimeSubtract(time, start)), length = CMTimeGetSeconds(duration);
-  if (!timing || !isfinite(elapsed) || !isfinite(length) || length <= 0) return TextTimingStill;
-  return (TextTiming){elapsed, length, play};
+  [timing frameDuration:&frame];
+  double frameSeconds = CMTIME_IS_VALID(frame) ? CMTimeGetSeconds(frame) : 0;
+  return TextTimingInClip(CMTimeGetSeconds(CMTimeSubtract(time, start)), CMTimeGetSeconds(duration),
+                          isfinite(frameSeconds) ? frameSeconds : 0, play);
 }
 
 // The Word parameter is read at the frame's own time, where keyframes set in

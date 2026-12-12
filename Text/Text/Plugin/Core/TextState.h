@@ -24,6 +24,13 @@ typedef struct {
 // A clip with no motion playing, as a still preview shows it.
 static const TextTiming TextTimingStill = {0, 0, {NO, NO}};
 
+// Where a frame `elapsed` seconds into a clip `length` seconds long falls,
+// with frames `frame` seconds apart. Final Cut Pro shows a clip's last frame
+// one frame before its out point, so the clip is taken to end there and the
+// out motion finishes on a frame that is shown; a frame of 0, or one no
+// shorter than the clip, leaves the length as it is.
+TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMotionPlay play);
+
 // Everything the render and the on-screen control need from the parameters at
 // one time. The render runs where parameters cannot be read, so the plugin
 // state carries it across as data.

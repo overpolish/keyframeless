@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // How a look's motion poses the text over a clip: easings, tracks held
 // before and after their keyframes, words following one another, the out
-// phase finishing with the clip, and phases a clip turns off.
+// phase finishing with the clip on its last shown frame, and phases a clip
+// turns off.
 #import "TestSupport.h"
 #import "TextLookJSON.h"
 #import "TextMotionPresets.h"
+#import "TextState.h"
 
 static TextMotion *Motion(NSDictionary *json) {
   return [TextMotion motionWithJSONObject:json];
@@ -65,6 +67,21 @@ static void testOutFinishesWithTheClip(void) {
   assert(Near([motion poseOfWord:1 of:2 at:3.9 duration:4 play:Both].opacity, 1, 1e-9));
 }
 
+// A clip's last shown frame is a frame before its out point, so the out
+// motion is timed to finish there and that frame shows the text gone.
+static void testOutFinishesOnTheLastShownFrame(void) {
+  const double frame = 1.0 / 30;
+  TextMotion *motion = Motion(@{@"out" : @{@"whole" : @[ Fade(1, 0, 150) ]}});
+  TextTiming last = TextTimingInClip(4 - frame, 4, frame, Both);
+  assert(Near(last.duration, 4 - frame, 1e-12) && Near(last.elapsed, 4 - frame, 1e-12));
+  assert(Near([motion wholePoseAt:last.elapsed duration:last.duration play:Both].opacity, 0, 1e-9));
+  TextTiming before = TextTimingInClip(4 - 2 * frame, 4, frame, Both);
+  assert([motion wholePoseAt:before.elapsed duration:before.duration play:Both].opacity > 0.1);
+  // Without a frame length, or with one as long as the clip, the clip keeps its length.
+  assert(TextTimingInClip(1, 4, 0, Both).duration == 4 && TextTimingInClip(0, 0.02, 0.04, Both).duration == 0.02);
+  assert(TextTimingInClip(1, 0, frame, Both).duration == 0);
+}
+
 // A clip that turns a phase off stands still through it.
 static void testPhasesCanBeTurnedOff(void) {
   TextMotion *motion = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 100) ]}, @"out" : @{@"whole" : @[ Fade(1, 0, 100) ]}});
@@ -100,6 +117,7 @@ int main(void) {
     testTracksHoldTheirEnds();
     testWordsComeOnInTurn();
     testOutFinishesWithTheClip();
+    testOutFinishesOnTheLastShownFrame();
     testPhasesCanBeTurnedOff();
     testPosesCombine();
     testPresetsRoundTrip();
