@@ -31,6 +31,7 @@ static NSString *const TextPrelude =
      "#define iSaidFade ssLanes[10].y\n"
      "#define iSaidOpacity ssLanes[10].z\n"
      "#define iLine(i) ssLanes[18 + (i)]\n"
+     "#define iWordCount int(ssLanes[10].w)\n"
      "const float ssFar = 1.0e4;\n"
      "vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }\n"
      "vec4 premultiplied(vec4 c) { return vec4(c.rgb * c.a, c.a); }\n"
@@ -46,6 +47,17 @@ static NSString *const TextPrelude =
      "  if (!ssInInput(uv)) return vec4(ssFar, 0.0, ssFar, 0.0);\n"
      "  vec4 f = texture(field, uv);\n"
      "  return vec4(f.x * iPixel, f.y, f.z * iPixel, f.w);\n"
+     "}\n"
+     "int textWord(vec2 p) {\n"
+     "  vec2 uv = ssInputUV(p);\n"
+     "  if (!ssInInput(uv)) return -1;\n"
+     "  ivec2 texel = ivec2(clamp(uv * ssLanes[17].zw, vec2(0.0), ssLanes[17].zw - 1.0));\n"
+     "  return int(texelFetch(iTextWords, texel, 0).r * 255.0 + 0.5) - 1;\n"
+     "}\n"
+     "float random(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n"
+     "float noise(vec2 p) {\n"
+     "  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);\n"
+     "  return mix(mix(random(i), random(i + vec2(1.0, 0.0)), u.x), mix(random(i + vec2(0.0, 1.0)), random(i + 1.0), u.x), u.y);\n"
      "}\n"
      "float textDistance(vec2 p) { return ssField(iTextDistance, p).x; }\n"
      "float textNearOpacity(vec2 p) { return ssField(iTextDistance, p).y; }\n"
@@ -73,7 +85,9 @@ static NSString *const TextPrelude =
   dispatch_once(&once, ^{
     host = [[SSHost alloc] initWithUniformCount:TextHostLaneCount
                                    declarations:TextPrelude
-                                       textures:@[ @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextDistance", @"iSaidDistance" ]
+                                       textures:@[
+                                         @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance"
+                                       ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });
   return host;
@@ -152,7 +166,8 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   lanes[7] = TextRectLane(geometry.from);
   lanes[8] = TextRectLane(geometry.to);
   lanes[9] = (simd_float4){(float)geometry.fromBaseline, (float)geometry.fromEm, (float)geometry.toBaseline, (float)geometry.toEm};
-  lanes[10] = (simd_float4){(float)geometry.slide, (float)geometry.fade, (float)geometry.opacity, 0};
+  lanes[10] = (simd_float4){(float)geometry.slide, (float)geometry.fade, (float)geometry.opacity,
+                            (float)scene.layout.words.count};
   TextInverseLanes(scene.wholeTransform, &lanes[11], &lanes[12]);
   TextInverseLanes(geometry.transform, &lanes[13], &lanes[14]);
   lanes[15] = TextRectLane(placement.inputFrame);

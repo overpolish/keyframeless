@@ -109,7 +109,7 @@ static BOOL HasLayer(TextTemplate *each, NSString *shader) {
   return NO;
 }
 
-// The bundled templates load in number order, each ending in its face, with
+// The bundled templates load in number order, each drawing its type, with
 // fonts that resolve once registered.
 static void testBundledTemplates(void) {
   NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
@@ -118,11 +118,16 @@ static void testBundledTemplates(void) {
   NSArray<TextTemplate *> *bundled = library.templates;
   NSArray *identifiers =
       @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase",
-         @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip", @"label" ];
+         @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip", @"label",
+         @"glitch", @"extrude", @"gradient", @"neon" ];
   assert(bundled.count == identifiers.count);
   for (NSUInteger i = 0; i < bundled.count; ++i) {
     assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);
-    assert([bundled[i].look.layers.lastObject.shader isEqualToString:@"face"]);
+    // Every template draws its type, in a face or a shader that fills it.
+    BOOL drawsType = NO;
+    for (TextLayer *layer in bundled[i].look.layers)
+      drawsType |= [@[ @"face", @"gradient", @"neon" ] containsObject:layer.shader ?: @""];
+    assert(drawsType);
     CTFontRef font = TextFontNamed(bundled[i].fontName, 40);
     assert(font);
     NSString *postScript = CFBridgingRelease(CTFontCopyPostScriptName(font));
@@ -150,6 +155,9 @@ static void testBundledTemplates(void) {
   assert(bundled[16].look.words.reveal && bundled[16].look.motion.in.word.count);
   // The label's tail reaches a point the viewer can drag.
   assert(HasLayer(bundled[17], @"label") && [bundled[17].look.layers[0].parameters.lastObject.name isEqualToString:@"uTip"]);
+  // The showcase templates each run their own shader.
+  assert(HasLayer(bundled[18], @"glitch") && HasLayer(bundled[19], @"extrude") && HasLayer(bundled[20], @"gradient") &&
+         HasLayer(bundled[21], @"neon"));
   assert([library templateWithNumber:3] == bundled[2] && ![library templateWithNumber:99]);
   // Search finds a template by name or summary, any case or accent, every
   // word counting; an empty search shows them all.
@@ -173,7 +181,7 @@ static void testSavedTemplatesReload(void) {
                                                             }];
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
-  assert(library.templates.count == 19 && library.templates.lastObject.number == 4242 && notices == 2);
+  assert(library.templates.count == 23 && library.templates.lastObject.number == 4242 && notices == 2);
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
 }

@@ -80,16 +80,26 @@ static CGPoint TextCentre(CGRect rect) {
 // with the spaces between them; drawing shapes puts every word that shows at
 // full strength.
 - (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick shape:(BOOL)shape inContext:(CGContextRef)context {
-  NSUInteger said = self.said.word, count = _words.count;
+  NSUInteger said = self.said.word;
   NSUInteger only = pick == TextWordPickSaid ? said : pick == TextWordPickPrevious && said != NSNotFound && said > 0 ? said - 1 : NSNotFound;
   if (pick != TextWordPickAll && only == NSNotFound) return;
+  [self drawGlyphs:which only:pick == TextWordPickAll ? NSNotFound : only shape:shape inContext:context];
+}
+
+- (void)drawGlyphsOfWord:(NSUInteger)index inContext:(CGContextRef)context {
+  if (index < _words.count) [self drawGlyphs:TextGlyphsAll only:index shape:YES inContext:context];
+}
+
+// Every word, or word `only` alone with the spaces left out.
+- (void)drawGlyphs:(TextGlyphs)which only:(NSUInteger)only shape:(BOOL)shape inContext:(CGContextRef)context {
+  NSUInteger count = _words.count;
   NSMutableData *picked = [_alphas mutableCopy];
   CGFloat *alphas = picked.mutableBytes;
   for (NSUInteger i = 0; i < count; ++i) {
-    if (pick != TextWordPickAll && i != only) alphas[i] = 0;
+    if (only != NSNotFound && i != only) alphas[i] = 0;
     else if (shape && alphas[i] > 0) alphas[i] = 1;
   }
-  CGFloat between = pick != TextWordPickAll ? 0 : shape ? (_wholeOpacity > 0 ? 1 : 0) : _wholeOpacity;
+  CGFloat between = only != NSNotFound ? 0 : shape ? (_wholeOpacity > 0 ? 1 : 0) : _wholeOpacity;
   CGContextSaveGState(context);
   CGContextConcatCTM(context, _wholeTransform);
   [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];

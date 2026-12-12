@@ -5,14 +5,13 @@
 
 #import "TextRaster.h"
 
-// Draws one class of glyphs into a one-byte plane.
-static BOOL TextRasterizePlane(TextScene *scene, TextGlyphs which, TextWordPick pick, BOOL shape, CGSize frame,
-                               CGRect image, CGRect region, uint8_t *plane) {
+// An alpha-only context over a one-byte plane, transformed so the scene's
+// frame space lands on `region` of `image`.
+static CGContextRef TextPlaneContext(CGSize frame, CGRect image, CGRect region, uint8_t *plane) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region);
   memset(plane, 0, width * height);
-  // An alpha-only context records how much of each pixel the glyphs cover.
   CGContextRef context = CGBitmapContextCreate(plane, width, height, 8, width, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
-  if (!context) return NO;
+  if (!context) return NULL;
   // A bitmap context stores its top row first, but FxPlug textures start at the
   // region's bottom edge (docs/host/coordinates.md). Flipping the CTM makes the
   // first stored row the bottom one while glyphs stay upright in pixel space.
@@ -22,20 +21,47 @@ static BOOL TextRasterizePlane(TextScene *scene, TextGlyphs which, TextWordPick 
   // top-right one whatever resolution the host renders at.
   CGContextTranslateCTM(context, CGRectGetMinX(image) - CGRectGetMinX(region), CGRectGetMinY(image) - CGRectGetMinY(region));
   CGContextScaleCTM(context, CGRectGetWidth(image) / frame.width, CGRectGetHeight(image) / frame.height);
-  CGContextSetGrayFillColor(context, 1, 1);
   CGContextSetTextDrawingMode(context, kCGTextFill);
+  return context;
+}
+
+// Draws one class of glyphs into a one-byte plane, recording how much of each
+// pixel they cover.
+static BOOL TextRasterizePlane(TextScene *scene, TextGlyphs which, TextWordPick pick, BOOL shape, CGSize frame,
+                               CGRect image, CGRect region, uint8_t *plane) {
+  CGContextRef context = TextPlaneContext(frame, image, region, plane);
+  if (!context) return NO;
+  CGContextSetGrayFillColor(context, 1, 1);
   [scene drawGlyphs:which words:pick shape:shape inContext:context];
   CGContextRelease(context);
   return YES;
 }
 
+// Each word filled with its number, unsmoothed and replacing what is there,
+// so every pixel holds exactly the number of the word drawn last over it.
+static BOOL TextRasterizeWords(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *words) {
+  CGContextRef context = TextPlaneContext(frame, image, region, words);
+  if (!context) return NO;
+  CGContextSetShouldAntialias(context, NO);
+  CGContextSetBlendMode(context, kCGBlendModeCopy);
+  NSUInteger count = scene.layout.words.count;
+  for (NSUInteger i = 0; i < count; ++i) {
+    CGContextSetGrayFillColor(context, 1, MIN(i + 1, (NSUInteger)255) / 255.0);
+    [scene drawGlyphsOfWord:i inContext:context];
+  }
+  CGContextRelease(context);
+  return YES;
+}
+
 BOOL TextRasterizeInputs(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
-                         uint8_t *opacity) {
+                         uint8_t *opacity, uint8_t *words) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region), pixels = width * height;
   if (!width || !height || frame.width <= 0 || frame.height <= 0) return NO;
   memset(shape, 0, pixels * 4);
   memset(opacity, 0, pixels * 4);
+  memset(words, 0, pixels);
   if (!scene) return YES;
+  if (!TextRasterizeWords(scene, frame, image, region, words)) return NO;
   // Classes a scene cannot have are skipped: no accent without accented
   // words, no said word in a look that does not follow speech.
   BOOL accents = scene.state.look.accent && scene.state.markup.accentRanges.count;

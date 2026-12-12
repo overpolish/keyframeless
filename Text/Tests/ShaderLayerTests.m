@@ -96,8 +96,43 @@ static void testColoursMeetTheOutputsSpace(void) {
   free(pixels);
 }
 
+// textWord names the word under a pixel, -1 between words, as the same
+// index the layout gives the word.
+static void testWordsAreTold(void) {
+  NSString *second = @"void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n"
+                      "  int word = textWord(fragCoord);\n"
+                      "  fragColor = word == 1 ? vec4(1.0) : word == 0 ? vec4(0.0, 0.0, 0.0, 0.5) : vec4(0.0);\n"
+                      "}\n";
+  TextScene *scene = LayersScene(@"oo oo", @[ @{@"source" : second} ], TextTimingStill);
+  TextScene *plain = LayersScene(@"oo oo", @[ @{@"shader" : @"face"} ], TextTimingStill);
+  uint8_t *coverage = Paint(plain, Frame, Frame);
+  float *pixels = Render(scene, Frame, Frame);
+  NSArray<TextWord *> *words = scene.layout.words;
+  float seen[2] = {-1, -1};
+  for (int w = 0; w < 2; ++w)
+    for (int x = (int)CGRectGetMinX(words[w].bounds); x < (int)CGRectGetMaxX(words[w].bounds) && seen[w] < 0; ++x) {
+      int y = (int)CGRectGetMidY(words[w].bounds) - 10;
+      if (coverage[y * 1920 + x] == 255) seen[w] = PixelAt(pixels, x, y).w;
+    }
+  assert(seen[0] == 0.5f && seen[1] == 1);
+  assert(PixelAt(pixels, (int)(CGRectGetMaxX(words[0].bounds) + CGRectGetMinX(words[1].bounds)) / 2, (int)CGRectGetMidY(words[0].bounds)).w == 0);
+  free(coverage);
+  free(pixels);
+}
+
+// Extrude's block runs from the type towards its handle.
+static void testExtrusionsRunToTheirHandle(void) {
+  Ink face = SceneInk(LayersScene(@"Text", @[ @{@"shader" : @"face"} ], TextTimingStill));
+  NSDictionary *block = @{@"shader" : @"extrude", @"values" : @{@"uDepth" : @[ @0.5, @-0.5 ]}};
+  Ink extruded = SceneInk(LayersScene(@"Text", @[ block, @{@"shader" : @"face"} ], TextTimingStill));
+  assert(Near((double)extruded.right - face.right, 54, 3) && Near((double)face.lowRow - extruded.lowRow, 54, 3));
+  assert(extruded.left == face.left && extruded.highRow == face.highRow);
+}
+
 int main(void) {
   @autoreleasepool {
+    testWordsAreTold();
+    testExtrusionsRunToTheirHandle();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

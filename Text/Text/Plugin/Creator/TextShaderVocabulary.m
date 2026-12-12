@@ -23,6 +23,8 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iSaidLine", @"vec4: baselines and type sizes", @"iSaidLine" ], @[ @"iSaidSlide", @"float: 0 to 1", @"iSaidSlide" ],
     @[ @"iSaidFade", @"float: 0 to 1", @"iSaidFade" ], @[ @"iSaidOpacity", @"float: the said word's opacity", @"iSaidOpacity" ],
     @[ @"iChannel0", @"sampler2D: the layers below", @"iChannel0" ], @[ @"below", @"vec4 below(vec2 p)", @"below(" ],
+    @[ @"textWord", @"int textWord(vec2 p): -1 between words", @"textWord(" ], @[ @"iWordCount", @"int: how many words", @"iWordCount" ],
+    @[ @"random", @"float random(vec2 p): 0 to 1", @"random(" ], @[ @"noise", @"float noise(vec2 p): smooth, 0 to 1", @"noise(" ],
     @[ @"textMasks", @"vec4 textMasks(vec2 p): all, accent, said, before", @"textMasks(" ],
     @[ @"textDistance", @"float textDistance(vec2 p)", @"textDistance(" ],
     @[ @"textNearOpacity", @"float textNearOpacity(vec2 p)", @"textNearOpacity(" ],

@@ -19,9 +19,11 @@ NS_ASSUME_NONNULL_BEGIN
 // shape times opacity is the glyphs as they show, and whatever is drawn
 // around a glyph can fade with its word. `frame` is the frame's size at full
 // resolution, the space the scene is in; `image` and `region` are in the
-// host's pixels, y up. Both images are cleared first, so a nil scene yields
-// empty ones.
+// host's pixels, y up. `words`, a byte a pixel, holds one more than the
+// index of the word covering each pixel, up to 255, and 0 between words, so a
+// shader can treat words apart. All three are cleared first, so a nil scene
+// yields empty ones.
 BOOL TextRasterizeInputs(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
-                         uint8_t *opacity);
+                         uint8_t *opacity, uint8_t *words);
 
 NS_ASSUME_NONNULL_END

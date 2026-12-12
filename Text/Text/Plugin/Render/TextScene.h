@@ -56,6 +56,9 @@ typedef struct {
 // each word in its pose and at its opacity, or with `shape` at full strength,
 // as the outline of what shows, so a word that is not showing is left out.
 - (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick shape:(BOOL)shape inContext:(CGContextRef)context;
+// Draws word `index`'s glyphs alone at full strength, in its pose, if it
+// shows.
+- (void)drawGlyphsOfWord:(NSUInteger)index inContext:(CGContextRef)context;
 @end
 
 @interface TextScene (Said)

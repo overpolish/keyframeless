@@ -1,0 +1,75 @@
+{
+  "formatVersion": 1,
+  "id": "extrude",
+  "number": 20,
+  "name": "Extrude",
+  "summary": "Capitals standing out on a solid block of depth, its angle set by a handle.",
+  "style": {
+    "font": "Montserrat-Black",
+    "textColor": "#fff4d6",
+    "allCaps": true,
+    "layers": [
+      {
+        "shader": "extrude"
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [
+          {
+            "property": "scale",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.8
+              },
+              {
+                "atMs": 220,
+                "value": 1,
+                "easing": "back-out",
+                "overshoot": 2
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 80,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}
