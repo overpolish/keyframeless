@@ -14,6 +14,7 @@
 #import "TextParameters.h"
 #import "TextRenderer.h"
 #import "TextLookJSON.h"
+#import "TextMarkup.h"
 #import "TextState.h"
 #import "TextTemplate.h"
 #import "TextTemplateRow.h"
@@ -138,17 +139,18 @@ static TextTemplate *TextDefaultTemplate(void) {
                                     defaultX:0.5
                                     defaultY:0.5
                               parameterFlags:hidden] &&
-         // A number, so FCPXML or the editor can keyframe when each word is
-         // said; at 0 with no keyframes the words are paced evenly.
-         [creation addFloatSliderWithName:@"Said Word"
-                              parameterID:TextParameterWord
-                             defaultValue:0
-                             parameterMin:0
-                             parameterMax:10000
-                                sliderMin:0
-                                sliderMax:50
-                                    delta:1
-                           parameterFlags:kFxParameterFlag_DEFAULT];
+         // A whole number, so FCPXML or the editor can keyframe which word is
+         // said when; at 0 with no keyframes the words are paced evenly. The
+         // slider fits the default text, and the Text row refits it.
+         [creation addIntSliderWithName:@"Said Word"
+                            parameterID:TextParameterWord
+                           defaultValue:0
+                           parameterMin:0
+                           parameterMax:TextSaidWordMaximum
+                              sliderMin:0
+                              sliderMax:(int)[TextMarkup markupWithString:@"Text"].wordCount + 1
+                                  delta:1
+                         parameterFlags:kFxParameterFlag_DEFAULT];
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The Text row against a host double: it shows the stored text with its
 // accented words set apart, typing writes the text with its accents carried
-// through, and its menu accents words only when the template has an accent.
+// through, its menu accents words only when the template has an accent, and
+// it fits Said Word's slider to the text's words.
 #import "InspectorHost.h"
 #import "TextParameters.h"
 #import "TextTextRow.h"
@@ -75,12 +76,30 @@ static void testMenuAccentsWords(void) {
   assert(!area.menuProvider(NSMakeRange(0, 3)).itemArray.firstObject.action);
 }
 
+// Said Word's slider reaches one past the last word, refitted only when the
+// word count changes, punctuation going with its word as the layout has it.
+static void testSaidWordFitsTheWords(void) {
+  InspectorHost *host = [InspectorHost new];
+  KFInspectorClock *clock = [[KFInspectorClock alloc] initWithManager:host];
+  TextTextRow *row = [[TextTextRow alloc] initWithAPIManager:host clock:clock];
+  host.values[@(TextParameterString)] = @"Hello, *big* world!";
+  [row refreshInspectorValuesInAction:host];
+  assert(host.sliderMaximums[@(TextParameterWord)].intValue == 4 && host.rangeChanges == 1);
+  host.values[@(TextParameterString)] = @"Hello, small world!";
+  [row refreshInspectorValuesInAction:host];
+  assert(host.rangeChanges == 1);
+  host.values[@(TextParameterString)] = @"Hello";
+  [row refreshInspectorValuesInAction:host];
+  assert(host.sliderMaximums[@(TextParameterWord)].intValue == 2 && host.rangeChanges == 2);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
     testRefreshShowsAccents();
     testTypingKeepsAccents();
     testMenuAccentsWords();
+    testSaidWordFitsTheWords();
   }
   puts("TextRowTests passed");
   return 0;

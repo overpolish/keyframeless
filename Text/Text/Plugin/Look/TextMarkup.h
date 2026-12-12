@@ -25,6 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, copy) NSArray<NSValue *> *accentRanges;
 // The text with its markup, as the Text parameter holds it.
 @property(nonatomic, readonly, copy) NSString *string;
+// How many words `plainText` has, split as the layout splits them.
+@property(nonatomic, readonly) NSUInteger wordCount;
 - (BOOL)isAccentedAtIndex:(NSUInteger)index;
 // Whether every word `range` touches is accented, so toggling would make
 // them plain: the word at or just before `range` when it is empty.

@@ -11,4 +11,8 @@
 @property(nonatomic) BOOL refuseWrites;
 @property(nonatomic) NSInteger actionDepth, undoDepth, writes, depthAtWrite, undoDepthAtWrite;
 @property(nonatomic, copy) NSString *undoName;
+// Slider maximums set through the dynamic parameter API, by parameter ID, and
+// how many times one was set.
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *sliderMaximums;
+@property(nonatomic) NSInteger rangeChanges;
 @end

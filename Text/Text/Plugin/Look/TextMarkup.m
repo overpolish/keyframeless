@@ -38,6 +38,10 @@ static NSArray<NSValue *> *TextWordsReached(NSString *text, NSArray<NSValue *> *
   NSArray<NSValue *> *_words;
 }
 
+- (NSUInteger)wordCount {
+  return TextWordsOf(self.plainText).count;
+}
+
 // Read in one pass as characters and markers, so escapes never need looking
 // back for: unescaped asterisks pair up in order, and one left over is
 // literal.

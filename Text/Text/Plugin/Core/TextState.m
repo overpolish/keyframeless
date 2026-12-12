@@ -28,21 +28,6 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
   return (TextTiming){elapsed, length, play};
 }
 
-// The Word parameter's keyframes as word timings: each keyframe's time into
-// the clip and the parameter's value there. Only times and values are read,
-// so any interpolation FCPXML gives the keyframes works.
-// How many words the clip's text has, as the layout finds them.
-static NSUInteger TextWordCount(NSString *markup) {
-  NSString *text = [TextMarkup markupWithString:markup].plainText;
-  __block NSUInteger count = 0;
-  [text enumerateSubstringsInRange:NSMakeRange(0, text.length)
-                           options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
-                        usingBlock:^(NSString *__unused word, NSRange __unused range, NSRange __unused enclosing, BOOL *__unused stop) {
-                          ++count;
-                        }];
-  return count;
-}
-
 // The Word parameter is read at the frame's own time, where keyframes set in
 // Final Cut Pro sit. FCPXML that writes them scales its times to the title's
 // timeline, which FCP stretches over the clip (docs/host/parameters.md); a
@@ -57,9 +42,9 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   CMTimeScale scale = time.timescale ?: 60000;
   double first = CMTimeGetSeconds(start);
   return TextWordTimesCounted(^double(double seconds) {
-    double value = 0;
-    [get getFloatValue:&value fromParameter:TextParameterWord atTime:CMTimeMakeWithSeconds(first + seconds, scale)];
-    return value;
+    int value = 0;
+    [get getIntValue:&value fromParameter:TextParameterWord atTime:CMTimeMakeWithSeconds(first + seconds, scale)];
+    return (double)value;
   }, CMTimeGetSeconds(duration), CMTimeGetSeconds(time) - first, count, look.words.visible);
 }
 
@@ -99,7 +84,7 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
                           placement:placement
                                look:parsedLook
                              timing:TextTimingAt(apiManager, time, (TextMotionPlay){animateIn, animateOut})
-                          wordTimes:TextWordTimesFrom(apiManager, time, TextWordCount(text ?: @""), parsedLook)];
+                          wordTimes:TextWordTimesFrom(apiManager, time, [TextMarkup markupWithString:text ?: @""].wordCount, parsedLook)];
 }
 
 // A property list keeps the state readable as fields are added, at a cost

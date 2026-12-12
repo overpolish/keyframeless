@@ -19,6 +19,8 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   ICTextArea *_area;
   TextMarkup *_markup;
   TextLook *_look;
+  // The word count Said Word's slider was last fitted to.
+  NSUInteger _fittedWords;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -29,6 +31,7 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   _clock = clock;
   _markup = [TextMarkup markupWithString:@""];
   _look = [TextLook plain];
+  _fittedWords = NSNotFound;
   self.autoresizingMask = NSViewWidthSizable;
   NSTextField *label = [NSTextField labelWithString:@"Text"];
   label.font = ICInspectorTokens.labelFont;
@@ -77,6 +80,7 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   NSString *text = nil, *look = nil;
   if (![get getStringParameterValue:&text fromParameter:TextParameterString]) return;
   [get getStringParameterValue:&look fromParameter:TextParameterLook];
+  [self fitSaidWordTo:[TextMarkup markupWithString:text ?: @""].wordCount];
   TextLook *read = [TextLook lookWithJSONString:look];
   BOOL changed = ![text ?: @"" isEqualToString:_markup.string] || (read.accent != nil) != (_look.accent != nil) ||
                  read.accent.coloured != _look.accent.coloured;
@@ -84,6 +88,22 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   if (_area.editing || !changed) return;
   _markup = [TextMarkup markupWithString:text ?: @""];
   [self show];
+}
+
+// Said Word's slider runs from 0 to one past the last word, which clears the
+// marks. The row sees every change to the text while the inspector shows it,
+// typed, undone, applied from the Creator or imported, and the slider only
+// matters then. Only the slider's range changes: the parameter's own limit
+// stays high so no keyframed value is clamped when words are taken out.
+- (void)fitSaidWordTo:(NSUInteger)words {
+  if (words == _fittedWords) return;
+  id<FxDynamicParameterAPI_v3> dynamic = [_apiManager apiForProtocol:@protocol(FxDynamicParameterAPI_v3)];
+  if (dynamic && ![dynamic setParameter:TextParameterWord
+                             intMinimum:0
+                                maximum:TextSaidWordMaximum
+                          sliderMinimum:0
+                          sliderMaximum:(int)words + 1])
+    _fittedWords = words;
 }
 
 - (NSView *)inspectorRefreshView {

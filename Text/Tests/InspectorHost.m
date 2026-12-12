@@ -3,7 +3,10 @@
 
 @implementation InspectorHost
 - (instancetype)init {
-  if ((self = [super init])) _values = [NSMutableDictionary dictionary];
+  if ((self = [super init])) {
+    _values = [NSMutableDictionary dictionary];
+    _sliderMaximums = [NSMutableDictionary dictionary];
+  }
   return self;
 }
 - (id)apiForProtocol:(Protocol *)protocol {
@@ -52,5 +55,14 @@
 }
 - (BOOL)setIntValue:(int)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
   return [self write:@(value) to:parameterID];
+}
+- (NSError *)setParameter:(UInt32)parameterID
+               intMinimum:(int)min
+                  maximum:(int)max
+            sliderMinimum:(int)sliderMin
+            sliderMaximum:(int)sliderMax {
+  self.rangeChanges++;
+  self.sliderMaximums[@(parameterID)] = @(sliderMax);
+  return nil;
 }
 @end

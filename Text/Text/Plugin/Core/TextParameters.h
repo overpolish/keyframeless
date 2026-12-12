@@ -54,6 +54,10 @@ enum {
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
 
+// Said Word's limit stays high so no keyframed count is ever clamped; its
+// slider reaches one past the clip's last word, set as the text changes.
+static const int TextSaidWordMaximum = 10000;
+
 // Parameter ranges, shared by registration and the on-screen control's drags.
 static const double TextSizeMinimum = 1, TextSizeMaximum = 2000;
 static const double TextWidthMinimum = 1, TextWidthMaximum = 10000;
