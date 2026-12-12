@@ -45,39 +45,33 @@ static const double TextPreviewHold = 1.2;
   NSString *_text;
   CGFloat _size;
   TextCreatorPreview *_preview;
-  NSButton *_play;
+  NSButton *_play, *_apply, *_save;
   NSTextField *_status;
+  ICFadingScrollView *_scroll;
   NSTimer *_timer;
   CFTimeInterval _playStart;
 }
 
 - (instancetype)initWithModel:(TextCreatorModel *)model sampleText:(NSString *)text typeSize:(CGFloat)size {
-  NSRect frame = {NSZeroPoint, TextCreatorWindowSize};
-  if (!(self = [super initWithFrame:frame])) return nil;
+  if (!(self = [super initWithFrame:(NSRect){NSZeroPoint, TextCreatorWindowSize}])) return nil;
   _model = model;
   _text = text.length ? [text copy] : @"Text";
   _size = size > 0 ? size : 100;
-  CGFloat side = TextCreatorPanelWidth + 20, previewWidth = NSWidth(frame) - side - 32;
-  _preview = [[TextCreatorPreview alloc]
-      initWithFrame:NSMakeRect(16, NSHeight(frame) - 16 - previewWidth * 9 / 16, previewWidth, previewWidth * 9 / 16)];
+  _preview = [[TextCreatorPreview alloc] initWithFrame:NSZeroRect];
   _preview.wantsLayer = YES;
   _preview.layer.cornerRadius = 6;
   _preview.layer.masksToBounds = YES;
   [self addSubview:_preview];
-
   _play = [NSButton buttonWithTitle:@"Play" target:self action:@selector(togglePlay:)];
-  _play.frame = NSMakeRect(16, NSMinY(_preview.frame) - 40, 90, 28);
   [self addSubview:_play];
-  NSButton *apply = [NSButton buttonWithTitle:@"Apply to Clip" target:self action:@selector(apply:)];
-  apply.frame = NSMakeRect(NSMaxX(_preview.frame) - 290, 16, 130, 28);
-  [self addSubview:apply];
-  NSButton *save = [NSButton buttonWithTitle:@"Save as Template" target:self action:@selector(save:)];
-  save.keyEquivalent = @"\r";
-  save.frame = NSMakeRect(NSMaxX(_preview.frame) - 150, 16, 150, 28);
-  [self addSubview:save];
+  _apply = [NSButton buttonWithTitle:@"Apply to Clip" target:self action:@selector(apply:)];
+  [self addSubview:_apply];
+  _save = [NSButton buttonWithTitle:@"Save as Template" target:self action:@selector(save:)];
+  _save.keyEquivalent = @"\r";
+  [self addSubview:_save];
   _status = [NSTextField labelWithString:@""];
   _status.textColor = NSColor.secondaryLabelColor;
-  _status.frame = NSMakeRect(16, 20, NSMinX(apply.frame) - 24, 18);
+  _status.lineBreakMode = NSLineBreakByTruncatingTail;
   [self addSubview:_status];
 
   TextCreatorPanel *panel = [[TextCreatorPanel alloc] initWithModel:model];
@@ -85,13 +79,43 @@ static const double TextPreviewHold = 1.2;
   panel.onChange = ^{
     [weakSelf refreshPreview];
   };
-  ICFadingScrollView *scroll =
-      [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(NSWidth(frame) - side, 0, side, NSHeight(frame))];
-  scroll.documentView = panel;
-  [self addSubview:scroll];
+  _scroll = [[ICFadingScrollView alloc] initWithFrame:NSZeroRect];
+  _scroll.documentView = panel;
+  [self addSubview:_scroll];
+  [self layOut];
   [panel scrollPoint:NSZeroPoint];
   [self refreshPreview];
   return self;
+}
+
+// The host's window can be resized, and the content is pinned to it, so the
+// parts are placed again for every size: the panel at a fixed width down the
+// right, the preview filling the rest at 16:9 with Play beneath it, and the
+// status and buttons along the bottom.
+- (void)layOut {
+  NSRect bounds = self.bounds;
+  CGFloat side = TextCreatorPanelWidth + 20, margin = 16, buttonHeight = 28;
+  _scroll.frame = NSMakeRect(NSWidth(bounds) - side, 0, side, NSHeight(bounds));
+  CGFloat left = margin, right = NSWidth(bounds) - side - margin;
+  CGFloat bottomBar = margin + buttonHeight + margin, playRow = buttonHeight + 12;
+  CGFloat width = MAX(right - left, 0);
+  CGFloat height = MIN(width * 9 / 16, MAX(NSHeight(bounds) - margin - bottomBar - playRow, 0));
+  width = height * 16 / 9;
+  _preview.frame = NSMakeRect(left, NSHeight(bounds) - margin - height, width, height);
+  _play.frame = NSMakeRect(left, NSMinY(_preview.frame) - playRow, 90, buttonHeight);
+  _save.frame = NSMakeRect(right - 150, margin, 150, buttonHeight);
+  _apply.frame = NSMakeRect(NSMinX(_save.frame) - 140, margin, 130, buttonHeight);
+  _status.frame = NSMakeRect(left, margin + 4, MAX(NSMinX(_apply.frame) - left - 8, 0), 18);
+}
+
+- (void)setFrameSize:(NSSize)size {
+  [super setFrameSize:size];
+  [self layOut];
+}
+
+- (void)layout {
+  [super layout];
+  [self layOut];
 }
 
 - (void)viewDidMoveToWindow {
