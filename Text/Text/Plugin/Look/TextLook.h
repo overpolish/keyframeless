@@ -24,6 +24,22 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) TextColour colour;
 @end
 
+// How a look follows the words as they are said (TextSpeech.h): whether each
+// word comes on as it is said, how many of the latest said words show (0 for
+// every one), and the said word's own colour when `coloured`.
+@interface TextWords : NSObject <NSCopying>
+- (instancetype)initWithReveal:(BOOL)reveal visible:(NSUInteger)visible coloured:(BOOL)coloured colour:(TextColour)colour;
+// Every word showing, none set apart.
++ (instancetype)none;
+@property(nonatomic, readonly) BOOL reveal;
+@property(nonatomic, readonly) NSUInteger visible;
+@property(nonatomic, readonly) BOOL coloured;
+@property(nonatomic, readonly) TextColour colour;
+@end
+
+// The most words a look keeps showing at once, short of every one.
+static const NSUInteger TextWordsVisibleLimit = 12;
+
 // How the words fall into lines: wrapped to the box as written; stacked a
 // couple to a line with each accented run on a line of its own; or wrapped
 // with each line starting a step further along, `step` ems at a time.
@@ -34,7 +50,8 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 };
 
 // How a title looks beyond its font, colour and layout: whether it is set in
-// capitals, its accent and arrangement, the stack of layers drawn for it back
+// capitals, its accent and arrangement, how it follows the words being said,
+// the stack of layers drawn for it back
 // to front (TextLayer.h), and how it moves. A clip keeps its look whole in
 // one hidden parameter, so it renders the same wherever its template went.
 @interface TextLook : NSObject
@@ -42,6 +59,7 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
                          accent:(nullable TextAccent *)accent
                     arrangement:(TextArrangement)arrangement
                            step:(CGFloat)step
+                          words:(TextWords *)words
                          layers:(NSArray<TextLayer *> *)layers
                          motion:(TextMotion *)motion NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -54,6 +72,10 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 @property(nonatomic, readonly) TextArrangement arrangement;
 // A staircase's step, in ems.
 @property(nonatomic, readonly) CGFloat step;
+@property(nonatomic, readonly) TextWords *words;
+// Whether anything in the look depends on which word is being said: the
+// words settings or a layer marking the said word.
+@property(nonatomic, readonly) BOOL followsSpeech;
 // Copies, so the look stays as it was made.
 @property(nonatomic, readonly, copy) NSArray<TextLayer *> *layers;
 @property(nonatomic, readonly) TextMotion *motion;

@@ -49,4 +49,20 @@
   [self addGap];
 }
 
+// How the look follows the words as they are said. Pill, underline and word
+// glow layers mark the said word too; they are added under Layers.
+- (void)addWordRows {
+  NSTextField *heading = ICHeadingLabel(@"Words");
+  heading.frame = NSMakeRect(ICInspectorLabelInset, 0, TextCreatorPanelWidth - ICInspectorLabelInset, 20);
+  [self add:heading];
+  TextCreatorModel *model = self.model;
+  [self switchNamed:@"Come On as Said" value:model.revealWords change:^(TextCreatorModel *m, BOOL on) { m.revealWords = on; }];
+  // 0 shows every word.
+  [self slider:@"Showing" minimum:0 maximum:TextWordsVisibleLimit suffix:@"" digits:0 value:model.visibleWords
+        change:^(TextCreatorModel *m, double v) { m.visibleWords = (NSUInteger)lround(MAX(v, 0)); }];
+  [self switchNamed:@"Said Colour" value:model.saidColoured change:^(TextCreatorModel *m, BOOL on) { m.saidColoured = on; }];
+  [self colour:@"Color" value:model.saidColour change:^(TextCreatorModel *m, TextColour c) { m.saidColour = c; }];
+  [self addGap];
+}
+
 @end

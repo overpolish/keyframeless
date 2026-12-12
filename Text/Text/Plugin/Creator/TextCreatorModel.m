@@ -26,6 +26,11 @@
     _accentColour = accent ? accent.colour : (TextColour){1, 0.84, 0.04, 1};
     _arrangement = look.arrangement;
     _step = look.step > 0 ? look.step : 1;
+    TextWords *words = look.words;
+    _revealWords = words.reveal;
+    _visibleWords = words.visible;
+    _saidColoured = words.coloured;
+    _saidColour = words.coloured ? words.colour : (TextColour){1, 0.839, 0.039, 1};
     _layers = [NSMutableArray array];
     for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
     _inPhase = look.motion.in;
@@ -44,6 +49,10 @@
                                               accent:accent
                                          arrangement:self.arrangement
                                                 step:self.step
+                                               words:[[TextWords alloc] initWithReveal:self.revealWords
+                                                                               visible:self.visibleWords
+                                                                              coloured:self.saidColoured
+                                                                                colour:self.saidColour]
                                               layers:self.layers
                                               motion:[[TextMotion alloc] initWithIn:self.inPhase out:self.outPhase]];
   return [[TextTemplate alloc] initWithIdentifier:identifier

@@ -7,6 +7,7 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 
+#import "TextSpeech.h"
 #import "TextState.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -22,16 +23,31 @@ typedef NS_ENUM(NSInteger, TextPaintKind) {
   TextPaintSilhouette,
   // A background layer's boxes.
   TextPaintBackground,
+  // A pill layer's box behind the said word.
+  TextPaintPill,
+  // An underline layer's line under the said word.
+  TextPaintUnderline,
+};
+
+// Which words a glyph paint takes, by the word being said: every word, all
+// but the said one, the said one alone, or the said one at the strength its
+// glow has come up to with the word before at what is left of its own.
+typedef NS_ENUM(NSInteger, TextWordPick) {
+  TextWordPickAll,
+  TextWordPickUnsaid,
+  TextWordPickSaid,
+  TextWordPickSaidFading,
 };
 
 // One mask to paint, moved by `offset` in frame pixels, as a shadow falls. A
-// face paint takes only the `glyphs` it names, so accented words can be
-// painted apart in their own colour.
+// face or silhouette paint takes only the `glyphs` and `words` it names, so
+// accented words and the said word can be painted apart in their own colour.
 typedef struct {
   TextPaintKind kind;
   CGFloat spread;
   CGPoint offset;
   TextGlyphs glyphs;
+  TextWordPick words;
 } TextPaint;
 
 // A title at one moment, laid out for a frame with every word in its pose:
@@ -49,6 +65,8 @@ typedef struct {
 @property(nonatomic, readonly) BOOL moving;
 // Everything the scene can mark, in frame space; infinite while moving.
 @property(nonatomic, readonly) CGRect bounds;
+// The word being said, its index in the layout's words, and how long ago.
+@property(nonatomic, readonly) TextSaid said;
 // Paints into `context`, whose transform maps frame space to its pixels, in
 // white at the coverage the paint records. Outlines and backgrounds take
 // their sizes from `layer`.

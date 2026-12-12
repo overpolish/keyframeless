@@ -40,17 +40,31 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
   CGFloat ascent = 0, descent = 0;
   double width = CTLineGetTypographicBounds(line, &ascent, &descent, NULL) - CTLineGetTrailingWhitespaceWidth(line);
   _bounds = CGRectMake(baseline.x, baseline.y - descent, fmax(width, 0), ascent + descent);
-  NSMutableArray<TextWord *> *words = [NSMutableArray array];
+  NSMutableArray<NSValue *> *found = [NSMutableArray array];
   [text enumerateSubstringsInRange:_range
                            options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
                         usingBlock:^(NSString *__unused word, NSRange wordRange, NSRange __unused enclosing,
                                      BOOL *__unused stop) {
-                          CGFloat start = CTLineGetOffsetForStringIndex(line, (CFIndex)wordRange.location, NULL);
-                          CGFloat end = CTLineGetOffsetForStringIndex(line, (CFIndex)NSMaxRange(wordRange), NULL);
-                          CGRect bounds = CGRectMake(baseline.x + fmin(start, end), baseline.y - descent,
-                                                     fabs(end - start), ascent + descent);
-                          [words addObject:[[TextWord alloc] initWithRange:wordRange bounds:bounds]];
+                          [found addObject:[NSValue valueWithRange:wordRange]];
                         }];
+  // Foundation's words leave out the punctuation beside them, which then
+  // moves, shows and takes marks with its word: a word takes what follows it
+  // up to a space or the next word, and what comes before it back to a space.
+  NSCharacterSet *blank = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+  NSMutableArray<TextWord *> *words = [NSMutableArray array];
+  NSUInteger claimed = _range.location;
+  for (NSUInteger i = 0; i < found.count; ++i) {
+    NSRange word = found[i].rangeValue;
+    NSUInteger first = word.location, end = NSMaxRange(word);
+    NSUInteger limit = i + 1 < found.count ? found[i + 1].rangeValue.location : NSMaxRange(_range);
+    while (first > claimed && ![blank characterIsMember:[text characterAtIndex:first - 1]]) first--;
+    while (end < limit && ![blank characterIsMember:[text characterAtIndex:end]]) end++;
+    claimed = end;
+    CGFloat start = CTLineGetOffsetForStringIndex(line, (CFIndex)first, NULL);
+    CGFloat stop = CTLineGetOffsetForStringIndex(line, (CFIndex)end, NULL);
+    CGRect bounds = CGRectMake(baseline.x + fmin(start, stop), baseline.y - descent, fabs(stop - start), ascent + descent);
+    [words addObject:[[TextWord alloc] initWithRange:NSMakeRange(first, end - first) bounds:bounds]];
+  }
   _words = [words copy];
   return self;
 }

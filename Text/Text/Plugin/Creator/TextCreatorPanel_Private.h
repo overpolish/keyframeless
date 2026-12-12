@@ -40,6 +40,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)addArrangementRows;
 // The accent's switch, face, size and colour.
 - (void)addAccentRows;
+// Words coming on as said, how many show, and the said word's colour.
+- (void)addWordRows;
 @end
 
 NS_ASSUME_NONNULL_END

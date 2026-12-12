@@ -41,6 +41,18 @@ static TextAccent *TextAccentFromJSON(id object) {
   return [[TextAccent alloc] initWithFontName:font scale:MIN(MAX(size, 0.25), 4) coloured:coloured colour:colour];
 }
 
+static TextWords *TextWordsFromJSON(id object) {
+  if (![object isKindOfClass:NSDictionary.class]) return [TextWords none];
+  TextColour colour = {1, 1, 1, 1};
+  BOOL coloured = TextColourFromHex(object[@"color"], &colour);
+  id visible = object[@"visible"];
+  NSInteger count = [visible isKindOfClass:NSNumber.class] ? [visible integerValue] : 0;
+  return [[TextWords alloc] initWithReveal:[object[@"reveal"] isKindOfClass:NSNumber.class] && [object[@"reveal"] boolValue]
+                                   visible:(NSUInteger)MAX(count, 0)
+                                  coloured:coloured
+                                    colour:colour];
+}
+
 @implementation TextLook (JSON)
 
 + (instancetype)lookWithJSONObject:(id)object {
@@ -62,6 +74,7 @@ static TextAccent *TextAccentFromJSON(id object) {
                                 accent:TextAccentFromJSON(json[@"accent"])
                            arrangement:arrangement == NSNotFound ? TextArrangementLines : (TextArrangement)arrangement
                                   step:[step isKindOfClass:NSNumber.class] ? MIN(MAX([step doubleValue], 0), 4) : 1
+                                 words:TextWordsFromJSON(json[@"words"])
                                 layers:layers
                                 motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
 }
@@ -87,6 +100,12 @@ static TextAccent *TextAccentFromJSON(id object) {
     NSMutableDictionary *accentJSON = [@{@"font" : accent.fontName, @"scale" : @(accent.scale)} mutableCopy];
     if (accent.coloured) accentJSON[@"color"] = TextHexFromColour(accent.colour);
     json[@"accent"] = accentJSON;
+  }
+  TextWords *words = self.words;
+  if (words.reveal || words.visible || words.coloured) {
+    NSMutableDictionary *wordsJSON = [@{@"reveal" : @(words.reveal), @"visible" : @(words.visible)} mutableCopy];
+    if (words.coloured) wordsJSON[@"color"] = TextHexFromColour(words.colour);
+    json[@"words"] = wordsJSON;
   }
   return json;
 }

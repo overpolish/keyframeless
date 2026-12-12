@@ -151,6 +151,20 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
   return pose;
 }
 
+- (TextPose)wordInPoseAt:(double)since {
+  if (self.in.word.count) return TextPoseOfTracks(self.in.word, since);
+  TextPose pose = TextPoseRest;
+  if (since < 0) pose.opacity = 0;
+  return pose;
+}
+
+- (TextPose)wordOutPoseAt:(double)since {
+  if (self.out.word.count) return TextPoseOfTracks(self.out.word, since);
+  TextPose pose = TextPoseRest;
+  if (since >= 0) pose.opacity = 0;
+  return pose;
+}
+
 // Words go off in the order they came on, the last finishing with the clip.
 - (TextPose)poseOfWord:(NSUInteger)index
                     of:(NSUInteger)count

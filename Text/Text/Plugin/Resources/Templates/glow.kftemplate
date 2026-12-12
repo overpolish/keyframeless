@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "id": "glow",
+  "number": 13,
+  "name": "Glow",
+  "summary": "Clean type, the word being said glowing in the highlight colour.",
+  "style": {
+    "font": "Inter-Regular_Bold",
+    "layers": [
+      {
+        "kind": "wordGlow",
+        "color": "#ffd60a",
+        "radius": 0.35
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

@@ -21,6 +21,28 @@ CGRect TextMarkedRegion(TextScene *scene, CGSize frame, CGRect image, CGRect lim
   return CGRectIsEmpty(region) ? CGRectNull : region;
 }
 
+// Type that reads on `colour`: black on a light one, white on a dark one, as
+// Screenwide sets a word on its pill.
+static TextColour TextInkOn(TextColour colour) {
+  BOOL light = 0.2126 * colour.red + 0.7152 * colour.green + 0.0722 * colour.blue > 0.5;
+  return light ? (TextColour){0, 0, 0, 1} : (TextColour){1, 1, 1, 1};
+}
+
+// The said word's own colour: the look's, or failing that type that reads on
+// the frontmost pill. NO when the said word keeps the face's colours.
+static BOOL TextSaidColour(TextLook *look, TextColour *colour) {
+  if (look.words.coloured) {
+    *colour = look.words.colour;
+    return YES;
+  }
+  for (TextLayer *layer in look.layers.reverseObjectEnumerator)
+    if (layer.kind == TextLayerPill) {
+      *colour = TextInkOn(layer.colour);
+      return YES;
+    }
+  return NO;
+}
+
 static simd_float4 TextSIMDColour(TextColour colour) {
   return (simd_float4){(float)colour.red, (float)colour.green, (float)colour.blue, (float)colour.alpha};
 }
@@ -78,20 +100,28 @@ static simd_float4 TextSIMDColour(TextColour colour) {
   if (!scene || CGRectIsNull(region) || CGRectIsEmpty(region) || frame.width <= 0) return layers;
   CGFloat em = scene.em, pixels = CGRectGetWidth(image) / frame.width;
   for (TextLayer *layer in scene.state.look.layers) {
-    TextPaint paint = {TextPaintFace, 0, CGPointZero, TextGlyphsAll};
+    TextPaint paint = {TextPaintFace, 0, CGPointZero, TextGlyphsAll, TextWordPickAll};
     TextColour colour = layer.colour;
     CGFloat blur = 0;
     switch (layer.kind) {
     case TextLayerFace: {
       // An accent with a colour of its own paints its words as a second
-      // mask over the rest.
+      // mask over the rest, and a said word with its own colour a third.
       TextAccent *accent = scene.state.look.accent;
+      TextColour said = colour;
+      BOOL saidApart = scene.said.word != NSNotFound && TextSaidColour(scene.state.look, &said);
+      paint.words = saidApart ? TextWordPickUnsaid : TextWordPickAll;
       colour = scene.state.style.colour;
       if (accent.coloured && scene.state.markup.accentRanges.count) {
         paint.glyphs = TextGlyphsPlain;
         [layers addPaint:paint layer:layer colour:colour blur:0 scene:scene frame:frame image:image region:region];
         paint.glyphs = TextGlyphsAccented;
         colour = accent.colour;
+      }
+      if (saidApart) {
+        [layers addPaint:paint layer:layer colour:colour blur:0 scene:scene frame:frame image:image region:region];
+        paint = (TextPaint){TextPaintFace, 0, CGPointZero, TextGlyphsAll, TextWordPickSaid};
+        colour = said;
       }
       break;
     }
@@ -102,16 +132,28 @@ static simd_float4 TextSIMDColour(TextColour colour) {
     case TextLayerShadow: {
       CGFloat angle = layer.angle * M_PI / 180, distance = layer.distance * em;
       paint = (TextPaint){TextPaintSilhouette, 0, CGPointMake(sin(angle) * distance, cos(angle) * distance),
-                          TextGlyphsAll};
+                          TextGlyphsAll, TextWordPickAll};
       blur = layer.softness * em * pixels;
       break;
     }
     case TextLayerGlow:
-      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero, TextGlyphsAll};
+      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero, TextGlyphsAll, TextWordPickAll};
       blur = layer.radius * em * (1 - TextGlowSolidShare) * pixels;
       break;
     case TextLayerBackground:
       paint.kind = TextPaintBackground;
+      break;
+    case TextLayerPill:
+      paint.kind = TextPaintPill;
+      break;
+    case TextLayerUnderline:
+      if (layer.width <= 0) continue;
+      paint.kind = TextPaintUnderline;
+      break;
+    case TextLayerWordGlow:
+      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero, TextGlyphsAll,
+                          TextWordPickSaidFading};
+      blur = layer.radius * em * (1 - TextGlowSolidShare) * pixels;
       break;
     }
     [layers addPaint:paint layer:layer colour:colour blur:blur scene:scene frame:frame image:image region:region];

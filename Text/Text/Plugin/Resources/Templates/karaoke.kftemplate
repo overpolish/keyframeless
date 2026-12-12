@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "id": "karaoke",
+  "number": 12,
+  "name": "Karaoke",
+  "summary": "Heavy capitals, the word being said lit up in its colour.",
+  "style": {
+    "font": "Montserrat-ExtraBold",
+    "allCaps": true,
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "words": {
+      "color": "#4ade80"
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

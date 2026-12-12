@@ -63,10 +63,15 @@
           start = end;
           continue;
         }
-        CGContextSaveGState(context);
         BOOL moved = transforms && word != NSNotFound;
+        CGFloat opacity = moved && alphas ? alphas[word] : alpha;
+        if (opacity <= 0) {
+          start = end;
+          continue;
+        }
+        CGContextSaveGState(context);
         if (moved) CGContextConcatCTM(context, transforms[word]);
-        CGContextSetAlpha(context, moved && alphas ? alphas[word] : alpha);
+        CGContextSetAlpha(context, opacity);
         CGContextTranslateCTM(context, line.baseline.x, line.baseline.y);
         CTFontDrawGlyphs(font, (const CGGlyph *)glyphs.bytes + start, (const CGPoint *)positions.bytes + start,
                          (size_t)(end - start), context);

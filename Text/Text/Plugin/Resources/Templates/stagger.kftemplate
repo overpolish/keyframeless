@@ -1,0 +1,94 @@
+{
+  "formatVersion": 1,
+  "id": "stagger",
+  "number": 16,
+  "name": "Stagger",
+  "summary": "Each word rising in as it is said, three showing at a time, the oldest lifting off.",
+  "style": {
+    "font": "Montserrat-ExtraBold",
+    "allCaps": true,
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "words": {
+      "reveal": true,
+      "visible": 3
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 120,
+                "value": 1
+              }
+            ]
+          },
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.3
+              },
+              {
+                "atMs": 200,
+                "value": 0,
+                "easing": "ease-out"
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 60
+      },
+      "out": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 200,
+                "value": 0,
+                "easing": "ease-in"
+              }
+            ]
+          },
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 200,
+                "value": -0.3,
+                "easing": "ease-in"
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

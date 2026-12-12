@@ -116,6 +116,11 @@ typedef struct {
                     at:(double)elapsed
               duration:(double)duration
                   play:(TextMotionPlay)play;
+// A word's in or out phase `since` seconds after it starts, for words that
+// come on as they are said or go off as later ones are (TextSpeech.h). With
+// no word tracks a word comes on or goes off at once.
+- (TextPose)wordInPoseAt:(double)since;
+- (TextPose)wordOutPoseAt:(double)since;
 @end
 
 NS_ASSUME_NONNULL_END

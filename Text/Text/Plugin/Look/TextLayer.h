@@ -13,7 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // One layer of a look's stack, drawn back to front. Each kind is a built-in
 // function any template can add: the type's face, an outline around it, a
-// shadow or glow cast from it, or a box behind it. Lengths are in ems of the
+// shadow or glow cast from it, a box behind it, or a mark on the word being
+// said. Lengths are in ems of the
 // type; colours are straight-alpha sRGB. Fields a kind does not use are kept
 // but ignored, so switching a layer's kind keeps what it had.
 typedef NS_ENUM(NSInteger, TextLayerKind) {
@@ -30,6 +31,15 @@ typedef NS_ENUM(NSInteger, TextLayerKind) {
   // A box `padding` past the text on every side with corners rounded by
   // `radius`: one behind the block, or one per line.
   TextLayerBackground,
+  // The rest follow the word being said (TextSpeech.h). A box `padding` past
+  // it with corners rounded by `radius`, sliding to each word as it is said.
+  TextLayerPill,
+  // A line `width` thick with its middle `distance` below the word's
+  // baseline, as wide as the word and sliding to each word as it is said.
+  TextLayerUnderline,
+  // Light reaching `radius` past the word, coming up as it is said while the
+  // light on the word before dies away.
+  TextLayerWordGlow,
 };
 
 typedef NS_ENUM(NSInteger, TextBackgroundShape) {
@@ -56,7 +66,8 @@ typedef NS_ENUM(NSInteger, TextBackgroundShape) {
 - (CGFloat)reachWithOutline:(CGFloat)outline;
 @end
 
-// The kinds' names in JSON and the Creator, indexed by kind.
+// The kinds' names in JSON, and as the Creator shows them, indexed by kind.
 NSArray<NSString *> *TextLayerKindNames(void);
+NSArray<NSString *> *TextLayerKindTitles(void);
 
 NS_ASSUME_NONNULL_END

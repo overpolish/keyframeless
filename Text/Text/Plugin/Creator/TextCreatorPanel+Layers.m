@@ -21,7 +21,7 @@
   for (NSUInteger index = layers.count; index-- > 0;) {
     TextLayer *layer = layers[index];
     ICListItemHeading *title =
-        [[ICListItemHeading alloc] initWithTitle:TextLayerKindNames()[layer.kind].capitalizedString
+        [[ICListItemHeading alloc] initWithTitle:TextLayerKindTitles()[layer.kind]
                                         canMoveForward:index + 1 < layers.count
                                            canMoveBack:index > 0];
     TextCreatorModel *model = self.model;
@@ -36,12 +36,18 @@
     [self add:title];
     [self addRowsForLayer:layer];
   }
-  ICPopUpRow *add = [[ICPopUpRow alloc] initWithLabel:@"Add Layer"
-                                                            items:@[ @"Outline", @"Shadow", @"Glow", @"Background", @"Face" ]];
+  // Kinds in the order they are most often added, faces last.
+  NSArray<NSString *> *titles = TextLayerKindTitles();
+  ICPopUpRow *add = [[ICPopUpRow alloc]
+      initWithLabel:@"Add Layer"
+              items:@[
+                titles[TextLayerOutline], titles[TextLayerShadow], titles[TextLayerGlow], titles[TextLayerBackground],
+                titles[TextLayerPill], titles[TextLayerUnderline], titles[TextLayerWordGlow], titles[TextLayerFace]
+              ]];
   add.selection = @"Choose…";
   TextCreatorModel *model = self.model;
   add.onChange = ^(NSString *selection) {
-    NSUInteger kind = [TextLayerKindNames() indexOfObject:selection.lowercaseString];
+    NSUInteger kind = [TextLayerKindTitles() indexOfObject:selection];
     if (kind == NSNotFound) return;
     [model addLayerOfKind:(TextLayerKind)kind];
     [weakSelf structureChanged];
@@ -78,12 +84,21 @@
           change:^(TextCreatorModel *m, double v) { layer.angle = v; }];
     break;
   }
-  case TextLayerGlow: {
+  case TextLayerGlow:
+  case TextLayerWordGlow: {
     [self slider:@"Radius" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.radius
           change:^(TextCreatorModel *m, double v) { layer.radius = v; }];
     break;
   }
-  case TextLayerBackground: {
+  case TextLayerUnderline: {
+    [self slider:@"Thickness" minimum:0 maximum:0.3 suffix:@"" digits:2 value:layer.width
+          change:^(TextCreatorModel *m, double v) { layer.width = v; }];
+    [self slider:@"Below" minimum:0 maximum:0.5 suffix:@"" digits:2 value:layer.distance
+          change:^(TextCreatorModel *m, double v) { layer.distance = v; }];
+    break;
+  }
+  case TextLayerBackground:
+  case TextLayerPill: {
     [self slider:@"Padding" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.padding
           change:^(TextCreatorModel *m, double v) { layer.padding = v; }];
     [self slider:@"Corners" minimum:0 maximum:1 suffix:@"" digits:2 value:layer.radius

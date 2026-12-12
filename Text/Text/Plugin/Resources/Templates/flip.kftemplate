@@ -1,0 +1,78 @@
+{
+  "formatVersion": 1,
+  "id": "flip",
+  "number": 17,
+  "name": "Flip",
+  "summary": "Each word flips round to face you as it is said.",
+  "style": {
+    "font": "DMSans-9ptRegular_ExtraBold",
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "words": {
+      "reveal": true
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "rotateY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 90
+              },
+              {
+                "atMs": 320,
+                "value": 0,
+                "easing": "back-out",
+                "overshoot": 1.2
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 60,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 80
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

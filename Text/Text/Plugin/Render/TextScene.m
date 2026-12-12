@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextScene.h"
+#import "TextScene_Private.h"
 
 // A pose as a transform of frame space about `centre`: offsets are in ems
 // and run down the picture, rotation runs clockwise on it. A flat transform
@@ -22,11 +22,7 @@ static CGPoint TextCentre(CGRect rect) {
   return CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect));
 }
 
-@implementation TextScene {
-  CGAffineTransform _whole;
-  CGFloat _alpha;
-  NSMutableData *_transforms, *_alphas;
-}
+@implementation TextScene
 
 + (instancetype)sceneWithState:(TextState *)state frame:(CGSize)frame {
   TextLayout *layout = [state layoutForFrame:frame];
@@ -39,18 +35,39 @@ static CGPoint TextCentre(CGRect rect) {
   _layout = layout;
   _em = state.style.size;
   TextTiming timing = state.timing;
-  TextMotion *motion = state.look.motion;
+  TextLook *look = state.look;
+  TextMotion *motion = look.motion;
   TextPose whole = [motion wholePoseAt:timing.elapsed duration:timing.duration play:timing.play];
   _whole = TextPoseTransform(whole, TextCentre(layout.box), _em);
   _alpha = whole.opacity;
   BOOL moving = !TextPoseIsRest(whole);
   NSArray<TextWord *> *words = layout.words;
-  _transforms = [NSMutableData dataWithLength:MAX(words.count, (NSUInteger)1) * sizeof(CGAffineTransform)];
-  _alphas = [NSMutableData dataWithLength:MAX(words.count, (NSUInteger)1) * sizeof(CGFloat)];
+  NSUInteger count = words.count;
+  _words = words;
+  // The words are said over the clip up to where its out motion starts.
+  double span = timing.duration - (timing.play.out ? [motion.out durationForWords:count] : 0);
+  if (span <= 0) span = timing.duration;
+  _said = look.followsSpeech ? TextSaidAt(timing.elapsed, count, span) : (TextSaid){NSNotFound, 0};
+  TextWords *settings = look.words;
+  BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
+  NSUInteger visible = timing.duration > 0 ? settings.visible : 0;
+  _transforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
+  _alphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes;
-  for (NSUInteger i = 0; i < words.count; ++i) {
-    TextPose pose = [motion poseOfWord:i of:words.count at:timing.elapsed duration:timing.duration play:timing.play];
+  for (NSUInteger i = 0; i < count; ++i) {
+    TextPose pose;
+    if (reveal) {
+      pose = [motion wordInPoseAt:timing.elapsed - TextWordSaidAt(i, count, span)];
+      TextMotionPlay outOnly = {NO, timing.play.out};
+      pose = TextPoseCombined(pose, [motion poseOfWord:i of:count at:timing.elapsed duration:timing.duration play:outOnly]);
+    } else {
+      pose = [motion poseOfWord:i of:count at:timing.elapsed duration:timing.duration play:timing.play];
+    }
+    // Showing only the latest words, each goes off as the word `visible`
+    // after it is said.
+    if (visible && i + visible < count)
+      pose = TextPoseCombined(pose, [motion wordOutPoseAt:timing.elapsed - TextWordSaidAt(i + visible, count, span)]);
     transforms[i] = TextPoseTransform(pose, TextCentre(words[i].bounds), _em);
     alphas[i] = pose.opacity * whole.opacity;
     moving = moving || !TextPoseIsRest(pose);
@@ -65,8 +82,30 @@ static CGPoint TextCentre(CGRect rect) {
   return CGRectInset(self.layout.drawBounds, -reach, -reach);
 }
 
-- (void)drawGlyphs:(TextGlyphs)which inContext:(CGContextRef)context {
-  [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
+// Picking words by the said word scales their alphas, leaving the rest at 0,
+// which the layout skips, and glyphs between words with them.
+- (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick inContext:(CGContextRef)context {
+  NSUInteger said = self.said.word;
+  if (pick == TextWordPickAll || (pick == TextWordPickUnsaid && said == NSNotFound)) {
+    [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
+    return;
+  }
+  if (said == NSNotFound) return;
+  NSMutableData *picked = [_alphas mutableCopy];
+  CGFloat *alphas = picked.mutableBytes;
+  NSUInteger count = _words.count;
+  if (pick == TextWordPickUnsaid) {
+    alphas[said] = 0;
+  } else {
+    CGFloat strength = pick == TextWordPickSaidFading ? TextSaidFadeAt(self.said.since) : 1;
+    for (NSUInteger i = 0; i < count; ++i)
+      alphas[i] *= i == said ? strength : pick == TextWordPickSaidFading && i + 1 == said ? 1 - strength : 0;
+  }
+  [self.layout drawGlyphs:which
+                inContext:context
+               transforms:_transforms.bytes
+                   alphas:alphas
+                    alpha:pick == TextWordPickUnsaid ? _alpha : 0];
 }
 
 - (void)paintBackground:(TextLayer *)background inContext:(CGContextRef)context {
@@ -105,7 +144,11 @@ static CGPoint TextCentre(CGRect rect) {
     break;
   case TextPaintFace:
     CGContextSetTextDrawingMode(context, kCGTextFill);
-    [self drawGlyphs:paint.glyphs inContext:context];
+    [self drawGlyphs:paint.glyphs words:paint.words inContext:context];
+    break;
+  case TextPaintPill:
+  case TextPaintUnderline:
+    if (layer) [self paintSaidMark:paint.kind layer:layer inContext:context];
     break;
   case TextPaintOutline: {
     // The stroke straddles the glyph's edge, so twice the width shows the
@@ -113,14 +156,14 @@ static CGPoint TextCentre(CGRect rect) {
     CGFloat width = layer.width * self.em;
     CGContextSetLineWidth(context, width * 2);
     CGContextSetTextDrawingMode(context, kCGTextStroke);
-    if (width > 0) [self drawGlyphs:TextGlyphsAll inContext:context];
+    if (width > 0) [self drawGlyphs:TextGlyphsAll words:paint.words inContext:context];
     break;
   }
   case TextPaintSilhouette: {
     CGFloat grow = outline + MAX(paint.spread, 0);
     CGContextSetLineWidth(context, grow * 2);
     CGContextSetTextDrawingMode(context, grow > 0 ? kCGTextFillStroke : kCGTextFill);
-    [self drawGlyphs:TextGlyphsAll inContext:context];
+    [self drawGlyphs:TextGlyphsAll words:paint.words inContext:context];
     break;
   }
   }

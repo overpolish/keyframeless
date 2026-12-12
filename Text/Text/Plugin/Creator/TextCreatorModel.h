@@ -34,6 +34,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) TextArrangement arrangement;
 // A staircase's step, in ems.
 @property(nonatomic) CGFloat step;
+// How the look follows the words as they are said (TextWords in TextLook.h).
+@property(nonatomic) BOOL revealWords;
+@property(nonatomic) NSUInteger visibleWords;
+@property(nonatomic) BOOL saidColoured;
+@property(nonatomic) TextColour saidColour;
 // The look's layers, back to front, edited in place.
 @property(nonatomic, readonly) NSMutableArray<TextLayer *> *layers;
 // Adds a layer of `kind` where it usually belongs: a background at the back,

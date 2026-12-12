@@ -26,10 +26,10 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
-  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
+  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextSpeech.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
 layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m
   $sources/Layout/TextArrangement.m"
-render_sources="$sources/Render/TextScene.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m
+render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m
   $sources/Render/TextPreview.m $render/RSMask.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 
@@ -51,7 +51,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
 fi
 
 # Layout, looks, templates, motion and drawing, without a host or a GPU.
-for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests; do
+for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests SpeechTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     $includes -I "$plugin/Tests" -F "$sdk" $modules \

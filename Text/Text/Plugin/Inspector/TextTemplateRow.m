@@ -19,9 +19,10 @@ static const CGFloat TextRowVisibleRows = 2.5, TextRowBottomInset = 8;
 // share of the card, so a short word and a stacked line both show whole.
 static const CGFloat TextCardTypeSize = 150, TextCardFill = 0.8;
 // Templates with an accent show it on the second word; a staircase needs two
-// lines to show its step.
+// lines to show its step; a template marking the said word needs a word
+// beside the first, which a still card shows as said.
 static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = @"Big *Title*",
-                       *const TextCardStairsSample = @"Big\n*Title*";
+                       *const TextCardStairsSample = @"Big\n*Title*", *const TextCardSpeechSample = @"Said Word";
 
 @interface TextTemplateRow () <NSSearchFieldDelegate>
 @end
@@ -82,9 +83,11 @@ static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = 
   card.toolTip = textTemplate.summary.length ? textTemplate.summary : textTemplate.name;
   card.selected = textTemplate.number == _selectedNumber;
   card.imageProvider = ^NSImage *(NSSize points, CGFloat scale) {
-    NSString *sample = textTemplate.look.arrangement == TextArrangementStaircase ? TextCardStairsSample
-                       : textTemplate.look.accent                                ? TextCardAccentSample
-                                                                                 : TextCardSample;
+    TextLook *look = textTemplate.look;
+    NSString *sample = look.arrangement == TextArrangementStaircase ? TextCardStairsSample
+                       : look.accent                                ? TextCardAccentSample
+                       : look.followsSpeech                         ? TextCardSpeechSample
+                                                                    : TextCardSample;
     CGSize frame;
     TextState *state = TextPreviewFitted(TextPreviewState(textTemplate, sample, TextCardTypeSize), points,
                                          TextCardFill, &frame);

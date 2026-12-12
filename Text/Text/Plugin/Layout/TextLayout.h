@@ -54,8 +54,9 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
   return CGPointMake((CGFloat)placement.alignment * 0.5, (CGFloat)(TextAnchorBottom - placement.anchor) * 0.5);
 }
 
-// One word of a line: its characters in the text, and its box in frame space
-// from the start of its first glyph to the end of its last, line high.
+// One word of a line: its characters in the text with the punctuation beside
+// it, and its box in frame space from the start of its first glyph to the end
+// of its last, line high.
 @interface TextWord : NSObject
 @property(nonatomic, readonly) NSRange range;
 @property(nonatomic, readonly) CGRect bounds;
@@ -130,8 +131,8 @@ typedef NS_ENUM(NSInteger, TextGlyphs) {
 
 // Draws `which` glyphs into `context` in its current text drawing mode, each
 // word's with `transforms[i]` applied in frame space and at `alphas[i]`, both
-// indexed like `words`; glyphs outside any word draw at `alpha` unmoved.
-// With no transforms every glyph draws unmoved at `alpha`.
+// indexed like `words`; glyphs between words draw at `alpha` unmoved. With no transforms every glyph draws unmoved at
+// `alpha`. Glyphs at no opacity are skipped.
 - (void)drawGlyphs:(TextGlyphs)which
          inContext:(CGContextRef)context
         transforms:(const CGAffineTransform *_Nullable)transforms

@@ -13,10 +13,10 @@
 // The preview is shaped like a 1080p frame and zoomed until the text fills
 // this share of it, since a caption-sized line is small in a whole frame. A
 // clip plays its motion over a stretch this long between coming on and going
-// off.
+// off, or long enough to say each word at this many seconds a word.
 static const CGSize TextPreviewFrame = {1920, 1080};
 static const CGFloat TextPreviewFill = 0.7;
-static const double TextPreviewHold = 1.2;
+static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4;
 
 // The picture of the clip in the style being made, still or playing.
 @interface TextCreatorPreview : NSView
@@ -137,8 +137,10 @@ static const double TextPreviewHold = 1.2;
                          usingBlock:^(NSString *__unused word, NSRange __unused range, NSRange __unused enclosing, BOOL *__unused stop) {
                            ++words;
                          }];
-  double duration = [style.look.motion.in durationForWords:words] + TextPreviewHold +
-                    [style.look.motion.out durationForWords:words];
+  // A look that follows the words being said holds long enough to say each
+  // one at a speaking pace.
+  double hold = style.look.followsSpeech ? MAX(TextPreviewHold, words * TextPreviewWordPace) : TextPreviewHold;
+  double duration = [style.look.motion.in durationForWords:words] + hold + [style.look.motion.out durationForWords:words];
   double elapsed = fmod(NSProcessInfo.processInfo.systemUptime - _playStart, duration + 0.4);
   return (TextTiming){elapsed, duration, {YES, YES}};
 }

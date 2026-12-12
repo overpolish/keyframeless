@@ -40,7 +40,7 @@ static void testOutlineShowsOutsideTheFace(void) {
   uint8_t *face = Paint(scene, FacePaint, Frame, Frame);
   size_t bytesPerRow = 1920;
   uint8_t *outline = malloc(bytesPerRow * 1080);
-  assert(TextRasterize(scene, (TextPaint){TextPaintOutline, 0, {0, 0}, TextGlyphsAll}, scene.state.look.layers[0], Frame.size, Frame,
+  assert(TextRasterize(scene, (TextPaint){TextPaintOutline, 0, {0, 0}, TextGlyphsAll, TextWordPickAll}, scene.state.look.layers[0], Frame.size, Frame,
                        Frame, outline, bytesPerRow));
   Ink faceInk = InkBounds(face, 1920, 1080), outlineInk = InkBounds(outline, 1920, 1080);
   assert(outlineInk.left + 9 < faceInk.left && outlineInk.right > faceInk.right + 9);

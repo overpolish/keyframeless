@@ -107,7 +107,8 @@ static void testBundledTemplates(void) {
   TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil];
   NSArray<TextTemplate *> *bundled = library.templates;
   NSArray *identifiers =
-      @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase" ];
+      @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase",
+         @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip" ];
   assert(bundled.count == identifiers.count);
   for (NSUInteger i = 0; i < bundled.count; ++i) {
     assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);
@@ -128,6 +129,12 @@ static void testBundledTemplates(void) {
     CFRelease(accent);
   }
   assert(bundled[8].look.arrangement == TextArrangementStack && bundled[9].look.arrangement == TextArrangementStaircase);
+  // The said-word templates each follow the words their own way.
+  for (NSUInteger i = 10; i < 17; ++i) assert(bundled[i].look.followsSpeech);
+  assert(HasLayer(bundled[10], TextLayerPill) && bundled[11].look.words.coloured && HasLayer(bundled[12], TextLayerWordGlow));
+  assert(HasLayer(bundled[13], TextLayerUnderline) && bundled[14].look.words.coloured);
+  assert(bundled[15].look.words.reveal && bundled[15].look.words.visible == 3 && bundled[15].look.motion.out.word.count);
+  assert(bundled[16].look.words.reveal && bundled[16].look.motion.in.word.count);
   assert([library templateWithNumber:3] == bundled[2] && ![library templateWithNumber:99]);
   // Search finds a template by name or summary, any case or accent, every
   // word counting; an empty search shows them all.
@@ -151,7 +158,7 @@ static void testSavedTemplatesReload(void) {
                                                             }];
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
-  assert(library.templates.count == 11 && library.templates.lastObject.number == 4242 && notices == 2);
+  assert(library.templates.count == 18 && library.templates.lastObject.number == 4242 && notices == 2);
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
 }

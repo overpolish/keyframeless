@@ -37,6 +37,7 @@ static const CGFloat TextPanelSectionGap = 10;
   [self addNameRow];
   [self addTypeRows];
   [self addAccentRows];
+  [self addWordRows];
   [self addLayerRows];
   [self addMotionRows];
   [self layOut];
