@@ -15,7 +15,7 @@ static inline TextScene *MakeScene(NSString *text, TextStyle *style, TextPlaceme
                              frame:Frame.size];
 }
 
-static const TextPaint FacePaint = {TextPaintFace, 0, {0, 0}};
+static const TextPaint FacePaint = {TextPaintFace, 0, {0, 0}, TextGlyphsAll};
 
 // One paint of `scene` for `tile` of a frame rendered as `image`, into a
 // buffer first filled with junk so a missed clear shows.

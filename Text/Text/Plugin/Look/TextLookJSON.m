@@ -27,6 +27,20 @@ NSString *TextHexFromColour(TextColour colour) {
                                     TextByte(colour.blue), TextByte(colour.alpha)];
 }
 
+NSArray<NSString *> *TextArrangementNames(void) {
+  return @[ @"lines", @"stack", @"staircase" ];
+}
+
+static TextAccent *TextAccentFromJSON(id object) {
+  if (![object isKindOfClass:NSDictionary.class]) return nil;
+  NSString *font = [object[@"font"] isKindOfClass:NSString.class] ? object[@"font"] : @"InstrumentSerif-Italic";
+  id scale = object[@"scale"];
+  TextColour colour = {1, 1, 1, 1};
+  BOOL coloured = TextColourFromHex(object[@"color"], &colour);
+  CGFloat size = [scale isKindOfClass:NSNumber.class] && isfinite([scale doubleValue]) ? [scale doubleValue] : 1.2;
+  return [[TextAccent alloc] initWithFontName:font scale:MIN(MAX(size, 0.25), 4) coloured:coloured colour:colour];
+}
+
 @implementation TextLook (JSON)
 
 + (instancetype)lookWithJSONObject:(id)object {
@@ -42,7 +56,14 @@ NSString *TextHexFromColour(TextColour colour) {
   else
     [layers addObject:[TextLayer layerOfKind:TextLayerFace]];
   BOOL allCaps = [json[@"allCaps"] isKindOfClass:NSNumber.class] && [json[@"allCaps"] boolValue];
-  return [[self alloc] initWithAllCaps:allCaps layers:layers motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
+  NSUInteger arrangement = [TextArrangementNames() indexOfObject:json[@"arrangement"] ?: @"lines"];
+  id step = json[@"step"];
+  return [[self alloc] initWithAllCaps:allCaps
+                                accent:TextAccentFromJSON(json[@"accent"])
+                           arrangement:arrangement == NSNotFound ? TextArrangementLines : (TextArrangement)arrangement
+                                  step:[step isKindOfClass:NSNumber.class] ? MIN(MAX([step doubleValue], 0), 4) : 1
+                                layers:layers
+                                motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
 }
 
 + (instancetype)lookWithJSONString:(NSString *)string {
@@ -54,7 +75,20 @@ NSString *TextHexFromColour(TextColour colour) {
 - (NSDictionary<NSString *, id> *)JSONObject {
   NSMutableArray *layers = [NSMutableArray array];
   for (TextLayer *layer in self.layers) [layers addObject:layer.JSONObject];
-  return @{@"allCaps" : @(self.allCaps), @"layers" : layers, @"motion" : self.motion.JSONObject};
+  NSMutableDictionary *json = [@{
+    @"allCaps" : @(self.allCaps),
+    @"arrangement" : TextArrangementNames()[self.arrangement],
+    @"step" : @(self.step),
+    @"layers" : layers,
+    @"motion" : self.motion.JSONObject
+  } mutableCopy];
+  TextAccent *accent = self.accent;
+  if (accent) {
+    NSMutableDictionary *accentJSON = [@{@"font" : accent.fontName, @"scale" : @(accent.scale)} mutableCopy];
+    if (accent.coloured) accentJSON[@"color"] = TextHexFromColour(accent.colour);
+    json[@"accent"] = accentJSON;
+  }
+  return json;
 }
 
 - (NSString *)JSONString {

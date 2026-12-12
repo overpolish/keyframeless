@@ -27,10 +27,11 @@
 
 // Glyphs are drawn in spans that share a word, each span under its word's
 // transform, from the run's own positions relative to the line's baseline.
-- (void)drawGlyphsInContext:(CGContextRef)context
-                 transforms:(const CGAffineTransform *)transforms
-                     alphas:(const CGFloat *)alphas
-                      alpha:(CGFloat)alpha {
+- (void)drawGlyphs:(TextGlyphs)which
+         inContext:(CGContextRef)context
+        transforms:(const CGAffineTransform *)transforms
+            alphas:(const CGFloat *)alphas
+             alpha:(CGFloat)alpha {
   NSArray<TextWord *> *words = self.words;
   NSMutableData *map = [self wordIndexOfCharacters:words];
   const NSUInteger *wordOf = map.bytes;
@@ -55,6 +56,13 @@
         NSUInteger word = (NSUInteger)index[start] < length ? wordOf[index[start]] : NSNotFound;
         CFIndex end = start + 1;
         while (end < count && ((NSUInteger)index[end] < length ? wordOf[index[end]] : NSNotFound) == word) ++end;
+        // A run of one font is accented or not throughout, so its first
+        // glyph decides.
+        BOOL accented = [self isAccentedAtIndex:(NSUInteger)index[start]];
+        if ((which == TextGlyphsAccented && !accented) || (which == TextGlyphsPlain && accented)) {
+          start = end;
+          continue;
+        }
         CGContextSaveGState(context);
         BOOL moved = transforms && word != NSNotFound;
         if (moved) CGContextConcatCTM(context, transforms[word]);

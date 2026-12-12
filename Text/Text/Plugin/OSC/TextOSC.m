@@ -24,10 +24,7 @@
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
   TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!capacity || !state) return 0;
-  TextLayout *layout = [TextLayout layoutWithText:state.displayText
-                                            style:state.style
-                                            frame:[self frameSize]
-                                        placement:state.placement];
+  TextLayout *layout = [state layoutForFrame:[self frameSize]];
   if (!layout) return 0;
   OSCHandles handles = [self isEditing] ? OSCHandlesNone : OSCHandlesCorners | OSCHandlesLeftRight;
   boxes[0] = (OSCBox){layout.box, TextOSCPartText, handles};
@@ -37,10 +34,7 @@
 - (BOOL)beginDrag:(OSCDrag)drag atTime:(CMTime)time {
   TextState *state = drag.part == TextOSCPartText ? [TextState stateFromAPIManager:self.apiManager atTime:time] : nil;
   if (!state) return NO;
-  TextLayout *layout = [TextLayout layoutWithText:state.displayText
-                                            style:state.style
-                                            frame:drag.frame
-                                        placement:state.placement];
+  TextLayout *layout = [state layoutForFrame:drag.frame];
   if ([self beginEditingPress:drag text:state.text layout:layout]) return YES;
   if (!layout) return NO;
   CGRect box = layout.box;

@@ -18,6 +18,14 @@
     _tracking = textTemplate.tracking;
     TextLook *look = textTemplate.look;
     _allCaps = look.allCaps;
+    TextAccent *accent = look.accent;
+    _accentOn = accent != nil;
+    _accentFontName = [accent.fontName ?: @"InstrumentSerif-Italic" copy];
+    _accentScale = accent ? accent.scale : 1.2;
+    _accentColoured = accent.coloured;
+    _accentColour = accent ? accent.colour : (TextColour){1, 0.84, 0.04, 1};
+    _arrangement = look.arrangement;
+    _step = look.step > 0 ? look.step : 1;
     _layers = [NSMutableArray array];
     for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
     _inPhase = look.motion.in;
@@ -27,7 +35,15 @@
 }
 
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number {
+  TextAccent *accent = self.accentOn ? [[TextAccent alloc] initWithFontName:self.accentFontName
+                                                                      scale:self.accentScale
+                                                                   coloured:self.accentColoured
+                                                                     colour:self.accentColour]
+                                     : nil;
   TextLook *look = [[TextLook alloc] initWithAllCaps:self.allCaps
+                                              accent:accent
+                                         arrangement:self.arrangement
+                                                step:self.step
                                               layers:self.layers
                                               motion:[[TextMotion alloc] initWithIn:self.inPhase out:self.outPhase]];
   return [[TextTemplate alloc] initWithIdentifier:identifier

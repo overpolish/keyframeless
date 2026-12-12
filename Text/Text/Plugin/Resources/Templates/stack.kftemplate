@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "id": "stack",
+  "number": 9,
+  "name": "Stack",
+  "summary": "A word or two a line, one beneath another, the accented words large on a line of their own.",
+  "style": {
+    "font": "Montserrat-ExtraBold",
+    "allCaps": true,
+    "arrangement": "stack",
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "accent": {
+      "font": "Anton-Regular",
+      "scale": 2.0,
+      "color": "#ffd60a"
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

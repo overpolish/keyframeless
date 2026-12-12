@@ -17,6 +17,34 @@ TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat 
   return [[TextState alloc] initWithText:text style:style placement:placement look:textTemplate.look timing:TextTimingStill];
 }
 
+TextState *TextPreviewFitted(TextState *state, CGSize aspect, CGFloat fill, CGSize *frame) {
+  CGSize base = CGSizeMake(1080 * aspect.width / MAX(aspect.height, 1), 1080);
+  TextLayout *still = [state layoutForFrame:base];
+  if (!still) {
+    *frame = base;
+    return state;
+  }
+  CGFloat reach = 2 * state.look.reach * state.style.size;
+  CGFloat zoom = MAX((CGRectGetWidth(still.box) + reach) / (base.width * fill),
+                     (CGRectGetHeight(still.box) + reach) / (base.height * fill));
+  zoom = MIN(MAX(zoom, 0.25), 4);
+  CGSize zoomed = CGSizeMake(base.width * zoom, base.height * zoom);
+  // The box's offset from its anchor does not depend on the frame, so one
+  // layout at the zoomed frame tells how far to move Position to centre it.
+  TextLayout *laid = [state layoutForFrame:zoomed];
+  CGPoint position = state.placement.position;
+  position.x += (zoomed.width / 2 - CGRectGetMidX(laid.box)) / zoomed.width;
+  position.y += (zoomed.height / 2 - CGRectGetMidY(laid.box)) / zoomed.height;
+  TextPlacement placement = state.placement;
+  placement.position = position;
+  *frame = zoomed;
+  return [[TextState alloc] initWithText:state.markup.string
+                                   style:state.style
+                               placement:placement
+                                    look:state.look
+                                  timing:state.timing];
+}
+
 CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels) {
   size_t width = (size_t)ceil(pixels.width), height = (size_t)ceil(pixels.height);
   if (!width || !height || frame.width <= 0 || frame.height <= 0) return NULL;

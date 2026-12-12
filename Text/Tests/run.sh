@@ -23,11 +23,12 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
   $inspector/ICFadingScrollView.m $inspector/ICSearchField.m $inspector/ICCard.m $inspector/ICCardGrid.m
   $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICPopUpRow.m
-  $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m"
+  $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m
-  $sources/Look/TextMotionPresets.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
-layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m"
+  $sources/Look/TextMotionPresets.m $sources/Look/TextMarkup.m $sources/Look/TextTemplate.m $sources/Look/TextTemplateLibrary.m $sources/Look/TextFonts.m"
+layout_sources="$sources/Layout/TextLayout.m $sources/Layout/TextLayout+Glyphs.m $sources/Layout/TextStyle.m
+  $sources/Layout/TextArrangement.m"
 render_sources="$sources/Render/TextScene.m $sources/Render/TextRaster.m $sources/Render/TextLayers.m
   $sources/Render/TextPreview.m $render/RSMask.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
@@ -43,14 +44,14 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" \
+    $look_sources $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources -o "$test_tmp/ParameterExport"
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
 
 # Layout, looks, templates, motion and drawing, without a host or a GPU.
-for suite in LayoutTests RasterTests LookTests MotionTests StyleTests; do
+for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
@@ -89,3 +90,11 @@ for suite in FontRowTests; do
     -o "$test_tmp/$suite"
   KF_FONTS="$sources/Resources/Fonts" "$test_tmp/$suite"
 done
+# shellcheck disable=SC2086
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
+  $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+  -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
+  "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Inspector/TextTextRow.m" \
+  $look_sources $layout_sources "$host"/*.m $inspector_sources \
+  -o "$test_tmp/TextRowTests"
+"$test_tmp/TextRowTests"

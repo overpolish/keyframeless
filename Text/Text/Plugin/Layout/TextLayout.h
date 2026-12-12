@@ -77,6 +77,15 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 - (NSUInteger)indexAtX:(CGFloat)x;
 @end
 
+// Words set apart from the rest: their ranges in the text, and the face and
+// multiple of the type size they take.
+@interface TextAccentSpans : NSObject
+- (instancetype)initWithRanges:(NSArray<NSValue *> *)ranges fontName:(NSString *)fontName scale:(CGFloat)scale;
+@property(nonatomic, readonly, copy) NSArray<NSValue *> *ranges;
+@property(nonatomic, readonly, copy) NSString *fontName;
+@property(nonatomic, readonly) CGFloat scale;
+@end
+
 // The text laid out for a frame: its box and its lines, and drawing from them.
 @interface TextLayout : NSObject
 // Nil for empty text, a degenerate frame or a type size of 0.
@@ -84,6 +93,17 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
                                   style:(TextStyle *)style
                                   frame:(CGSize)frame
                               placement:(TextPlacement)placement;
+// The same with `accents` set in their own face and size, and each line
+// starting `step` ems further along than the one before, a staircase. The box
+// grows to hold the steps and keeps its anchor where Position puts it.
++ (nullable instancetype)layoutWithText:(NSString *)text
+                                  style:(TextStyle *)style
+                                  frame:(CGSize)frame
+                              placement:(TextPlacement)placement
+                                accents:(nullable TextAccentSpans *)accents
+                                   step:(CGFloat)step;
+// Whether the character at `index` is in an accent span.
+- (BOOL)isAccentedAtIndex:(NSUInteger)index;
 // As wide as `placement.width`, or as the longest line when that is 0, and as
 // tall as the lines, placed by the anchor.
 @property(nonatomic, readonly) CGRect box;
@@ -100,14 +120,23 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 @interface TextLayout (Glyphs)
 // Every word of every line, in reading order.
 @property(nonatomic, readonly, copy) NSArray<TextWord *> *words;
-// Draws the glyphs into `context` in its current text drawing mode, each
+// Which glyphs a drawing takes: all, or only those in or out of the
+// accent spans, so accented words can take a colour of their own.
+typedef NS_ENUM(NSInteger, TextGlyphs) {
+  TextGlyphsAll,
+  TextGlyphsAccented,
+  TextGlyphsPlain,
+};
+
+// Draws `which` glyphs into `context` in its current text drawing mode, each
 // word's with `transforms[i]` applied in frame space and at `alphas[i]`, both
 // indexed like `words`; glyphs outside any word draw at `alpha` unmoved.
 // With no transforms every glyph draws unmoved at `alpha`.
-- (void)drawGlyphsInContext:(CGContextRef)context
-                 transforms:(const CGAffineTransform *_Nullable)transforms
-                     alphas:(const CGFloat *_Nullable)alphas
-                      alpha:(CGFloat)alpha;
+- (void)drawGlyphs:(TextGlyphs)which
+         inContext:(CGContextRef)context
+        transforms:(const CGAffineTransform *_Nullable)transforms
+            alphas:(const CGFloat *_Nullable)alphas
+             alpha:(CGFloat)alpha;
 @end
 
 // Caret and selection geometry for editing in place. Insertion points run

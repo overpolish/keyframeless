@@ -78,25 +78,36 @@ static simd_float4 TextSIMDColour(TextColour colour) {
   if (!scene || CGRectIsNull(region) || CGRectIsEmpty(region) || frame.width <= 0) return layers;
   CGFloat em = scene.em, pixels = CGRectGetWidth(image) / frame.width;
   for (TextLayer *layer in scene.state.look.layers) {
-    TextPaint paint = {TextPaintFace, 0, CGPointZero};
+    TextPaint paint = {TextPaintFace, 0, CGPointZero, TextGlyphsAll};
     TextColour colour = layer.colour;
     CGFloat blur = 0;
     switch (layer.kind) {
-    case TextLayerFace:
+    case TextLayerFace: {
+      // An accent with a colour of its own paints its words as a second
+      // mask over the rest.
+      TextAccent *accent = scene.state.look.accent;
       colour = scene.state.style.colour;
+      if (accent.coloured && scene.state.markup.accentRanges.count) {
+        paint.glyphs = TextGlyphsPlain;
+        [layers addPaint:paint layer:layer colour:colour blur:0 scene:scene frame:frame image:image region:region];
+        paint.glyphs = TextGlyphsAccented;
+        colour = accent.colour;
+      }
       break;
+    }
     case TextLayerOutline:
       if (layer.width <= 0) continue;
       paint.kind = TextPaintOutline;
       break;
     case TextLayerShadow: {
       CGFloat angle = layer.angle * M_PI / 180, distance = layer.distance * em;
-      paint = (TextPaint){TextPaintSilhouette, 0, CGPointMake(sin(angle) * distance, cos(angle) * distance)};
+      paint = (TextPaint){TextPaintSilhouette, 0, CGPointMake(sin(angle) * distance, cos(angle) * distance),
+                          TextGlyphsAll};
       blur = layer.softness * em * pixels;
       break;
     }
     case TextLayerGlow:
-      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero};
+      paint = (TextPaint){TextPaintSilhouette, layer.radius * em * TextGlowSolidShare, CGPointZero, TextGlyphsAll};
       blur = layer.radius * em * (1 - TextGlowSolidShare) * pixels;
       break;
     case TextLayerBackground:

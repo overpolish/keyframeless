@@ -28,3 +28,4 @@
 #import "ICPopUpRow.h"
 #import "ICSwitchRow.h"
 #import "ICListItemHeading.h"
+#import "ICTextArea.h"

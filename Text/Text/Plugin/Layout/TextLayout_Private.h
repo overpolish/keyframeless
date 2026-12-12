@@ -12,10 +12,12 @@ NS_ASSUME_NONNULL_BEGIN
 // What editing in place needs from a layout beyond its lines.
 @interface TextLine ()
 @property(nonatomic, readonly) CTLineRef line;
+- (instancetype)initWithLine:(CTLineRef)line baseline:(CGPoint)baseline text:(NSString *)text;
 @end
 
 @interface TextLayout ()
 @property(nonatomic, readonly, copy) NSString *text;
+@property(nonatomic, readonly, nullable) TextAccentSpans *accents;
 @property(nonatomic, readonly) TextAlignment alignment;
 // From one baseline to the next.
 @property(nonatomic, readonly) CGFloat lineAdvance;

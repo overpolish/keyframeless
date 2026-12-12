@@ -17,6 +17,7 @@
 #import "TextState.h"
 #import "TextTemplate.h"
 #import "TextTemplateRow.h"
+#import "TextTextRow.h"
 
 static NSError *TextPluginError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -69,11 +70,7 @@ static TextTemplate *TextDefaultTemplate(void) {
   FxParameterFlags hidden = kFxParameterFlag_HIDDEN;
   // The Keyframeless mark heads the inspector.
   return KFAddCustomView(creation, TextParameterHeader) && KFAddCustomView(creation, TextParameterTemplateRow) &&
-         [creation addStringParameterWithName:@"Text"
-                                  parameterID:TextParameterString
-                                 defaultValue:@"Text"
-                               parameterFlags:kFxParameterFlag_DEFAULT] &&
-         KFAddCustomView(creation, TextParameterFontRow) &&
+         KFAddCustomView(creation, TextParameterTextRow) && KFAddCustomView(creation, TextParameterFontRow) &&
          [creation addToggleButtonWithName:@"Animate In"
                                parameterID:TextParameterAnimateIn
                               defaultValue:YES
@@ -82,6 +79,7 @@ static TextTemplate *TextDefaultTemplate(void) {
                                parameterID:TextParameterAnimateOut
                               defaultValue:YES
                             parameterFlags:kFxParameterFlag_DEFAULT] &&
+         KFAddHiddenString(creation, @"Text", TextParameterString, @"Text") &&
          KFAddHiddenString(creation, @"Font Name", TextParameterFontName, initial.fontName) &&
          KFAddHiddenString(creation, @"Look", TextParameterLook, initial.look.JSONString) &&
          KFAddHiddenInt(creation, @"Template", TextParameterTemplate, (int)initial.number, 0, INT_MAX) &&
@@ -144,7 +142,9 @@ static TextTemplate *TextDefaultTemplate(void) {
     NSString *path = [[NSBundle bundleForClass:self.class] pathForResource:@"inspector-logo" ofType:@"png"];
     return [[ICInspectorHeader alloc] initWithLogo:path ? [[NSImage alloc] initWithContentsOfFile:path] : nil];
   }
-  if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow) return nil;
+  if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow &&
+      parameterID != TextParameterTextRow)
+    return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterTemplateRow) {
     TextTemplateRow *row = [[TextTemplateRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
@@ -156,6 +156,8 @@ static TextTemplate *TextDefaultTemplate(void) {
     };
     return row;
   }
+  if (parameterID == TextParameterTextRow)
+    return [[TextTextRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
@@ -163,7 +165,7 @@ static TextTemplate *TextDefaultTemplate(void) {
 // host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
   BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
-             parameterID == TextParameterTemplateRow;
+             parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow;
   return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 

@@ -9,6 +9,7 @@
 
 #import "TextLayout.h"
 #import "TextLook.h"
+#import "TextMarkup.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -29,15 +30,23 @@ static const TextTiming TextTimingStill = {0, 0, {NO, NO}};
 // Reads the parameters at `time`; nil when the host cannot supply them.
 + (nullable instancetype)stateFromAPIManager:(id<PROAPIAccessing>)apiManager atTime:(CMTime)time;
 + (nullable instancetype)stateWithData:(NSData *)data;
+// `text` is the Text parameter's value, accent markup included.
 - (instancetype)initWithText:(NSString *)text
                        style:(TextStyle *)style
                    placement:(TextPlacement)placement
                         look:(TextLook *)look
                       timing:(TextTiming)timing;
+// The text and the words it accents.
+@property(nonatomic, readonly) TextMarkup *markup;
+// The text without its markup, as typing edits it.
 @property(nonatomic, readonly, copy) NSString *text;
-// The text as drawn: in capitals when the look sets them, as long as that
-// keeps every character where it was, so carets still line up.
+// The text as drawn: in capitals when the look sets them, and with a stack's
+// line breaks in place of the spaces they fall at. Every character keeps its
+// place, so carets and accents still line up.
 @property(nonatomic, readonly, copy) NSString *displayText;
+// The display text laid out for `frame`, its accented words in the look's
+// accent and its lines stepped when the look is a staircase.
+- (nullable TextLayout *)layoutForFrame:(CGSize)frame;
 @property(nonatomic, readonly) TextStyle *style;
 @property(nonatomic, readonly) TextPlacement placement;
 @property(nonatomic, readonly) TextLook *look;

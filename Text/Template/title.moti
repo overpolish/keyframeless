@@ -158,7 +158,7 @@
 		<version>2</version>
 		<target object="103006" channel="./2/1/14" name=""/>
 		<target object="103006" channel="./2/1/16" name=""/>
-		<target object="103006" channel="./2/1/1" name="Text"/>
+		<target object="103006" channel="./2/1/20" name=""/>
 		<target object="103006" channel="./2/1/8" name=""/>
 		<target object="103006" channel="./2/1/18" name="Animate In"/>
 		<target object="103006" channel="./2/1/19" name="Animate Out"/>

@@ -29,10 +29,7 @@ static CGPoint TextCentre(CGRect rect) {
 }
 
 + (instancetype)sceneWithState:(TextState *)state frame:(CGSize)frame {
-  TextLayout *layout = [TextLayout layoutWithText:state.displayText
-                                            style:state.style
-                                            frame:frame
-                                        placement:state.placement];
+  TextLayout *layout = [state layoutForFrame:frame];
   return layout ? [[self alloc] initWithState:state layout:layout] : nil;
 }
 
@@ -68,8 +65,8 @@ static CGPoint TextCentre(CGRect rect) {
   return CGRectInset(self.layout.drawBounds, -reach, -reach);
 }
 
-- (void)drawGlyphsInContext:(CGContextRef)context {
-  [self.layout drawGlyphsInContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
+- (void)drawGlyphs:(TextGlyphs)which inContext:(CGContextRef)context {
+  [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:_alphas.bytes alpha:_alpha];
 }
 
 - (void)paintBackground:(TextLayer *)background inContext:(CGContextRef)context {
@@ -108,7 +105,7 @@ static CGPoint TextCentre(CGRect rect) {
     break;
   case TextPaintFace:
     CGContextSetTextDrawingMode(context, kCGTextFill);
-    [self drawGlyphsInContext:context];
+    [self drawGlyphs:paint.glyphs inContext:context];
     break;
   case TextPaintOutline: {
     // The stroke straddles the glyph's edge, so twice the width shows the
@@ -116,14 +113,14 @@ static CGPoint TextCentre(CGRect rect) {
     CGFloat width = layer.width * self.em;
     CGContextSetLineWidth(context, width * 2);
     CGContextSetTextDrawingMode(context, kCGTextStroke);
-    if (width > 0) [self drawGlyphsInContext:context];
+    if (width > 0) [self drawGlyphs:TextGlyphsAll inContext:context];
     break;
   }
   case TextPaintSilhouette: {
     CGFloat grow = outline + MAX(paint.spread, 0);
     CGContextSetLineWidth(context, grow * 2);
     CGContextSetTextDrawingMode(context, grow > 0 ? kCGTextFillStroke : kCGTextFill);
-    [self drawGlyphsInContext:context];
+    [self drawGlyphs:TextGlyphsAll inContext:context];
     break;
   }
   }

@@ -77,7 +77,19 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
 // The text as Core Text sets it: the font, tracking, alignment and spacing
 // from the style and placement. Glyphs are white; the render only uses their
 // coverage.
-static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, TextAlignment alignment) {
+@implementation TextAccentSpans
+- (instancetype)initWithRanges:(NSArray<NSValue *> *)ranges fontName:(NSString *)fontName scale:(CGFloat)scale {
+  if ((self = [super init])) {
+    _ranges = [ranges copy];
+    _fontName = [fontName copy];
+    _scale = scale;
+  }
+  return self;
+}
+@end
+
+static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, TextAlignment alignment,
+                                            TextAccentSpans *accents) {
   CTFontRef font = [style createFont];
   CTTextAlignment flush =
       alignment == TextAlignmentLeft ? kCTTextAlignmentLeft
@@ -89,7 +101,7 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
   };
   CTParagraphStyleRef paragraph = CTParagraphStyleCreate(settings, 2);
   CGColorRef white = CGColorCreateSRGB(1, 1, 1, 1);
-  NSAttributedString *string = [[NSAttributedString alloc]
+  NSMutableAttributedString *string = [[NSMutableAttributedString alloc]
       initWithString:text
           attributes:@{
             (__bridge NSString *)kCTFontAttributeName : (__bridge id)font,
@@ -98,6 +110,17 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
             // Tracking is a share of the type size, so it scales with Size.
             (__bridge NSString *)kCTTrackingAttributeName : @(style.size * style.tracking / 100),
           }];
+  // Accented words take their own face, falling back to the main one at the
+  // accent's size when the face is not installed.
+  if (accents.ranges.count) {
+    CGFloat size = style.size * accents.scale;
+    CTFontRef accent = TextFontNamed(accents.fontName, size) ?: CTFontCreateCopyWithAttributes(font, size, NULL, NULL);
+    for (NSValue *range in accents.ranges) {
+      NSRange clipped = NSIntersectionRange(range.rangeValue, NSMakeRange(0, text.length));
+      if (clipped.length) [string addAttribute:(__bridge NSString *)kCTFontAttributeName value:(__bridge id)accent range:clipped];
+    }
+    CFRelease(accent);
+  }
   CFRelease(font);
   CFRelease(paragraph);
   CGColorRelease(white);
@@ -110,19 +133,37 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
                          style:(TextStyle *)style
                          frame:(CGSize)frame
                      placement:(TextPlacement)placement {
+  return [self layoutWithText:text style:style frame:frame placement:placement accents:nil step:0];
+}
+
++ (instancetype)layoutWithText:(NSString *)text
+                         style:(TextStyle *)style
+                         frame:(CGSize)frame
+                     placement:(TextPlacement)placement
+                       accents:(TextAccentSpans *)accents
+                          step:(CGFloat)step {
   if (!text.length || frame.width <= 0 || frame.height <= 0 || !(style.size > 0)) return nil;
-  return [[self alloc] initWithText:text style:style frame:frame placement:placement];
+  return [[self alloc] initWithText:text style:style frame:frame placement:placement accents:accents step:step];
+}
+
+- (BOOL)isAccentedAtIndex:(NSUInteger)index {
+  for (NSValue *range in _accents.ranges)
+    if (NSLocationInRange(index, range.rangeValue)) return YES;
+  return NO;
 }
 
 - (instancetype)initWithText:(NSString *)text
                        style:(TextStyle *)style
                        frame:(CGSize)frame
-                   placement:(TextPlacement)placement {
+                   placement:(TextPlacement)placement
+                     accents:(TextAccentSpans *)accents
+                        step:(CGFloat)step {
   if (!(self = [super init])) return nil;
   _text = [text copy];
+  _accents = accents;
   _alignment = placement.alignment;
   _breakWidth = style.size * 0.25;
-  NSAttributedString *string = TextStyledString(text, style, placement.alignment);
+  NSAttributedString *string = TextStyledString(text, style, placement.alignment, accents);
   CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)string);
   // Lines wrap at the box's width when it has one, and otherwise at the
   // frame's, with the box as wide as the longest line.
@@ -147,6 +188,7 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
     CGPoint baseline = CGPointMake(_box.origin.x + origins[i].x, _box.origin.y + origins[i].y);
     [laidLines addObject:[[TextLine alloc] initWithLine:(__bridge CTLineRef)lines[i] baseline:baseline text:text]];
   }
+  [self stepLines:laidLines by:step * style.size placement:placement text:text];
   _lines = [laidLines copy];
   // Line Spacing adds to the font's own line height, so one line's advance is
   // that pair when there is no second baseline to measure from.
@@ -156,6 +198,22 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
   CGPathRelease(path);
   CFRelease(framesetter);
   return self;
+}
+
+// A staircase: each line starts `step` further along than the one before.
+// The steps share out about the anchor, so the box grows by all of them and
+// Position keeps holding the side and edge it names.
+- (void)stepLines:(NSMutableArray<TextLine *> *)lines by:(CGFloat)step placement:(TextPlacement)placement text:(NSString *)text {
+  if (step <= 0 || lines.count < 2) return;
+  CGFloat total = step * (lines.count - 1), unit = TextAnchorUnit(placement).x;
+  for (NSUInteger i = 0; i < lines.count; ++i) {
+    CGPoint baseline = lines[i].baseline;
+    baseline.x += step * i - total * unit;
+    lines[i] = [[TextLine alloc] initWithLine:lines[i].line baseline:baseline text:text];
+  }
+  _box = CGRectMake(_box.origin.x - total * unit, _box.origin.y, _box.size.width + total, _box.size.height);
+  _drawBounds = CGRectMake(_drawBounds.origin.x - total * unit, _drawBounds.origin.y, _drawBounds.size.width + total,
+                           _drawBounds.size.height);
 }
 
 - (void)drawInContext:(CGContextRef)context {

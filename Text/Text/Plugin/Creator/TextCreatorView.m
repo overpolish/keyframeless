@@ -10,10 +10,10 @@
 #import "TextCreatorPanel.h"
 #import "TextPreview.h"
 
-// The preview stands for a 1080p frame, zoomed in until the text fills this
-// share of its width, since a caption-sized line is small in a whole frame.
-// A clip plays its motion over a stretch this long between coming on and
-// going off.
+// The preview is shaped like a 1080p frame and zoomed until the text fills
+// this share of it, since a caption-sized line is small in a whole frame. A
+// clip plays its motion over a stretch this long between coming on and going
+// off.
 static const CGSize TextPreviewFrame = {1920, 1080};
 static const CGFloat TextPreviewFill = 0.7;
 static const double TextPreviewHold = 1.2;
@@ -122,21 +122,14 @@ static const double TextPreviewHold = 1.2;
 - (void)refreshPreview {
   TextTemplate *style = [self currentStyle];
   TextState *still = TextPreviewState(style, _text, _size);
-  // Zoomed on the still layout, so playing the motion never changes the zoom.
-  TextLayout *layout = [TextLayout layoutWithText:still.displayText
-                                            style:still.style
-                                            frame:TextPreviewFrame
-                                        placement:still.placement];
-  CGFloat reach = 2 * still.look.reach * still.style.size;
-  CGFloat zoom = layout ? MAX((CGRectGetWidth(layout.box) + reach) / (TextPreviewFrame.width * TextPreviewFill),
-                              (CGRectGetHeight(layout.box) + reach) / (TextPreviewFrame.height * TextPreviewFill))
-                        : 1;
-  zoom = MIN(MAX(zoom, 0.25), 1);
-  _preview.pictureFrame = CGSizeMake(TextPreviewFrame.width * zoom, TextPreviewFrame.height * zoom);
-  _preview.state = [[TextState alloc] initWithText:still.text
-                                              style:still.style
-                                          placement:still.placement
-                                               look:still.look
+  // Zoomed on the still text, so playing the motion never changes the zoom.
+  CGSize frame;
+  TextState *fitted = TextPreviewFitted(still, TextPreviewFrame, TextPreviewFill, &frame);
+  _preview.pictureFrame = frame;
+  _preview.state = [[TextState alloc] initWithText:fitted.markup.string
+                                              style:fitted.style
+                                          placement:fitted.placement
+                                               look:fitted.look
                                              timing:[self timing]];
   _preview.needsDisplay = YES;
 }

@@ -25,6 +25,15 @@ NS_ASSUME_NONNULL_BEGIN
 // A percentage of the type size.
 @property(nonatomic) CGFloat tracking;
 @property(nonatomic) BOOL allCaps;
+// The accent, kept whole while switched off so switching it back restores it.
+@property(nonatomic) BOOL accentOn;
+@property(nonatomic, copy) NSString *accentFontName;
+@property(nonatomic) CGFloat accentScale;
+@property(nonatomic) BOOL accentColoured;
+@property(nonatomic) TextColour accentColour;
+@property(nonatomic) TextArrangement arrangement;
+// A staircase's step, in ems.
+@property(nonatomic) CGFloat step;
 // The look's layers, back to front, edited in place.
 @property(nonatomic, readonly) NSMutableArray<TextLayer *> *layers;
 // Adds a layer of `kind` where it usually belongs: a background at the back,

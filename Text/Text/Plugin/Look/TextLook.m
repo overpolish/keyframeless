@@ -5,11 +5,37 @@
 
 #import "TextLook.h"
 
+@implementation TextAccent
+
+- (instancetype)initWithFontName:(NSString *)fontName scale:(CGFloat)scale coloured:(BOOL)coloured colour:(TextColour)colour {
+  if ((self = [super init])) {
+    _fontName = [fontName copy];
+    _scale = scale;
+    _coloured = coloured;
+    _colour = colour;
+  }
+  return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+  return self;
+}
+
+@end
+
 @implementation TextLook
 
-- (instancetype)initWithAllCaps:(BOOL)allCaps layers:(NSArray<TextLayer *> *)layers motion:(TextMotion *)motion {
+- (instancetype)initWithAllCaps:(BOOL)allCaps
+                         accent:(TextAccent *)accent
+                    arrangement:(TextArrangement)arrangement
+                           step:(CGFloat)step
+                         layers:(NSArray<TextLayer *> *)layers
+                         motion:(TextMotion *)motion {
   if ((self = [super init])) {
     _allCaps = allCaps;
+    _accent = accent;
+    _arrangement = arrangement;
+    _step = step;
     NSMutableArray<TextLayer *> *copies = [NSMutableArray array];
     for (TextLayer *layer in layers) {
       if (copies.count == TextLookLayerLimit) break;
@@ -22,7 +48,12 @@
 }
 
 + (instancetype)plain {
-  return [[self alloc] initWithAllCaps:NO layers:@[ [TextLayer layerOfKind:TextLayerFace] ] motion:[TextMotion still]];
+  return [[self alloc] initWithAllCaps:NO
+                                accent:nil
+                           arrangement:TextArrangementLines
+                                  step:0
+                                layers:@[ [TextLayer layerOfKind:TextLayerFace] ]
+                                motion:[TextMotion still]];
 }
 
 - (CGFloat)outlineWidth {

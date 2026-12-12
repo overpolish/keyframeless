@@ -5,6 +5,7 @@
 
 #import "TextState.h"
 
+#import "TextArrangement.h"
 #import "TextLookJSON.h"
 #import "TextParameters.h"
 
@@ -108,21 +109,39 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
                         look:(TextLook *)look
                       timing:(TextTiming)timing {
   if ((self = [super init])) {
-    _text = [text copy];
+    _markup = [TextMarkup markupWithString:text];
+    _text = _markup.plainText;
     _style = style;
     _placement = placement;
     _look = look;
     _timing = timing;
-    NSString *capitals = look.allCaps ? [text uppercaseStringWithLocale:NSLocale.currentLocale] : text;
-    _displayText = capitals.length == text.length ? [capitals copy] : [text copy];
+    NSString *capitals = look.allCaps ? [_text uppercaseStringWithLocale:NSLocale.currentLocale] : _text;
+    NSString *shown = capitals.length == _text.length ? capitals : _text;
+    _displayText = look.arrangement == TextArrangementStack ? TextStackedText(shown, _markup.accentRanges) : [shown copy];
   }
   return self;
+}
+
+- (TextLayout *)layoutForFrame:(CGSize)frame {
+  TextAccent *accent = self.look.accent;
+  TextAccentSpans *spans = accent && self.markup.accentRanges.count
+                               ? [[TextAccentSpans alloc] initWithRanges:self.markup.accentRanges
+                                                                fontName:accent.fontName
+                                                                   scale:accent.scale]
+                               : nil;
+  CGFloat step = self.look.arrangement == TextArrangementStaircase ? self.look.step : 0;
+  return [TextLayout layoutWithText:self.displayText
+                              style:self.style
+                              frame:frame
+                          placement:self.placement
+                            accents:spans
+                               step:step];
 }
 
 - (NSData *)data {
   TextColour colour = self.style.colour;
   NSDictionary *plist = @{
-    @"text" : self.text,
+    @"text" : self.markup.string,
     @"font" : self.style.fontName,
     @"look" : self.look.JSONString,
     @"size" : @(self.style.size),

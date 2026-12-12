@@ -7,8 +7,10 @@
 // 302 (docs/host/parameters.md). The inspector lists parameters in the order
 // they are added, not by ID.
 //
-// The inspector shows the Template row, Text, the Font row and the motion
-// switches; everything else is hidden and set by a template or the Creator.
+// The inspector shows the Template row, the Text row, the Font row and the
+// motion switches; everything else is hidden and set by a template, the
+// Creator or the Text row. Text itself is a hidden string holding the text
+// with its accent markup (TextMarkup.h), which the Text row edits.
 // Numbers stay parameters rather than joining the look, so they keyframe
 // through the on-screen control and survive FCPXML export, which drops
 // strings (docs/host/parameters.md):
@@ -42,6 +44,7 @@ enum {
   TextParameterTemplate = 17,
   TextParameterAnimateIn = 18,
   TextParameterAnimateOut = 19,
+  TextParameterTextRow = 20,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

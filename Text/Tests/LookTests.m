@@ -15,6 +15,8 @@ static NSString *const FullLook =
      " {\"kind\": \"shadow\", \"color\": \"#00000066\", \"angle\": 135, \"distance\": 0.12, \"softness\": 0.2},"
      " {\"kind\": \"glow\", \"color\": \"#ffd60a\", \"radius\": 0.4},"
      " {\"kind\": \"outline\", \"color\": \"#102030\", \"width\": 0.06}, {\"kind\": \"face\"}],"
+     " \"accent\": {\"font\": \"Anton-Regular\", \"scale\": 1.8, \"color\": \"#ffd60a\"},"
+     " \"arrangement\": \"staircase\", \"step\": 0.75,"
      " \"motion\": {\"in\": {\"whole\": [], \"word\": [{\"property\": \"scale\", \"keyframes\":"
      " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 220, \"value\": 1, \"easing\": \"back-out\", \"overshoot\": 2}]}],"
      " \"wordDelayMs\": 60}}}";
@@ -41,6 +43,11 @@ static void testLooksRoundTrip(void) {
   assert(layers[2].kind == TextLayerGlow && Near(layers[2].radius, 0.4, 1e-9));
   assert(layers[3].kind == TextLayerOutline && Near(layers[3].width, 0.06, 1e-9) && layers[4].kind == TextLayerFace);
   assert(Near(look.outlineWidth, 0.06, 1e-9) && Near(look.reach, 0.06 + 0.4, 1e-9));
+  assert([look.accent.fontName isEqualToString:@"Anton-Regular"] && look.accent.scale == 1.8 && look.accent.coloured);
+  assert(look.arrangement == TextArrangementStaircase && look.step == 0.75);
+  TextLook *uncoloured = [TextLook lookWithJSONString:@"{\"accent\": {\"font\": \"X\"}}"];
+  assert(uncoloured.accent && !uncoloured.accent.coloured && uncoloured.arrangement == TextArrangementLines);
+  assert(![TextLook lookWithJSONString:@"{}"].accent);
   assert(look.motion.in.word.count == 1 && Near(look.motion.in.wordDelay, 0.06, 1e-9));
   TextKeyframe *settle = look.motion.in.word.firstObject.keyframes.lastObject;
   assert(settle.easing == TextEasingBackOut && settle.overshoot == 2);
@@ -99,7 +106,8 @@ static void testBundledTemplates(void) {
   TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
   TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil];
   NSArray<TextTemplate *> *bundled = library.templates;
-  NSArray *identifiers = @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop" ];
+  NSArray *identifiers =
+      @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase" ];
   assert(bundled.count == identifiers.count);
   for (NSUInteger i = 0; i < bundled.count; ++i) {
     assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);
@@ -113,6 +121,13 @@ static void testBundledTemplates(void) {
   assert(HasLayer(bundled[0], TextLayerBackground) && HasLayer(bundled[1], TextLayerShadow));
   assert(bundled[2].look.allCaps && !bundled[2].look.motion.in.isEmpty && HasLayer(bundled[3], TextLayerOutline));
   assert(HasLayer(bundled[4], TextLayerShadow) && bundled[4].look.layers.firstObject.softness == 0);
+  // The accent templates set words apart in faces that resolve too.
+  for (NSUInteger i = 6; i < 10; ++i) {
+    CTFontRef accent = TextFontNamed(bundled[i].look.accent.fontName, 40);
+    assert(accent);
+    CFRelease(accent);
+  }
+  assert(bundled[8].look.arrangement == TextArrangementStack && bundled[9].look.arrangement == TextArrangementStaircase);
   assert([library templateWithNumber:3] == bundled[2] && ![library templateWithNumber:99]);
   // Search finds a template by name or summary, any case or accent, every
   // word counting; an empty search shows them all.
@@ -136,7 +151,7 @@ static void testSavedTemplatesReload(void) {
                                                             }];
   TextTemplate *mine = [TextTemplate templateWithManifest:@{@"id" : @"mine", @"number" : @4242, @"name" : @"Mine"}];
   assert([library saveTemplate:mine error:NULL] && [library saveTemplate:mine error:NULL]);
-  assert(library.templates.count == 7 && library.templates.lastObject.number == 4242 && notices == 2);
+  assert(library.templates.count == 11 && library.templates.lastObject.number == 4242 && notices == 2);
   [NSNotificationCenter.defaultCenter removeObserver:observer];
   [NSFileManager.defaultManager removeItemAtURL:user error:NULL];
 }

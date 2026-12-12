@@ -40,7 +40,7 @@ static void testOutlineShowsOutsideTheFace(void) {
   uint8_t *face = Paint(scene, FacePaint, Frame, Frame);
   size_t bytesPerRow = 1920;
   uint8_t *outline = malloc(bytesPerRow * 1080);
-  assert(TextRasterize(scene, (TextPaint){TextPaintOutline, 0, {0, 0}}, scene.state.look.layers[0], Frame.size, Frame,
+  assert(TextRasterize(scene, (TextPaint){TextPaintOutline, 0, {0, 0}, TextGlyphsAll}, scene.state.look.layers[0], Frame.size, Frame,
                        Frame, outline, bytesPerRow));
   Ink faceInk = InkBounds(face, 1920, 1080), outlineInk = InkBounds(outline, 1920, 1080);
   assert(outlineInk.left + 9 < faceInk.left && outlineInk.right > faceInk.right + 9);
@@ -160,6 +160,47 @@ static void testTurnsNarrowTheWord(void) {
   free(flat);
 }
 
+// Accented words take the accent's face and size, and a coloured accent paints
+// them as a mask of their own in its colour; without a colour they stay in
+// the face's one mask.
+static void testAccentsTakeTheirFaceAndColour(void) {
+  NSString *coloured = @"{\"accent\": {\"font\": \"HelveticaNeue-Bold\", \"scale\": 2, \"color\": \"#ff0000\"}}";
+  TextState *state = MakeState(@"small *BIG*", MakeStyle(@"Helvetica Neue", 80), At(Centre),
+                               [TextLook lookWithJSONString:coloured], TextTimingStill);
+  TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
+  CGRect region;
+  TextLayers *layers = WholeFrameLayers(scene, &region);
+  assert(layers.count == 2 && layers.layers[0].colour.x == 1 && layers.layers[0].colour.y == 1);
+  assert(layers.layers[1].colour.x == 1 && layers.layers[1].colour.y == 0);
+  Ink plain = LayerInk(layers.layers[0]), accent = LayerInk(layers.layers[1]);
+  assert(accent.highRow - accent.lowRow > 1.7 * (plain.highRow - plain.lowRow));
+  assert(accent.left > plain.right);
+  TextState *plainAccent = MakeState(@"small *BIG*", MakeStyle(@"Helvetica Neue", 80), At(Centre),
+                                     [TextLook lookWithJSONString:@"{\"accent\": {\"scale\": 2}}"], TextTimingStill);
+  assert(WholeFrameLayers([TextScene sceneWithState:plainAccent frame:Frame.size], &region).count == 1);
+  // A look with no accent sets marked words like the rest.
+  TextState *none = MakeState(@"small *BIG*", MakeStyle(@"Helvetica Neue", 80), At(Centre), [TextLook plain], TextTimingStill);
+  TextLayout *flat = [none layoutForFrame:Frame.size], *raised = [state layoutForFrame:Frame.size];
+  assert(CGRectGetHeight(raised.box) > 1.5 * CGRectGetHeight(flat.box));
+}
+
+// A staircase starts each line a step further along, growing the box by the
+// steps while its anchor stays where Position puts it.
+static void testStaircasesStepTheLines(void) {
+  TextStyle *style = MakeStyle(@"Helvetica Neue", 80);
+  NSString *stairs = @"{\"arrangement\": \"staircase\", \"step\": 1}";
+  for (TextAlignment alignment = TextAlignmentLeft; alignment <= TextAlignmentRight; ++alignment) {
+    TextPlacement placement = Aligned(Centre, 0, alignment, TextAnchorMiddle);
+    TextLayout *flat = [MakeState(@"One\nTwo\nSix", style, placement, [TextLook plain], TextTimingStill) layoutForFrame:Frame.size];
+    TextLayout *stepped = [MakeState(@"One\nTwo\nSix", style, placement, [TextLook lookWithJSONString:stairs], TextTimingStill)
+        layoutForFrame:Frame.size];
+    assert(Near(CGRectGetWidth(stepped.box), CGRectGetWidth(flat.box) + 160, 0.5));
+    assert(Near(stepped.lines[1].baseline.x - stepped.lines[0].baseline.x, flat.lines[1].baseline.x - flat.lines[0].baseline.x + 80, 0.5));
+    CGFloat unit = alignment * 0.5;
+    assert(Near(CGRectGetMinX(stepped.box) + unit * CGRectGetWidth(stepped.box), 960, 0.5));
+  }
+}
+
 // The preview composites the same layers the right way up: a red box's top
 // edge sits above the type, with nothing above the box.
 static void testPreviewMatchesTheLayers(void) {
@@ -192,6 +233,8 @@ int main(void) {
     testBackgroundsByBlockOrLine();
     testMotionMovesTheType();
     testTurnsNarrowTheWord();
+    testAccentsTakeTheirFaceAndColour();
+    testStaircasesStepTheLines();
     testPreviewMatchesTheLayers();
   }
   puts("StyleTests passed");

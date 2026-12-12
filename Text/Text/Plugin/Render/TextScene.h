@@ -24,11 +24,14 @@ typedef NS_ENUM(NSInteger, TextPaintKind) {
   TextPaintBackground,
 };
 
-// One mask to paint, moved by `offset` in frame pixels, as a shadow falls.
+// One mask to paint, moved by `offset` in frame pixels, as a shadow falls. A
+// face paint takes only the `glyphs` it names, so accented words can be
+// painted apart in their own colour.
 typedef struct {
   TextPaintKind kind;
   CGFloat spread;
   CGPoint offset;
+  TextGlyphs glyphs;
 } TextPaint;
 
 // A title at one moment, laid out for a frame with every word in its pose:

@@ -28,7 +28,7 @@
 }
 
 - (nullable TextLayout *)layoutOfState:(TextState *)state {
-  return [TextLayout layoutWithText:state.displayText style:state.style frame:[self frameSize] placement:state.placement];
+  return [state layoutForFrame:[self frameSize]];
 }
 
 // A double-click on the box opens editing with the caret where it landed.
@@ -105,7 +105,10 @@
     id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
     BOOL wrote = [self inUndoGroup:@"Typing"
                               edit:^BOOL {
-                                return [set setStringParameterValue:text toParameter:TextParameterString];
+                                // Accented words follow the edit, so typing
+                                // on the picture keeps the clip's accents.
+                                NSString *markup = [state.markup markupFollowingEditTo:text].string;
+                                return [set setStringParameterValue:markup toParameter:TextParameterString];
                               }];
     if (!wrote) return YES;
   }

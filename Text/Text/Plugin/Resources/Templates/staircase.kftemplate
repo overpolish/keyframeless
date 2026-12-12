@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "id": "staircase",
+  "number": 10,
+  "name": "Staircase",
+  "summary": "Lines that each start a step further along, accented words in a serif italic.",
+  "style": {
+    "font": "DMSans-9ptRegular_Bold",
+    "alignment": "left",
+    "arrangement": "staircase",
+    "step": 1,
+    "layers": [
+      {
+        "kind": "outline",
+        "color": "#000000",
+        "width": 0.04
+      },
+      {
+        "kind": "face"
+      }
+    ],
+    "accent": {
+      "font": "InstrumentSerif-Italic",
+      "scale": 1.35,
+      "color": "#ffffff"
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 90,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "wordDelayMs": 70
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": [],
+        "wordDelayMs": 0
+      }
+    }
+  }
+}

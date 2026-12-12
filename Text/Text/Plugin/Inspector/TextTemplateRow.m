@@ -15,11 +15,13 @@
 // two and a half rows of cards, the half row showing there is more to scroll.
 static const CGFloat TextRowVisibleRows = 2.5, TextRowBottomInset = 8;
 
-// A card's picture stands for a frame this tall, as wide as the card's shape
-// makes it, with a sample word set at this size, so templates compare at one
-// scale whatever width the gallery gives them.
-static const CGFloat TextCardFrameHeight = 540, TextCardTypeSize = 150;
-static NSString *const TextCardSample = @"Title";
+// A card's picture shows a sample set at this size, zoomed until it fills this
+// share of the card, so a short word and a stacked line both show whole.
+static const CGFloat TextCardTypeSize = 150, TextCardFill = 0.8;
+// Templates with an accent show it on the second word; a staircase needs two
+// lines to show its step.
+static NSString *const TextCardSample = @"Title", *const TextCardAccentSample = @"Big *Title*",
+                       *const TextCardStairsSample = @"Big\n*Title*";
 
 @interface TextTemplateRow () <NSSearchFieldDelegate>
 @end
@@ -80,8 +82,12 @@ static NSString *const TextCardSample = @"Title";
   card.toolTip = textTemplate.summary.length ? textTemplate.summary : textTemplate.name;
   card.selected = textTemplate.number == _selectedNumber;
   card.imageProvider = ^NSImage *(NSSize points, CGFloat scale) {
-    CGSize frame = CGSizeMake(TextCardFrameHeight * points.width / MAX(points.height, 1), TextCardFrameHeight);
-    TextState *state = TextPreviewState(textTemplate, TextCardSample, TextCardTypeSize);
+    NSString *sample = textTemplate.look.arrangement == TextArrangementStaircase ? TextCardStairsSample
+                       : textTemplate.look.accent                                ? TextCardAccentSample
+                                                                                 : TextCardSample;
+    CGSize frame;
+    TextState *state = TextPreviewFitted(TextPreviewState(textTemplate, sample, TextCardTypeSize), points,
+                                         TextCardFill, &frame);
     CGImageRef image = TextPreviewCreateImage(state, frame, CGSizeMake(points.width * scale, points.height * scale));
     if (!image) return nil;
     NSImage *picture = [[NSImage alloc] initWithCGImage:image size:points];

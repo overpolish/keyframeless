@@ -21,9 +21,12 @@ NS_ASSUME_NONNULL_BEGIN
 //      {"kind": "glow", "color": "#ffd60a", "radius": 0.35},
 //      {"kind": "outline", "color": "#000000", "width": 0.05},
 //      {"kind": "face"}],
+//    "accent": {"font": "InstrumentSerif-Italic", "scale": 1.3, "color": "#ffd60a"},
+//    "arrangement": "lines" | "stack" | "staircase", "step": 1,
 //    "motion": {"in": PHASE, "out": PHASE}}
 //
-// A look without "layers" has the face alone.
+// A look without "layers" has the face alone; one without "accent" sets no
+// words apart; an accent without "color" takes the clip's Color.
 //
 // PHASE is {"whole": [TRACK], "word": [TRACK], "wordDelayMs": 60}, and TRACK is
 // {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate" | "rotateX" | "rotateY",
@@ -33,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 // "#rrggbb" or "#rrggbbaa", in either case.
 BOOL TextColourFromHex(id _Nullable hex, TextColour *colour);
 NSString *TextHexFromColour(TextColour colour);
+
+// The arrangements' names in JSON and the Creator, indexed by arrangement.
+NSArray<NSString *> *TextArrangementNames(void);
 
 @interface TextLook (JSON)
 + (instancetype)lookWithJSONObject:(nullable id)object;
