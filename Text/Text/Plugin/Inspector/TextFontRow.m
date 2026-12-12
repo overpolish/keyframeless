@@ -6,10 +6,12 @@
 #import "TextFontRow.h"
 
 #import "TextParameters.h"
+#import "TextTemplate.h"
 
 @implementation TextFontRow {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
+  NSArray<NSString *> *_families;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -40,8 +42,24 @@
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   NSString *name = nil;
   BOOL read = [get getStringParameterValue:&name fromParameter:TextParameterFontName];
+  int number = 0;
+  if ([get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime])
+    [self offerFontsOf:[self.templateLibrary templateWithNumber:number]];
   self.enabled = read;
   if (read) self.fontName = name.length ? name : TextDefaultFontName;
+}
+
+- (TextTemplateLibrary *)templateLibrary {
+  return _templateLibrary ?: [TextTemplateLibrary shared];
+}
+
+// A template may limit the fonts it offers, such as to those that write well
+// with a pen; the menus then list only those.
+- (void)offerFontsOf:(TextTemplate *)textTemplate {
+  NSArray<NSString *> *families = textTemplate.fontFamilies;
+  if (families == _families || [families isEqualToArray:_families]) return;
+  _families = [families copy];
+  self.catalog = families ? [ICFontCatalog.installed catalogOfFamilies:families] : ICFontCatalog.installed;
 }
 
 - (NSView *)inspectorRefreshView {

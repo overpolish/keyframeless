@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 #import "InspectorHost.h"
 #import "TextFontRow.h"
+#import "TextFonts.h"
 #import "TextParameters.h"
+#import "TextStrokeFont.h"
+#import "TextTemplate.h"
 
 #import <assert.h>
 #import <stdio.h>
@@ -78,6 +81,29 @@ static void testBundledFacesShowByFamily(void) {
   }
 }
 
+// A template that writes with a pen offers only the fonts with real pen
+// strokes, and one that limits nothing offers every font again.
+static void testTemplatesLimitTheFonts(void) {
+  TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
+  InspectorHost *host = [InspectorHost new];
+  TextFontRow *row = [[TextFontRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
+  row.templateLibrary = [[TextTemplateLibrary alloc] initWithBundledDirectory:[NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))]
+                                                                userDirectory:nil];
+  host.values[@(TextParameterFontName)] = @"EMSAllure-Regular";
+  // Pen, which writes with a pen.
+  host.values[@(TextParameterTemplate)] = @24;
+  [row refreshInspectorValuesInAction:host];
+  NSArray<NSString *> *pens = TextStrokeFont.families;
+  assert(pens.count >= 6 && [row.catalog.familyNames isEqualToArray:pens]);
+  [row.familyMenu.menu.delegate menuNeedsUpdate:row.familyMenu.menu];
+  NSArray<NSString *> *offered = [row.familyMenu.itemArray valueForKey:@"title"];
+  assert([offered containsObject:@"EMS Brush"] && ![offered containsObject:@"Helvetica Neue"]);
+  assert([row.familyMenu.titleOfSelectedItem isEqualToString:@"EMS Allure"]);
+  host.values[@(TextParameterTemplate)] = @1;
+  [row refreshInspectorValuesInAction:host];
+  assert(row.catalog == ICFontCatalog.installed);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -85,6 +111,7 @@ int main(void) {
     testRefreshShowsTheStoredFace();
     testPicksWriteOneUndoStep();
     testRefusedWritesShowTheStoredFace();
+    testTemplatesLimitTheFonts();
   }
   puts("FontRowTests passed");
   return 0;

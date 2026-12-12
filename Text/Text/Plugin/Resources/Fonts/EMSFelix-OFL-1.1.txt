@@ -1,4 +1,10 @@
-Copyright 2016 The Dancing Script Project Authors (https://github.com/googlefonts/DancingScript), with Reserved Font Name 'Dancing Script'.
+Copyright (c) 2011 Fontstage (info@fontstage.com), with Reserved Font Names, 'Felipa'
+(Felipa, the font EMS Felix is drawn from.)
+
+EMS Felix, a single-line version of Felipa under a different name, by Sheldon B. Michaels; SVG font conversion
+by Windell H. Oskay (https://gitlab.com/oskay/svg-fonts).
+EMSFelix-Regular.ttf is a Modified Version: its outlines are EMS Felix's strokes thickened by
+scripts/fonts/build-stroke-font.py in the Keyframeless repository.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -103,6 +103,21 @@ static void testManifestsOverTheBase(void) {
   assert([again.manifest isEqual:shadowed.manifest]);
 }
 
+// A template may limit its fonts: "pen" to the families with pen strokes, or
+// a list of families; anything else limits nothing, and the rule is written
+// back with the manifest.
+static void testTemplatesLimitTheirFonts(void) {
+  TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
+  TextTemplate *pen = [TextTemplate templateWithManifest:@{@"id" : @"p", @"number" : @5, @"name" : @"P", @"fonts" : @"pen"}];
+  assert([pen.fontFamilies containsObject:@"EMS Allure"] && [pen.fontFamilies containsObject:@"Relief SingleLine"]);
+  assert(![pen.fontFamilies containsObject:@"Inter"]);
+  TextTemplate *listed = [TextTemplate templateWithManifest:@{@"id" : @"l", @"number" : @6, @"name" : @"L", @"fonts" : @[ @"Inter" ]}];
+  assert([listed.fontFamilies isEqualToArray:@[ @"Inter" ]]);
+  assert([[TextTemplate templateWithManifest:listed.manifest].fontFamilies isEqualToArray:@[ @"Inter" ]]);
+  for (id rule in @[ @"everything", @[ @3 ], @[], @{} ])
+    assert((![TextTemplate templateWithManifest:@{@"id" : @"x", @"number" : @7, @"name" : @"X", @"fonts" : rule}].fontFamilies));
+}
+
 static BOOL HasLayer(TextTemplate *each, NSString *shader) {
   for (TextLayer *layer in each.look.layers)
     if ([layer.shader isEqualToString:shader]) return YES;
@@ -276,6 +291,7 @@ int main(void) {
     testLooksRoundTrip();
     testLooksReadLeniently();
     testManifestsOverTheBase();
+    testTemplatesLimitTheirFonts();
     testBundledTemplates();
     testSavedTemplatesReload();
     testWatchedFolderReloads();

@@ -31,34 +31,73 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 SVG = "{http://www.w3.org/2000/svg}"
 
 
+CURVE_STEPS = 8
+
+
 def strokes(path):
-    """The open polylines of an SVG path of moveto, lineto and closepath commands."""
-    lines, line, x, y, command, pending = [], None, 0.0, 0.0, "M", None
-    for token in re.findall(r"[MmLlHhVvZz]|-?[\d.]+(?:e-?\d+)?", path):
-        if token.isalpha():
-            command = token
-            if command in "Zz" and line:
-                line.append(line[0])
+    """The open polylines of an SVG path, its curves split into CURVE_STEPS
+    segments each, as Text reads it (TextStrokesFromPath in
+    Look/TextStrokeFont.m)."""
+    tokens = re.findall(r"[MmLlHhVvCcSsQqZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", path)
+    lines, line, x, y, start, command, index = [], None, 0.0, 0.0, (0.0, 0.0), "M", 0
+    last_control, after_cubic = (0.0, 0.0), False
+    counts = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4}
+    while index < len(tokens):
+        if tokens[index].isalpha():
+            command = tokens[index]
+            index += 1
+        upper, relative = command.upper(), command.islower()
+        if upper == "Z":
+            if line:
+                line.append(start)
+            x, y = start
+            after_cubic = False
             continue
-        number = float(token)
-        relative = command.islower()
-        if command in "Hh":
-            x = number + (x if relative else 0)
-            line.append((x, y))
-        elif command in "Vv":
-            y = number + (y if relative else 0)
-            line.append((x, y))
-        elif pending is None:
-            pending = number
-        else:
-            x, y = (x + pending, y + number) if relative else (pending, number)
-            pending = None
-            if command in "Mm":
-                line = [(x, y)]
-                lines.append(line)
-                command = "l" if relative else "L"
+        need = counts[upper]
+        if index + need > len(tokens):
+            break
+        values = [float(v) for v in tokens[index:index + need]]
+        index += need
+        ox, oy = (x, y) if relative else (0.0, 0.0)
+        if upper == "M":
+            x, y = ox + values[0], oy + values[1]
+            start, line = (x, y), [(x, y)]
+            lines.append(line)
+            command, after_cubic = ("l" if relative else "L"), False
+            continue
+        if line is None:
+            line = [(x, y)]
+            lines.append(line)
+        if upper in "LHV":
+            if upper == "L":
+                x, y = ox + values[0], oy + values[1]
+            elif upper == "H":
+                x = ox + values[0]
             else:
-                line.append((x, y))
+                y = oy + values[0]
+            line.append((x, y))
+            after_cubic = False
+            continue
+        cubic = upper in "CS"
+        if upper == "S":
+            c1 = (2 * x - last_control[0], 2 * y - last_control[1]) if after_cubic else (x, y)
+            c2, to = (ox + values[0], oy + values[1]), (ox + values[2], oy + values[3])
+        elif upper == "C":
+            c1, c2, to = (ox + values[0], oy + values[1]), (ox + values[2], oy + values[3]), (ox + values[4], oy + values[5])
+        else:
+            c1 = c2 = (ox + values[0], oy + values[1])
+            to = (ox + values[2], oy + values[3])
+        for step in range(1, CURVE_STEPS + 1):
+            t = step / CURVE_STEPS
+            u = 1 - t
+            if cubic:
+                point = tuple(u ** 3 * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t ** 3 * p3
+                              for p0, p1, p2, p3 in zip((x, y), c1, c2, to))
+            else:
+                point = tuple(u * u * p0 + 2 * u * t * p1 + t * t * p2 for p0, p1, p2 in zip((x, y), c1, to))
+            line.append(point)
+        last_control, after_cubic = c2, cubic
+        x, y = to
     return [points for points in lines if len(points) > 1]
 
 
@@ -102,9 +141,28 @@ def smoothed(points):
     return smooth
 
 
+def simplified(points, tolerance=0.5):
+    """The points that keep the line within `tolerance` font units of where it
+    was (Ramer-Douglas-Peucker), so the outlines carry no more points than
+    their curves need."""
+    if len(points) < 3:
+        return points
+    first, last = points[0], points[-1]
+    dx, dy = last[0] - first[0], last[1] - first[1]
+    length = math.hypot(dx, dy)
+    farthest, index = 0.0, 0
+    for i, (x, y) in enumerate(points[1:-1], 1):
+        off = abs(dy * (x - first[0]) - dx * (y - first[1])) / length if length else math.dist((x, y), first)
+        if off > farthest:
+            farthest, index = off, i
+    if farthest <= tolerance:
+        return [first, last]
+    return simplified(points[:index + 1], tolerance)[:-1] + simplified(points[index:], tolerance)
+
+
 def outline(lines, width):
     path = pathops.Path()
-    for points in map(smoothed, lines):
+    for points in (simplified(smoothed(line)) for line in lines):
         path.moveTo(*points[0])
         for point in points[1:]:
             path.lineTo(*point)

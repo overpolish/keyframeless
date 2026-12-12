@@ -6,6 +6,7 @@
 #import "TextTemplate.h"
 
 #import "TextLookJSON.h"
+#import "TextStrokeFont.h"
 
 static NSString *const TextAlignmentNames[] = {@"left", @"centre", @"right"};
 static NSString *const TextAnchorNames[] = {@"top", @"middle", @"bottom"};
@@ -56,6 +57,19 @@ static CGFloat TextStyleNumber(id value, CGFloat low, CGFloat high) {
                                                                                 : 0;
 }
 
+@interface TextTemplate ()
+@property(nonatomic, readwrite, copy, nullable) id fonts;
+@end
+
+// A font rule a manifest may give: "pen", or a list of family names.
+static id TextFontRule(id fonts) {
+  if ([fonts isEqual:@"pen"]) return fonts;
+  if (![fonts isKindOfClass:NSArray.class]) return nil;
+  for (id family in fonts)
+    if (![family isKindOfClass:NSString.class]) return nil;
+  return [fonts count] ? fonts : nil;
+}
+
 @implementation TextTemplate
 
 + (instancetype)templateWithManifest:(id)manifest {
@@ -70,7 +84,7 @@ static CGFloat TextStyleNumber(id value, CGFloat low, CGFloat high) {
   TextColour textColour = {1, 1, 1, 1};
   TextColourFromHex(style[@"textColor"], &textColour);
   NSString *font = [style[@"font"] isKindOfClass:NSString.class] ? style[@"font"] : @"HelveticaNeue";
-  return [[self alloc] initWithIdentifier:identifier
+  TextTemplate *made = [[self alloc] initWithIdentifier:identifier
                                    number:number.integerValue
                                      name:name
                                   summary:[summary isKindOfClass:NSString.class] ? summary : @""
@@ -81,6 +95,12 @@ static CGFloat TextStyleNumber(id value, CGFloat low, CGFloat high) {
                               lineSpacing:TextStyleNumber(style[@"lineSpacing"], -4, 4)
                                  tracking:TextStyleNumber(style[@"tracking"], -100, 500)
                                      look:[TextLook lookWithJSONObject:style]];
+  made.fonts = TextFontRule(manifest[@"fonts"]);
+  return made;
+}
+
+- (NSArray<NSString *> *)fontFamilies {
+  return [self.fonts isEqual:@"pen"] ? TextStrokeFont.families : self.fonts;
 }
 
 + (instancetype)templateWithData:(NSData *)data {
@@ -124,14 +144,16 @@ static CGFloat TextStyleNumber(id value, CGFloat low, CGFloat high) {
     @"lineSpacing" : @(self.lineSpacing),
     @"tracking" : @(self.tracking),
   }];
-  return @{
+  NSMutableDictionary *manifest = [@{
     @"formatVersion" : @1,
     @"id" : self.identifier,
     @"number" : @(self.number),
     @"name" : self.name,
     @"summary" : self.summary,
     @"style" : style,
-  };
+  } mutableCopy];
+  if (self.fonts) manifest[@"fonts"] = self.fonts;
+  return manifest;
 }
 
 @end

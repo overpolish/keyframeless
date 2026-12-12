@@ -12,7 +12,6 @@
 // then it holds the current family alone, which is all the closed pop-up
 // shows.
 @interface ICFontRow () <NSMenuDelegate>
-@property(nonatomic, strong) ICFontCatalog *catalog;
 @end
 
 static const CGFloat ICFontMenuGap = 8;
@@ -44,6 +43,12 @@ static const CGFloat ICFontMenuGap = 8;
 }
 
 #pragma mark - Value
+
+- (void)setCatalog:(ICFontCatalog *)catalog {
+  if (catalog == _catalog) return;
+  _catalog = catalog;
+  [self showFont];
+}
 
 - (void)setFontName:(NSString *)fontName {
   if (fontName == _fontName || [fontName isEqualToString:_fontName]) return;

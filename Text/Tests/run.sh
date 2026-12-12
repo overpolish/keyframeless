@@ -121,11 +121,12 @@ xcrun clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -fsanitize=add
 for suite in FontRowTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
-    -I "$sources/Core" -I "$sources/Layout" -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+    $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" $text_rows "$host"/*.m $inspector_sources \
-    -o "$test_tmp/$suite"
-  KF_FONTS="$sources/Resources/Fonts" "$test_tmp/$suite"
+    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" $text_rows $look_sources $shader_support $layout_sources \
+    "$host"/*.m $inspector_sources -o "$test_tmp/$suite"
+  KF_FONTS="$sources/Resources/Fonts" KF_TEMPLATES="$sources/Resources/Templates" KF_SHADERS="$sources/Resources/Shaders" \
+    "$test_tmp/$suite"
 done
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \

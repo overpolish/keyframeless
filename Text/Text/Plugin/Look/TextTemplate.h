@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 // Screenwide's templates do:
 //
 //   {"formatVersion": 1, "id": "box", "number": 1, "name": "Box",
-//    "summary": "White type in a dark box.",
+//    "summary": "White type in a dark box.", "fonts": "pen" (optional),
 //    "style": {"font": "InstrumentSerif-Regular", "textColor": "#ffffff",
 //              "alignment": "centre", "anchor": "middle", "lineSpacing": 0,
 //              "tracking": 0, ...the look's fields (TextLookJSON.h)}}
@@ -50,6 +50,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) CGFloat lineSpacing;
 @property(nonatomic, readonly) CGFloat tracking;
 @property(nonatomic, readonly) TextLook *look;
+// The fonts the font picker offers with this template, from the manifest's
+// "fonts": "pen" for every family with real pen strokes (TextStrokeFont.h),
+// so a template that writes with a pen lands only on fonts that write well,
+// or a list of family names. Nil, the default, offers every font.
+@property(nonatomic, readonly, copy, nullable) id fonts;
+@property(nonatomic, readonly, copy, nullable) NSArray<NSString *> *fontFamilies;
 // The whole style written out, not only what differs from the base, so a
 // saved template keeps its look if the base changes.
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *manifest;

@@ -40,6 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 // weight and slant where the new family has them: the same slant first, then
 // the nearest weight. Without a face to match, the family's regular face.
 - (nullable ICFontFace *)faceInFamily:(NSString *)familyName matching:(nullable ICFontFace *)face;
+// A catalog of just the families named that this one holds or can load, for
+// a picker limited to some fonts; a face outside them shows as missing.
+- (ICFontCatalog *)catalogOfFamilies:(NSArray<NSString *> *)familyNames;
 @end
 
 NS_ASSUME_NONNULL_END

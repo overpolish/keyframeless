@@ -36,6 +36,13 @@ static NSMutableDictionary<NSString *, TextStrokeFont *> *TextStrokeFonts(void) 
   }
 }
 
++ (NSArray<NSString *> *)families {
+  NSMutableDictionary<NSString *, TextStrokeFont *> *fonts = TextStrokeFonts();
+  @synchronized(fonts) {
+    return [fonts.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+  }
+}
+
 + (instancetype)strokeFontWithData:(NSData *)data {
   TextStrokeFont *font = [[self alloc] init];
   font->_glyphs = [NSMutableDictionary dictionary];
@@ -117,10 +124,11 @@ NSData *TextStrokeSmoothed(NSData *stroke) {
 static NSArray<NSData *> *TextStrokesFromPath(NSString *path) {
   NSMutableArray<NSData *> *strokes = [NSMutableArray array];
   NSScanner *scanner = [NSScanner scannerWithString:path];
-  NSCharacterSet *commands = [NSCharacterSet characterSetWithCharactersInString:@"MmLlHhVvCcQqZz"];
+  NSCharacterSet *commands = [NSCharacterSet characterSetWithCharactersInString:@"MmLlHhVvCcSsQqZz"];
   scanner.charactersToBeSkipped = [NSCharacterSet characterSetWithCharactersInString:@" ,\n\t\r"];
   __block NSMutableData *stroke = nil;
-  CGPoint here = CGPointZero, start = CGPointZero;
+  CGPoint here = CGPointZero, start = CGPointZero, lastControl = CGPointZero;
+  BOOL afterCubic = NO;
   unichar command = 'M';
   void (^finish)(void) = ^{
     NSData *smooth = TextStrokeSmoothed(stroke);
@@ -134,10 +142,11 @@ static NSArray<NSData *> *TextStrokesFromPath(NSString *path) {
     if (upper == 'Z') {
       if (stroke) [stroke appendBytes:&start length:sizeof start];
       here = start;
+      afterCubic = NO;
       continue;
     }
     double values[6] = {0};
-    int needed = upper == 'H' || upper == 'V' ? 1 : upper == 'C' ? 6 : upper == 'Q' ? 4 : 2;
+    int needed = upper == 'H' || upper == 'V' ? 1 : upper == 'C' ? 6 : upper == 'Q' || upper == 'S' ? 4 : 2;
     BOOL read = YES;
     for (int i = 0; i < needed && read; ++i) read = [scanner scanDouble:&values[i]];
     if (!read) break;
@@ -147,6 +156,7 @@ static NSArray<NSData *> *TextStrokesFromPath(NSString *path) {
       stroke = [NSMutableData data];
       here = start = CGPointMake(origin.x + values[0], origin.y + values[1]);
       [stroke appendBytes:&here length:sizeof here];
+      afterCubic = NO;
       // Further pairs after a moveto are lines.
       command = relative ? 'l' : 'L';
       continue;
@@ -158,20 +168,27 @@ static NSArray<NSData *> *TextStrokesFromPath(NSString *path) {
       if (upper == 'V') to = CGPointMake(here.x, origin.y + values[0]);
       [stroke appendBytes:&to length:sizeof to];
       here = to;
+      afterCubic = NO;
       continue;
     }
-    CGPoint c1 = CGPointMake(origin.x + values[0], origin.y + values[1]);
-    CGPoint c2 = upper == 'C' ? CGPointMake(origin.x + values[2], origin.y + values[3]) : c1;
+    // A smooth cubic's first control point mirrors the last one's second.
+    BOOL cubic = upper == 'C' || upper == 'S';
+    CGPoint mirrored = afterCubic ? CGPointMake(2 * here.x - lastControl.x, 2 * here.y - lastControl.y) : here;
+    CGPoint c1 = upper == 'S' ? mirrored : CGPointMake(origin.x + values[0], origin.y + values[1]);
+    CGPoint c2 = upper == 'C' ? CGPointMake(origin.x + values[2], origin.y + values[3])
+                 : upper == 'S' ? CGPointMake(origin.x + values[0], origin.y + values[1]) : c1;
     CGPoint to = upper == 'C' ? CGPointMake(origin.x + values[4], origin.y + values[5])
                               : CGPointMake(origin.x + values[2], origin.y + values[3]);
     for (int step = 1; step <= TextStrokeCurveSteps; ++step) {
       double t = (double)step / TextStrokeCurveSteps, u = 1 - t;
-      CGPoint point = upper == 'C' ? CGPointMake(u * u * u * here.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * to.x,
-                                                 u * u * u * here.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * to.y)
-                                   : CGPointMake(u * u * here.x + 2 * u * t * c1.x + t * t * to.x,
-                                                 u * u * here.y + 2 * u * t * c1.y + t * t * to.y);
+      CGPoint point = cubic ? CGPointMake(u * u * u * here.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * to.x,
+                                          u * u * u * here.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * to.y)
+                            : CGPointMake(u * u * here.x + 2 * u * t * c1.x + t * t * to.x,
+                                          u * u * here.y + 2 * u * t * c1.y + t * t * to.y);
       [stroke appendBytes:&point length:sizeof point];
     }
+    lastControl = c2;
+    afterCubic = cubic;
     here = to;
   }
   finish();

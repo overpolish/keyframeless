@@ -3,9 +3,10 @@
   "id": "handwriting",
   "number": 23,
   "name": "Handwriting",
-  "summary": "A joined-up hand written on stroke by stroke, with a soft shadow, fading out at the end.",
+  "summary": "A brush script written on stroke by stroke as a pen draws it, with a soft shadow, fading out at the end.",
+  "fonts": "pen",
   "style": {
-    "font": "DancingScript-Bold",
+    "font": "EMSBrush-Regular",
     "textColor": "#ffffff",
     "layers": [
       {

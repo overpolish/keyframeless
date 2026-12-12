@@ -4,6 +4,7 @@
   "number": 24,
   "name": "Pen",
   "summary": "A hand written in stroke by stroke as a pen draws it, in reading order, fading out at the end.",
+  "fonts": "pen",
   "style": {
     "font": "EMSAllure-Regular",
     "textColor": "#ffffff",

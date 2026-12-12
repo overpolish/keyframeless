@@ -19,6 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) NSTextField *titleLabel;
 @property(nonatomic, readonly) ICPopUpButton *familyMenu;
 @property(nonatomic, readonly) ICPopUpButton *styleMenu;
+// The fonts the menus offer. Changing it shows the current face again, as
+// missing if the new catalog does not hold it.
+@property(nonatomic, strong) ICFontCatalog *catalog;
 // The face shown, as a PostScript name. A name the catalog does not hold is
 // shown as missing, with no faces to choose until a family is picked.
 @property(nonatomic, copy, nullable) NSString *fontName;

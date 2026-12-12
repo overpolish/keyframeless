@@ -19,6 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface TextStrokeFont : NSObject
 // The stroke font of `family`, nil when none is registered.
 + (nullable instancetype)strokeFontForFamily:(NSString *)family;
+// The families with a stroke font registered, sorted by name.
+@property(class, nonatomic, readonly) NSArray<NSString *> *families;
 // Reads an SVG font; nil when it holds no glyphs.
 + (nullable instancetype)strokeFontWithData:(NSData *)data;
 // The SVG font's family.

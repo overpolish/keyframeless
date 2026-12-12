@@ -127,6 +127,15 @@ static NSArray<ICFontFace *> *ICInstalledFaces(NSString *family) {
   }
 }
 
+- (ICFontCatalog *)catalogOfFamilies:(NSArray<NSString *> *)familyNames {
+  NSMutableArray<ICFontFace *> *faces = [NSMutableArray array];
+  for (NSString *family in familyNames) {
+    NSArray<ICFontFace *> *members = [self facesOfFamily:family];
+    [faces addObjectsFromArray:members.count ? members : ICInstalledFaces(family)];
+  }
+  return [[ICFontCatalog alloc] initWithFaces:faces];
+}
+
 - (ICFontFace *)faceInFamily:(NSString *)familyName matching:(ICFontFace *)face {
   NSInteger weight = face ? face.weight : ICRegularWeight;
   BOOL italic = face ? face.italic : NO;

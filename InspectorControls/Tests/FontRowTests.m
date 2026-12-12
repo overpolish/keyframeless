@@ -113,6 +113,23 @@ static void testMissingFacesStayNamed(void) {
 
 // Disabled, neither menu responds and the label dims; the style menu stays
 // off for a missing face when re-enabled.
+// A catalog limited to some families offers only those, and a row given it
+// lists only them; the face shown, outside them, shows as missing until one
+// is picked.
+static void testLimitedCatalogs(void) {
+  ICFontCatalog *limited = [Catalog() catalogOfFamilies:@[ @"Serif Ten", @"Nowhere" ]];
+  assert([limited.familyNames isEqualToArray:@[ @"Serif Ten" ]] && [limited facesOfFamily:@"Serif Ten"].count == 2);
+  assert(![limited faceNamed:@"Sans2-Bold"]);
+  ICFontRow *row = [[ICFontRow alloc] initWithLabel:@"Font" catalog:Catalog()];
+  row.fontName = @"Sans2-Bold";
+  row.catalog = limited;
+  assert([Titles(row.styleMenu) isEqualToArray:@[ @"Missing" ]] && !row.styleMenu.enabled);
+  [row.familyMenu.menu.delegate menuNeedsUpdate:row.familyMenu.menu];
+  assert([Titles(row.familyMenu) containsObject:@"Serif Ten"] && ![Titles(row.familyMenu) containsObject:@"Sans 2"]);
+  row.catalog = Catalog();
+  assert([row.styleMenu.titleOfSelectedItem isEqualToString:@"Bold"] && row.styleMenu.enabled);
+}
+
 static void testEnabledState(void) {
   ICFontRow *row = [[ICFontRow alloc] initWithLabel:@"Font" catalog:Catalog()];
   row.fontName = @"Elsewhere-Heavy";
@@ -158,10 +175,11 @@ int main(void) {
     testClosedMenusPreviewTheFace();
     testChoicesReportFaces();
     testMissingFacesStayNamed();
+    testLimitedCatalogs();
     testEnabledState();
     testLayoutKeepsToTheValueColumn();
     testInstalledCatalog();
   }
-  puts("FontRowTests: sorting, nearest faces, stored and missing faces, face previews, choices, layout passed");
+  puts("FontRowTests: sorting, nearest faces, stored and missing faces, limited catalogs, face previews, choices, layout passed");
   return 0;
 }
