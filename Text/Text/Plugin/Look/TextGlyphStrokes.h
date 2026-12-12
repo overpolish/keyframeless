@@ -27,4 +27,8 @@ typedef struct {
 // glyph, whatever the size; empty for a glyph that draws nothing.
 NSArray<NSData *> *TextGlyphStrokes(CTFontRef font, CGGlyph glyph, NSString *characters);
 
+// Whether `font` gives `characters` real pen strokes, from a stroke font,
+// rather than strokes traced from its outline.
+BOOL TextGlyphHasPenStrokes(CTFontRef font, NSString *characters);
+
 NS_ASSUME_NONNULL_END

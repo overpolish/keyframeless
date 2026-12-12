@@ -36,19 +36,14 @@ static const NSUInteger TextStrokeSegmentLimit = 65534;
 // so the shaders can measure the exact distance to it. Where strokes cross,
 // `earliest` keeps the segment the pen reaches first and `latest` the one it
 // reaches last, so a pixel near a crossing measures both strokes. `owner`,
-// two floats a pixel, holds for each pixel the strokes cover with their
-// thickness where along them the pen writes it, from the first stroke that
-// reaches it, and how much that changes a frame pixel on; -1 where none
-// covers it. The strokes are TextGlyphStrokes's, for any font. All four
-// planes are cleared first.
-BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *coverage,
-                          uint16_t *earliest, uint16_t *latest, simd_float2 *owner, NSData *_Nullable *_Nonnull segments);
-
-// Gives every pixel of the glyphs the strokes do not cover, such as the ends
-// and corners of a heavy letter, the owner of the nearest pixel they do,
-// spreading through the glyphs from those, so each part of a letter is
-// written with the stroke it joins. `shape` is TextRaster.h's plane, four
-// bytes a pixel with all the glyphs first, in the same rows as `owner`.
-void TextFillOwners(simd_float2 *owner, const uint8_t *shape, size_t width, size_t height);
+// two floats a pixel, holds where along the strokes the pen writes each
+// pixel and how much that changes a frame pixel on, negated for strokes
+// traced from outlines, -1 where nothing is written (TextStrokeOwners.h);
+// given `shape`, TextRaster.h's plane of the same region, every pixel of the
+// glyphs is written and the traced ones smoothed. The strokes are
+// TextGlyphStrokes's, for any font. All four planes are cleared first.
+BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, const uint8_t *_Nullable shape,
+                          uint8_t *coverage, uint16_t *earliest, uint16_t *latest, simd_float2 *owner,
+                          NSData *_Nullable *_Nonnull segments);
 
 NS_ASSUME_NONNULL_END

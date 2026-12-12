@@ -197,6 +197,11 @@ static NSArray<NSData *> *TextWritingOrder(NSArray<NSData *> *traced) {
   return ordered;
 }
 
+BOOL TextGlyphHasPenStrokes(CTFontRef font, NSString *characters) {
+  NSString *family = CFBridgingRelease(CTFontCopyFamilyName(font));
+  return family && [[TextStrokeFont strokeFontForFamily:family] strokesForCharacter:characters].count > 0;
+}
+
 static NSArray<NSData *> *TextWorkOutStrokes(CTFontRef font, CGGlyph glyph, NSString *characters) {
   TextTraceImage image;
   if (!TextTraceImageOf(font, glyph, &image)) return @[];
