@@ -9,13 +9,15 @@
 
 #import "TextPreview.h"
 
-// The tile's picture stands for a 16:9 frame at this width, with the name
-// set at this size, so templates compare at one scale.
-static const CGFloat TextTileFrameWidth = 960, TextTileTypeSize = 150;
+// The tile's picture stands for a frame this tall, as wide as the tile's
+// shape makes it, with the name set at this size, so templates compare at one
+// scale whatever width the gallery gives them.
+static const CGFloat TextTileFrameHeight = 540, TextTileTypeSize = 150;
 
 @implementation TextTemplateTile {
   CGImageRef _image;
   CGFloat _imageScale;
+  NSSize _imageSize;
 }
 
 - (instancetype)initWithTemplate:(TextTemplate *)textTemplate {
@@ -39,15 +41,18 @@ static const CGFloat TextTileFrameWidth = 960, TextTileTypeSize = 150;
   self.needsDisplay = YES;
 }
 
-// Drawn once per backing scale and kept: a tile's template never changes.
+// Drawn once per backing scale and size and kept: a tile's template never
+// changes.
 - (CGImageRef)imageAtScale:(CGFloat)scale {
-  if (_image && _imageScale == scale) return _image;
+  NSSize size = self.bounds.size;
+  if (_image && _imageScale == scale && NSEqualSizes(_imageSize, size)) return _image;
   CGImageRelease(_image);
-  CGSize frame = CGSizeMake(TextTileFrameWidth, TextTileFrameWidth * 9 / 16);
+  CGSize frame = CGSizeMake(TextTileFrameHeight * size.width / MAX(size.height, 1), TextTileFrameHeight);
   TextState *state = TextPreviewState(self.textTemplate, self.textTemplate.name, TextTileTypeSize);
   _image = TextPreviewCreateImage(state, frame,
                                   CGSizeMake(self.bounds.size.width * scale, self.bounds.size.height * scale));
   _imageScale = scale;
+  _imageSize = size;
   return _image;
 }
 

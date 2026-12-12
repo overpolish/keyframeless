@@ -26,10 +26,14 @@ static const CGFloat TextRowVisibleRows = 2.5;
 }
 @end
 
+@interface TextTemplateRow () <NSSearchFieldDelegate>
+@end
+
 @implementation TextTemplateRow {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
   ICFadingScrollView *_grid;
+  NSSearchField *_search;
   NSArray<TextTemplateTile *> *_tiles;
   NSInteger _selectedNumber;
 }
@@ -60,8 +64,21 @@ static const CGFloat TextRowVisibleRows = 2.5;
   creator.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
   [self addSubview:creator];
 
+  // The search shares the header line, between the label and the button, so
+  // the row's height stays what the host was first told.
+  CGFloat searchX = ICInspectorLabelColumnWidth(320, 180);
+  _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(searchX, height - TextRowHeaderHeight + 2,
+                                                            NSMinX(creator.frame) - 8 - searchX, 20)];
+  _search.controlSize = NSControlSizeSmall;
+  _search.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+  _search.placeholderString = @"Search";
+  _search.delegate = self;
+  _search.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+  [self addSubview:_search];
+
+  // The grid runs to the button's right edge, its tiles widening to fill it.
   _grid = [[ICFadingScrollView alloc] initWithFrame:NSMakeRect(ICInspectorLabelInset - 2, TextRowBottomInset / 2,
-                                                               320 - ICInspectorLabelInset - 6, gridHeight)];
+                                                               320 - (ICInspectorLabelInset - 2) - 8, gridHeight)];
   _grid.autoresizingMask = NSViewWidthSizable;
   _grid.documentView = [[TextTemplateGrid alloc] initWithFrame:NSZeroRect];
   [self addSubview:_grid];
@@ -94,16 +111,24 @@ static const CGFloat TextRowVisibleRows = 2.5;
   [self layOutTiles];
 }
 
-// As many columns as the width holds, filled left to right from the top.
+// The tiles that match the search, as many to a row as fit at their
+// narrowest, widened so each row spans the grid, filled from the top.
 - (void)layOutTiles {
   CGFloat width = NSWidth(_grid.contentView.bounds);
   NSUInteger columns = MAX((NSUInteger)1, (NSUInteger)floor((width + TextRowTileGap) /
                                                             (TextTemplateTileSize.width + TextRowTileGap)));
-  [_tiles enumerateObjectsUsingBlock:^(TextTemplateTile *tile, NSUInteger i, BOOL *__unused stop) {
-    tile.frameOrigin = NSMakePoint((i % columns) * (TextTemplateTileSize.width + TextRowTileGap),
-                                   (i / columns) * (TextTemplateTileSize.height + TextRowTileGap));
-  }];
-  NSUInteger rows = (_tiles.count + columns - 1) / columns;
+  CGFloat tileWidth = floor((width - (columns - 1) * TextRowTileGap) / columns);
+  NSString *query = _search.stringValue ?: @"";
+  NSUInteger shown = 0;
+  for (TextTemplateTile *tile in _tiles) {
+    tile.hidden = !TextTemplateMatches(tile.textTemplate, query);
+    if (tile.hidden) continue;
+    tile.frame = NSMakeRect((shown % columns) * (tileWidth + TextRowTileGap),
+                            (shown / columns) * (TextTemplateTileSize.height + TextRowTileGap), tileWidth,
+                            TextTemplateTileSize.height);
+    ++shown;
+  }
+  NSUInteger rows = (shown + columns - 1) / columns;
   CGFloat height = rows ? rows * TextTemplateTileSize.height + (rows - 1) * TextRowTileGap : 0;
   _grid.documentView.frameSize = NSMakeSize(width, height);
 }
@@ -111,6 +136,12 @@ static const CGFloat TextRowVisibleRows = 2.5;
 - (void)setFrameSize:(NSSize)size {
   [super setFrameSize:size];
   [self layOutTiles];
+}
+
+- (void)controlTextDidChange:(NSNotification *)notification {
+  [self layOutTiles];
+  [_grid.contentView scrollToPoint:NSZeroPoint];
+  [_grid reflectScrolledClipView:_grid.contentView];
 }
 
 - (void)libraryDidChange:(NSNotification *)notification {

@@ -55,6 +55,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *manifest;
 @end
 
+// Whether `textTemplate`'s name or summary holds every word of `query`,
+// ignoring case and accents. An empty query matches everything.
+BOOL TextTemplateMatches(TextTemplate *textTemplate, NSString *query);
+
 // What every template starts from: Helvetica Neue in white, centred, with
 // the plain look.
 NSDictionary<NSString *, id> *TextTemplateBaseStyle(void);

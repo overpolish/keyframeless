@@ -114,6 +114,11 @@ static void testBundledTemplates(void) {
   assert(bundled[2].look.allCaps && !bundled[2].look.motion.in.isEmpty && HasLayer(bundled[3], TextLayerOutline));
   assert(HasLayer(bundled[4], TextLayerShadow) && bundled[4].look.layers.firstObject.softness == 0);
   assert([library templateWithNumber:3] == bundled[2] && ![library templateWithNumber:99]);
+  // Search finds a template by name or summary, any case or accent, every
+  // word counting; an empty search shows them all.
+  assert(TextTemplateMatches(bundled[0], @"") && TextTemplateMatches(bundled[0], @"BOX"));
+  assert(TextTemplateMatches(bundled[2], @"capitals rïse") && !TextTemplateMatches(bundled[2], @"capitals box"));
+  assert(TextTemplateMatches(bundled[0], @"  dark   rounded "));
 }
 
 // A saved template joins the library after the bundled ones, replaces one

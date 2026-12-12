@@ -23,6 +23,14 @@ NSDictionary<NSString *, id> *TextTemplateBaseStyle(void) {
   return style;
 }
 
+BOOL TextTemplateMatches(TextTemplate *textTemplate, NSString *query) {
+  NSString *haystack = [NSString stringWithFormat:@"%@ %@", textTemplate.name, textTemplate.summary];
+  NSStringCompareOptions options = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
+  for (NSString *word in [query componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet])
+    if (word.length && [haystack rangeOfString:word options:options].location == NSNotFound) return NO;
+  return YES;
+}
+
 // `overrides` over `base`, object by object, so a manifest can change one
 // field of an effect; anything else it gives replaces the base's whole.
 static NSDictionary *TextMerged(NSDictionary *base, NSDictionary *overrides) {

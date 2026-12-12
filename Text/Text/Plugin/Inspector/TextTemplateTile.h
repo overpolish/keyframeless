@@ -21,7 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onPick)(TextTemplate *textTemplate);
 @end
 
-// A tile's size in points.
+// A tile's narrowest width and its height, in points; the gallery widens
+// tiles to fill its rows.
 static const NSSize TextTemplateTileSize = {96, 54};
 
 NS_ASSUME_NONNULL_END
