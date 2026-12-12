@@ -17,11 +17,12 @@ static CGPoint PositionOfBox(CGRect box, TextPlacement placement, CGSize frame) 
   return CGPointMake(anchor.x / frame.width, anchor.y / frame.height);
 }
 
-static TextGeometry Scaled(TextGeometry start, CGRect box, OSCHandle handle, CGPoint delta, CGSize frame,
-                           BOOL fromCentre) {
+static TextGeometry Scaled(TextGeometry start, CGRect box, CGFloat padding, OSCHandle handle, CGPoint delta,
+                           CGSize frame, BOOL fromCentre) {
   CGPoint unit = OSCHandleUnitPosition(handle);
-  CGPoint corner = PointOnBox(box, unit);
-  CGPoint pivot = PointOnBox(box, fromCentre ? CGPointMake(0.5, 0.5) : CGPointMake(1 - unit.x, 1 - unit.y));
+  CGRect padded = CGRectInset(box, -padding, -padding);
+  CGPoint corner = PointOnBox(padded, unit);
+  CGPoint pivot = PointOnBox(padded, fromCentre ? CGPointMake(0.5, 0.5) : CGPointMake(1 - unit.x, 1 - unit.y));
   // How far along the line from the pivot through the corner the pointer has
   // taken the corner, so any drag direction scales evenly.
   CGPoint from = CGPointMake(corner.x - pivot.x, corner.y - pivot.y);
@@ -59,10 +60,10 @@ static TextGeometry Widened(TextGeometry start, CGRect box, OSCHandle handle, CG
   return result;
 }
 
-TextGeometry TextDragGeometry(TextGeometry start, CGRect box, OSCHandle handle, CGPoint delta, CGSize frame,
-                              BOOL fromCentre) {
+TextGeometry TextDragGeometry(TextGeometry start, CGRect box, CGFloat padding, OSCHandle handle, CGPoint delta,
+                              CGSize frame, BOOL fromCentre) {
   if (frame.width <= 0 || frame.height <= 0) return start;
-  if (OSCHandleIsCorner(handle)) return Scaled(start, box, handle, delta, frame, fromCentre);
+  if (OSCHandleIsCorner(handle)) return Scaled(start, box, padding, handle, delta, frame, fromCentre);
   if (handle == OSCHandleLeft || handle == OSCHandleRight) return Widened(start, box, handle, delta, frame, fromCentre);
   if (handle != OSCHandleBody) return start;
   TextGeometry result = start;

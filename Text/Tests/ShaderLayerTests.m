@@ -152,11 +152,25 @@ static void testLabelTailsDrawOutAndBack(void) {
   assert(Near((double)at((TextTiming){0, 4, {NO, YES}}).lowRow, whole.lowRow, 1));
 }
 
+// The control's box holds a background drawn around the text: its padding
+// counts, Label's too, and a shadow's does not.
+static void testPaddingGrowsTheBox(void) {
+  NSDictionary *background = @{@"shader" : @"background", @"values" : @{@"uPadding" : @0.4, @"uRadius" : @0, @"uColor" : @"#ffffffff"}};
+  TextScene *scene = LayersScene(@"Text", @[ background ], TextTimingStill);
+  CGRect padded = TextPaddedBox(scene.state, scene.layout);
+  Ink ink = SceneInk(scene);
+  assert(Near(ink.left, CGRectGetMinX(padded), 2) && Near(ink.right + 1, CGRectGetMaxX(padded), 2));
+  assert(Near(ink.lowRow, CGRectGetMinY(padded), 2) && Near(ink.highRow + 1, CGRectGetMaxY(padded), 2));
+  assert(LayersScene(@"Text", @[ @{@"shader" : @"label"} ], TextTimingStill).state.look.boxPadding == (CGFloat)0.3f);
+  assert(LayersScene(@"Text", @[ @{@"shader" : @"shadow"}, @{@"shader" : @"face"} ], TextTimingStill).state.look.boxPadding == 0);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
     testExtrusionsRunToTheirHandle();
     testLabelTailsDrawOutAndBack();
+    testPaddingGrowsTheBox();
     testColoursMeetTheOutputsSpace();
     testLayersCanMoveWhatIsBelow();
     testControlsAndTimeArrive();

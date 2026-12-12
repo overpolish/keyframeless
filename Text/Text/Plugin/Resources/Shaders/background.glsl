@@ -7,7 +7,7 @@
 
 // #color label="Color" default="#0000009e"
 uniform vec4 uColor;
-// #float label="Padding" min=0 max=1 default=0.2
+// #float label="Padding" min=0 max=1 default=0.2 pads
 uniform float uPadding;
 // #float label="Corners" min=0 max=1 default=0.1
 uniform float uRadius;

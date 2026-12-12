@@ -21,7 +21,7 @@ static CGRect BoxOf(TextGeometry geometry) {
 }
 
 static TextGeometry Drag(TextGeometry start, OSCHandle handle, CGPoint delta, BOOL fromCentre) {
-  return TextDragGeometry(start, BoxOf(start), handle, delta, Frame, fromCentre);
+  return TextDragGeometry(start, BoxOf(start), 0, handle, delta, Frame, fromCentre);
 }
 
 static BOOL Near(CGFloat a, CGFloat b, CGFloat tolerance) {
@@ -109,8 +109,26 @@ static void testDragsStayInRange(void) {
   assert(widest.placement.width == TextWidthMaximum);
 }
 
+// With a background padding the box, a corner drag keeps the padded box's
+// opposite corner still and its dragged corner under the pointer, the
+// padding scaling with the type.
+static void testPaddedCornersFollowThePointer(void) {
+  const CGFloat ems = 0.3;
+  CGFloat padding = ems * Start.size;
+  CGRect box = BoxOf(Start), padded = CGRectInset(box, -padding, -padding);
+  // Along the diagonal from the pivot, so the whole move counts.
+  CGPoint delta = CGPointMake(CGRectGetWidth(padded) * 0.25, CGRectGetHeight(padded) * 0.25);
+  TextGeometry scaled = TextDragGeometry(Start, box, padding, OSCHandleTopRight, delta, Frame, NO);
+  CGFloat grown = ems * scaled.size;
+  CGRect after = CGRectInset(BoxOf(scaled), -grown, -grown);
+  assert(Near(CGRectGetMinX(after), CGRectGetMinX(padded), 1) && Near(CGRectGetMinY(after), CGRectGetMinY(padded), 1));
+  assert(Near(CGRectGetMaxX(after), CGRectGetMaxX(padded) + delta.x, 1) &&
+         Near(CGRectGetMaxY(after), CGRectGetMaxY(padded) + delta.y, 1));
+}
+
 int main(void) {
   @autoreleasepool {
+    testPaddedCornersFollowThePointer();
     testBodyMovesTheText();
     testCornerKeepsTheOppositeCorner();
     testCornerScalesAlongItsDiagonal();

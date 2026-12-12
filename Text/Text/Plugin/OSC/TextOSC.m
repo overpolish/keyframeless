@@ -13,6 +13,7 @@
   // The geometry and box when the drag began; drags are measured from them.
   TextGeometry _pressGeometry;
   CGRect _pressBox;
+  CGFloat _pressPadding;
 }
 
 // The control can be made before the plugin, and lays out the same fonts.
@@ -20,7 +21,10 @@
   if (self == TextOSC.class) TextRegisterBundledFonts();
 }
 
-// While editing, the handles hide so every press on the text edits it.
+// The box surrounds what a background draws around the text too, so the
+// handles sit on its edge and a press on it takes the text. While editing,
+// the handles hide and the box is the text's own, so every press on the text
+// edits it.
 - (NSUInteger)boxes:(OSCBox *)boxes capacity:(NSUInteger)capacity atTime:(CMTime)time {
   TextState *state = [TextState stateFromAPIManager:self.apiManager atTime:time];
   if (!capacity || !state) return 0;
@@ -30,7 +34,7 @@
     boxes[0] = (OSCBox){layout.box, TextOSCPartText, OSCHandlesNone};
     return 1;
   }
-  boxes[0] = (OSCBox){layout.box, TextOSCPartText, OSCHandlesCorners | OSCHandlesLeftRight};
+  boxes[0] = (OSCBox){TextPaddedBox(state, layout), TextOSCPartText, OSCHandlesCorners | OSCHandlesLeftRight};
   return 1 + [self pointBoxes:boxes + 1 capacity:capacity - 1 state:state layout:layout];
 }
 
@@ -46,6 +50,7 @@
   @synchronized(self) {
     _pressGeometry = (TextGeometry){state.style.size, state.style.lineSpacing, state.placement};
     _pressBox = box;
+    _pressPadding = state.look.boxPadding * state.style.size;
   }
   return YES;
 }
@@ -57,13 +62,15 @@
   if (drag.part >= TextOSCPartFirstPoint) return [self continuePointDrag:drag atTime:time];
   TextGeometry start;
   CGRect box;
+  CGFloat padding;
   @synchronized(self) {
     start = _pressGeometry;
     box = _pressBox;
+    padding = _pressPadding;
   }
   CGPoint delta = CGPointMake(drag.point.x - drag.press.x, drag.point.y - drag.press.y);
   BOOL fromCentre = (drag.modifiers & kFxModifierKey_OPTION) != 0;
-  TextGeometry next = TextDragGeometry(start, box, drag.handle, delta, drag.frame, fromCentre);
+  TextGeometry next = TextDragGeometry(start, box, padding, drag.handle, delta, drag.frame, fromCentre);
   id<FxParameterSettingAPI_v5> set = [self.apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
   if (!set) return NO;
   BOOL corner = OSCHandleIsCorner(drag.handle), side = drag.handle == OSCHandleLeft || drag.handle == OSCHandleRight;

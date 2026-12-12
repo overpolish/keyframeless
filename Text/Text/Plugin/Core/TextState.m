@@ -206,3 +206,8 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
 }
 
 @end
+
+CGRect TextPaddedBox(TextState *state, TextLayout *layout) {
+  CGFloat padding = state.look.boxPadding * state.style.size;
+  return CGRectInset(layout.box, -padding, -padding);
+}

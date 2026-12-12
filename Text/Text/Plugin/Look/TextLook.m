@@ -98,6 +98,14 @@
   return width;
 }
 
+- (CGFloat)boxPadding {
+  CGFloat padding = 0;
+  for (TextLayer *layer in self.layers)
+    for (SSParameter *parameter in layer.parameters)
+      if (parameter.attributes[@"pads"]) padding = MAX(padding, [layer valueForParameter:parameter].x);
+  return padding;
+}
+
 - (BOOL)followsSpeech {
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) return YES;

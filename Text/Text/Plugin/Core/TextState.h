@@ -65,4 +65,9 @@ static const TextTiming TextTimingStill = {0, 0, {NO, NO}};
 @property(nonatomic, readonly) NSData *data;
 @end
 
+// `layout`'s box grown by the look's padding at `state`'s type size, so it
+// holds a background drawn around the text: what the on-screen control
+// surrounds and previews frame.
+CGRect TextPaddedBox(TextState *state, TextLayout *layout);
+
 NS_ASSUME_NONNULL_END

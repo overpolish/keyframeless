@@ -36,10 +36,10 @@ TextState *TextPreviewAtTiming(TextState *state, TextTiming timing) {
                                   timing:timing];
 }
 
-// The text's box with every point its layers declare, so a label's tail
-// shows whole.
+// The text's box, grown by any background's padding, with every point its
+// layers declare, so a label's tail shows whole.
 static CGRect TextFittedBounds(TextState *state, TextLayout *layout) {
-  CGRect bounds = layout.box;
+  CGRect bounds = TextPaddedBox(state, layout);
   CGFloat em = state.style.size;
   for (TextLayer *layer in state.look.layers)
     for (SSParameter *parameter in layer.parameters)

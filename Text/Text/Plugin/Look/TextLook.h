@@ -84,6 +84,11 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 // The outline the stack's shadows and glows are cast around: the widest
 // outline layer's width, in ems, 0 without one.
 @property(nonatomic, readonly) CGFloat outlineWidth;
+// How far past the text's box the stack's padded shapes reach, in ems: the
+// largest value of a control its shader marks `pads`, as a background's
+// Padding is; 0 without one. Soft effects such as shadows and glows are left
+// out, as they fade rather than end at an edge.
+@property(nonatomic, readonly) CGFloat boxPadding;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.
