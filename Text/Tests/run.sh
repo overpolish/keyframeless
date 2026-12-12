@@ -49,6 +49,25 @@ render_sources="$sources/Render/TextScene.m $sources/Render/TextScene+Said.m $so
   $sources/Render/TextPreview.m $render/RSPasses.m $render/RSMetal.m"
 includes="-I $sources/Core -I $sources/Layout -I $sources/Look -I $sources/Render -I $sources/Creator"
 
+# KF_TEST_WRAP runs the benchmark or the parameter export under a tool, such
+# as `leaks --atExit --`.
+#
+# Each bundled template's pose and render time at 4K, and whether memory grows
+# over many frames, built optimised and without sanitisers, which would skew it.
+if [ "${KF_TEST_SUITES:-}" = Benchmark ]; then
+  # shellcheck disable=SC2086
+  xcrun clang -O2 -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function \
+    $includes -I "$plugin/Tests" -F "$sdk" $modules \
+    -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
+    -framework Accelerate -framework AppKit \
+    "$plugin/Tests/Benchmark.m" "$sources/Core/TextState.m" $layout_sources $render_sources $look_sources $shader_support \
+    -o "$test_tmp/Benchmark"
+  # shellcheck disable=SC2086
+  KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" KF_SHADERS="$sources/Resources/Shaders" \
+    KF_METALLIB="$test_tmp/RenderSupport.metallib" ${KF_TEST_WRAP:-} "$test_tmp/Benchmark"
+  exit 0
+fi
+
 # The parameter registration as JSON for scripts/motion-template.py, built from
 # the plug-in's own sources. It links FxPlug for its error domain, so it runs
 # against the framework Apple installs.
@@ -58,11 +77,12 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     $includes -I "$sources/Inspector" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
-    "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextState.m" \
+    "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
     $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
-  DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks "$test_tmp/ParameterExport" "$1"
+  # shellcheck disable=SC2086
+  DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks ${KF_TEST_WRAP:-} "$test_tmp/ParameterExport" "$1"
   exit 0
 fi
 

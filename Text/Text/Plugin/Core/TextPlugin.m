@@ -15,6 +15,7 @@
 #import "TextRenderer.h"
 #import "TextLookJSON.h"
 #import "TextMarkup.h"
+#import "TextRenderStats.h"
 #import "TextState.h"
 #import "TextTemplate.h"
 #import "TextTemplateRow.h"
@@ -190,6 +191,7 @@ static TextTemplate *TextDefaultTemplate(void) {
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel
               error:(NSError **)error {
+  uint64_t started = TextRenderStatsStart();
   TextState *state = [TextState stateFromAPIManager:_apiManager atTime:renderTime];
   NSData *data = state.data;
   if (!data) {
@@ -197,6 +199,7 @@ static TextTemplate *TextDefaultTemplate(void) {
     return NO;
   }
   *pluginState = data;
+  TextRenderStatsRecord(TextStatState, started);
   return YES;
 }
 
@@ -229,12 +232,15 @@ static TextTemplate *TextDefaultTemplate(void) {
                    pluginState:(NSData *)pluginState
                         atTime:(CMTime)renderTime
                          error:(NSError **)outError {
+  uint64_t started = TextRenderStatsStart();
   TextState *state = [TextState stateWithData:pluginState];
   if (!state) {
     if (outError) *outError = TextPluginError(@"The render received no readable text state.");
     return NO;
   }
-  return TextRenderTile(state, destinationImage, outError);
+  BOOL rendered = TextRenderTile(state, destinationImage, outError);
+  TextRenderStatsRecord(TextStatRender, started);
+  return rendered;
 }
 
 @end

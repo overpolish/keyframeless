@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+// How long each bundled template takes to pose and render a 4K frame through
+// the render Final Cut Pro calls, GPU work included, and how much memory the
+// process gains over many frames once warm, which should be nothing. Built
+// optimised and without sanitisers by `KF_TEST_SUITES=Benchmark run.sh`.
+#import "SceneSupport.h"
+#import "TextFonts.h"
+#import "TextTemplate.h"
+
+#import <mach/mach.h>
+
+static const CGSize Frame4K = {3840, 2160};
+enum { Warm = 5, Timed = 60, Soak = 300 };
+
+static double Now(void) {
+  return CFAbsoluteTimeGetCurrent();
+}
+
+static double FootprintMB(void) {
+  task_vm_info_data_t info;
+  mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+  if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return -1;
+  return (double)info.phys_footprint / (1 << 20);
+}
+
+static TextState *StateAt(TextTemplate *textTemplate, double elapsed) {
+  TextState *still = TextPreviewState(textTemplate, @"Benchmark *title* text", 160);
+  return TextPreviewAtTiming(still, (TextTiming){elapsed, 3, {YES, YES}});
+}
+
+int main(void) {
+  @autoreleasepool {
+    RSMetal *metal = TestMetal();
+    TextRegisterFontsInDirectory([NSURL fileURLWithPath:@(getenv("KF_FONTS"))]);
+    NSURL *directory = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
+    // Two baselines first: no layers, which is the fixed cost of drawing the
+    // glyphs, measuring their shapes and copying out, and the face alone.
+    NSMutableArray<TextTemplate *> *templates = [NSMutableArray array];
+    [templates addObject:[TextTemplate templateWithManifest:@{@"id" : @"no-layers", @"number" : @9001, @"name" : @"none",
+                                                              @"style" : @{@"layers" : @[]}}]];
+    [templates addObject:[TextTemplate templateWithManifest:@{@"id" : @"face-only", @"number" : @9002, @"name" : @"face",
+                                                              @"style" : @{@"layers" : @[ @{@"shader" : @"face"} ]}}]];
+    [templates addObjectsFromArray:[[TextTemplateLibrary alloc] initWithBundledDirectory:directory userDirectory:nil].templates];
+    MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
+                                                                                         width:(NSUInteger)Frame4K.width
+                                                                                        height:(NSUInteger)Frame4K.height
+                                                                                     mipmapped:NO];
+    descriptor.usage = MTLTextureUsageRenderTarget;
+    descriptor.storageMode = MTLStorageModePrivate;
+    id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
+    CGRect whole = {CGPointZero, Frame4K};
+    printf("%-12s %9s %9s %9s %9s %10s\n", "template", "pose ms", "render ms", "max ms", "frames/s", "soak MB");
+    // KF_BENCHMARK_ONLY="box,glow" limits the run to those templates.
+    NSString *only = @(getenv("KF_BENCHMARK_ONLY") ?: "");
+    NSSet<NSString *> *chosen = only.length ? [NSSet setWithArray:[only componentsSeparatedByString:@","]] : nil;
+    for (TextTemplate *textTemplate in templates) {
+      if (chosen && ![chosen containsObject:textTemplate.identifier]) continue;
+      double poseTotal = 0, renderTotal = 0, longest = 0;
+      for (int i = 0; i < Warm + Timed; ++i) {
+        @autoreleasepool {
+          double elapsed = 3.0 * i / (Warm + Timed), started = Now();
+          TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, elapsed) frame:Frame4K];
+          double posed = Now();
+          if (!TextRenderScene(scene, Frame4K, whole, whole, metal, output, NULL)) return 1;
+          double rendered = Now();
+          if (i < Warm) continue;
+          poseTotal += posed - started;
+          renderTotal += rendered - posed;
+          longest = MAX(longest, rendered - started);
+        }
+      }
+      double before = FootprintMB();
+      for (int i = 0; i < Soak; ++i) {
+        @autoreleasepool {
+          TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, 3.0 * i / Soak) frame:Frame4K];
+          TextRenderScene(scene, Frame4K, whole, whole, metal, output, NULL);
+        }
+      }
+      double pose = poseTotal / Timed * 1000, render = renderTotal / Timed * 1000;
+      printf("%-12s %9.2f %9.2f %9.2f %9.0f %+10.1f\n", textTemplate.identifier.UTF8String, pose, render, longest * 1000,
+             1000 / (pose + render), FootprintMB() - before);
+    }
+  }
+  return 0;
+}

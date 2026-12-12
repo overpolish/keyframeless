@@ -127,6 +127,12 @@ Text/Tests/run.sh
 
 The control's drawing and pointer handling are tested in OnScreenControls; how they behave in the host is checked there.
 
+## Performance
+
+`KF_TEST_SUITES=Benchmark Text/Tests/run.sh` times every bundled template, with two baselines (no layers, and the face alone), posing and rendering a 4K frame through the same render Final Cut Pro calls, GPU work included, and reports how much memory the process gains over 300 more frames once warm. `KF_BENCHMARK_ONLY=box,glow` limits it to those templates, and `KF_TEST_WRAP` runs it under a tool, such as `leaks --atExit --`.
+
+`scripts/stress/text-stress.py` stress-tests Text in the SpliceKit build of Final Cut Pro, over SpliceKit's JSON-RPC on port 9876. It writes a 4K 60 fps project of 1000 titles on 20 lanes, so 20 show at every moment, imports and plays it twice with background rendering held off, and samples the Text service's and Final Cut Pro's memory footprint and CPU and the GPU's use every second. It turns on Text's own timings for the run, the `RenderStats` default of `com.keyframeless.Text.PlugIn`, which log the count, mean and longest plugin states and renders every two seconds, and reads Final Cut Pro's viewer statistics for dropped frames. At the end it runs `leaks` on the service, and writes everything to `DerivedData/Stress`. A footprint that climbs from one pass to the next, or stays up after playback stops, is a leak. Relaunch Final Cut Pro after building rather than ending the service, which disables the plug-in for the session.
+
 ## Checking it in Motion
 
 Build the **Text** scheme, register the build with `pluginkit -a` (see the [root README](../README.md#build-and-test)), relaunch Motion, and add Text · KF from Library > Generators > Keyframeless.
