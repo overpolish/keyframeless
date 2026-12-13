@@ -89,6 +89,10 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 // Padding is; 0 without one. Soft effects such as shadows and glows are left
 // out, as they fade rather than end at an edge.
 @property(nonatomic, readonly) CGFloat boxPadding;
+// How long the stack's layers take to play in, in seconds: the largest value
+// of a control its shader marks `intro`, as Pen's Write Time is; 0 without
+// one. Previews play at least this long before they hold.
+@property(nonatomic, readonly) double introDuration;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.

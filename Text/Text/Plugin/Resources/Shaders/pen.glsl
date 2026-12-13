@@ -8,7 +8,7 @@
 // whole on a still or with Animate In off. It goes in front of the layers it
 // writes.
 
-// #float label="Write Time" min=0.2 max=10 default=2.4
+// #float label="Write Time" min=0.2 max=10 default=2.4 intro
 uniform float uWriteTime;
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

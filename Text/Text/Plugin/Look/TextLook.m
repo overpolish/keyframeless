@@ -106,6 +106,14 @@
   return padding;
 }
 
+- (double)introDuration {
+  double intro = 0;
+  for (TextLayer *layer in self.layers)
+    for (SSParameter *parameter in layer.parameters)
+      if (parameter.attributes[@"intro"]) intro = MAX(intro, [layer valueForParameter:parameter].x);
+  return intro;
+}
+
 - (BOOL)followsSpeech {
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) return YES;

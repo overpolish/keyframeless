@@ -24,7 +24,10 @@ static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4, TextPrevie
 TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds) {
   NSUInteger words = [TextMarkup markupWithString:text].wordCount;
   double hold = look.followsSpeech ? MAX(TextPreviewHold, words * TextPreviewWordPace) : TextPreviewHold;
-  double duration = [look.motion.in durationForWords:words] + hold + [look.motion.out durationForWords:words];
+  // A layer that plays in by itself, such as Pen writing the text, plays in
+  // alongside the in motion.
+  double in = MAX([look.motion.in durationForWords:words], look.introDuration);
+  double duration = in + hold + [look.motion.out durationForWords:words];
   return (TextTiming){fmod(MAX(seconds, 0), duration + TextPreviewPause), duration, {YES, YES}};
 }
 

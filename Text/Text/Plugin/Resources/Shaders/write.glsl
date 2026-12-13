@@ -7,7 +7,7 @@
 // written, and from the start on a still or with Animate In off. It goes in
 // front of the layers it reveals.
 
-// #float label="Write Time" min=0.2 max=10 default=1.8
+// #float label="Write Time" min=0.2 max=10 default=1.8 intro
 uniform float uWriteTime;
 // #float label="Pen Edge" min=0 max=2 default=0.4
 uniform float uEdge;

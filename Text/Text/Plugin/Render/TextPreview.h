@@ -30,7 +30,9 @@ void TextPreviewUseMetal(RSMetal *metal);
 TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat size);
 
 // Where a preview that plays `look`'s motion on `text` is `seconds` after it
-// started: the in motion, a hold, the out motion and a short pause, looping.
+// started: the in motion, or the time its layers take to play in if longer
+// (TextLook's introDuration), a hold, the out motion and a short pause,
+// looping.
 // A look that follows the words being said holds long enough to say each one
 // at a speaking pace.
 TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds);
