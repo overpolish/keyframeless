@@ -123,6 +123,19 @@ static void testExtrusionsRunToTheirHandle(void) {
   Ink extruded = SceneInk(LayersScene(@"Text", @[ block, @{@"shader" : @"face"} ], TextTimingStill));
   assert(Near((double)extruded.right - face.right, 54, 3) && Near((double)face.lowRow - extruded.lowRow, 54, 3));
   assert(extruded.left == face.left && extruded.highRow == face.highRow);
+  // A layer's motion scales the depth by its factor: none at the clip's
+  // start, half way there at half its keyframes, the whole handle after.
+  NSDictionary *growing = @{
+    @"shader" : @"extrude",
+    @"values" : @{@"uDepth" : @[ @0.5, @-0.5 ]},
+    @"motion" : @{@"in" : @[ @{@"value" : @"uDepth", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @400, @"value" : @1} ]} ]}
+  };
+  NSArray *layers = @[ growing, @{@"shader" : @"face"} ];
+  Ink flat = SceneInk(LayersScene(@"Text", layers, (TextTiming){0, 5, {YES, YES}, 0}));
+  Ink half = SceneInk(LayersScene(@"Text", layers, (TextTiming){0.2, 5, {YES, YES}, 0}));
+  Ink grown = SceneInk(LayersScene(@"Text", layers, (TextTiming){1, 5, {YES, YES}, 0}));
+  assert(Near((double)flat.right, face.right, 1) && Near((double)flat.lowRow, face.lowRow, 1));
+  assert(Near((double)half.right - face.right, 27, 3) && Near((double)grown.right - face.right, 54, 3));
 }
 
 // Label's tail draws out of the box once the text has arrived, reaches its

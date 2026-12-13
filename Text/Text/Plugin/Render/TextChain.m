@@ -39,16 +39,27 @@ static void TextClear(id<MTLCommandBuffer> commands, id<MTLTexture> texture) {
   [[commands renderCommandEncoderWithDescriptor:pass] endEncoding];
 }
 
-// A layer's lanes: the host's, then each control's value, a point moved from
-// ems about the text box's centre into frame pixels and a colour into linear
-// light.
+// A layer's lanes: the host's, then each control's value, scaled by its
+// factor at this moment (TextLayerMotion.h), a point moved from ems about the
+// text box's centre into frame pixels and a colour into linear light.
 static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const simd_float4 *host, TextScene *scene) {
   NSMutableData *lanes = [NSMutableData dataWithLength:shader.uniformCount * sizeof(simd_float4)];
   simd_float4 *values = lanes.mutableBytes;
   memcpy(values, host, TextHostLaneCount * sizeof(simd_float4));
   CGRect box = scene.layout.box;
+  TextTiming timing = scene.state.timing;
+  TextLayerMotion *motion = layer.motion;
   [shader.parameters enumerateObjectsUsingBlock:^(SSParameter *parameter, NSUInteger i, BOOL *__unused stop) {
     simd_float4 value = [layer valueForParameter:parameter];
+    float factor = motion.isEmpty ? 1
+                                  : (float)[motion factorForValue:parameter.name
+                                                               at:timing.elapsed
+                                                         duration:timing.duration
+                                                             play:timing.play
+                                                           weight:scene.holdWeight];
+    if (parameter.kind == SSParameterFloat) value.x *= factor;
+    if (parameter.kind == SSParameterPoint) value.xy *= factor;
+    if (parameter.kind == SSParameterColor) value.w *= factor;
     if (parameter.kind == SSParameterPoint)
       value = (simd_float4){(float)(CGRectGetMidX(box) + value.x * scene.em), (float)(CGRectGetMidY(box) + value.y * scene.em), 0, 0};
     if (parameter.kind == SSParameterColor) value = TextLinearColour(value);

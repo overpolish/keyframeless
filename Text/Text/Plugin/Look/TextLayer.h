@@ -10,6 +10,8 @@
 
 @import ShaderSupport;
 
+#import "TextLayerMotion.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 // One layer of a look's stack, drawn back to front: a GLSL shader that reads
@@ -20,9 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
 // a control with no value takes the shader's default.
 //
 // In JSON: {"shader": "outline", "values": {"uWidth": 0.04, "uColor": "#000000"}},
-// or {"source": "...", "values": {...}}. A number or int is a number, a
-// switch true or false, a colour a hex string, a point [x, y] in ems from the
-// text box's centre.
+// or {"source": "...", "values": {...}}, either with "motion" moving its
+// controls (TextLayerMotion.h). A number or int is a number, a switch true or
+// false, a colour a hex string, a point [x, y] in ems from the text box's
+// centre.
 @interface TextLayer : NSObject <NSCopying>
 + (instancetype)layerWithShader:(NSString *)identifier;
 + (instancetype)layerWithSource:(NSString *)source;
@@ -49,6 +52,8 @@ NS_ASSUME_NONNULL_BEGIN
 // The value of the control named `name`, or `fallback` when the source
 // declares none.
 - (simd_float4)valueNamed:(NSString *)name fallback:(simd_float4)fallback;
+// How its controls move with the text; none by default.
+@property(nonatomic) TextLayerMotion *motion;
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *JSONObject;
 @end
 

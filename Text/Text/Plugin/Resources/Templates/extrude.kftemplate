@@ -3,14 +3,63 @@
   "id": "extrude",
   "number": 20,
   "name": "Extrude",
-  "summary": "Capitals standing out on a solid block of depth, its angle set by a handle.",
+  "summary": "Capitals standing out on a solid block of depth that grows as they land and breathes while they hold.",
   "style": {
     "font": "Montserrat-Black",
     "textColor": "#fff4d6",
     "allCaps": true,
     "layers": [
       {
-        "shader": "extrude"
+        "shader": "extrude",
+        "motion": {
+          "in": [
+            {
+              "value": "uDepth",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 60,
+                  "value": 0
+                },
+                {
+                  "atMs": 420,
+                  "value": 1,
+                  "easing": "back-out",
+                  "overshoot": 1.4
+                }
+              ]
+            }
+          ],
+          "hold": [
+            {
+              "value": "uDepth",
+              "wave": {
+                "shape": "sine",
+                "amplitude": 0.1,
+                "periodMs": 2400
+              }
+            }
+          ],
+          "out": [
+            {
+              "value": "uDepth",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 1
+                },
+                {
+                  "atMs": 150,
+                  "value": 0,
+                  "easing": "ease-in"
+                }
+              ]
+            }
+          ]
+        }
       },
       {
         "shader": "face"

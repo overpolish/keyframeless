@@ -113,6 +113,90 @@ static void testPresetsRoundTrip(void) {
   assert(!TextMotionPresetName(odd.in, NO));
 }
 
+// Sine and triangle waves swing to their amplitude a quarter of a period in
+// and back through 0 at half; noise stays within its amplitude, moves
+// smoothly, and differs word to word; a stagger puts each word that far behind
+// the one before.
+static void testWavesSwing(void) {
+  TextWave sine = {TextWaveSine, 2, 1, 0}, triangle = {TextWaveTriangle, 2, 1, 0}, noise = {TextWaveNoise, 2, 1, 0};
+  assert(Near(TextWaveAt(sine, 0, 0), 0, 1e-9) && Near(TextWaveAt(sine, 0.25, 0), 2, 1e-9) && Near(TextWaveAt(sine, 0.5, 0), 0, 1e-9));
+  assert(Near(TextWaveAt(triangle, 0.25, 0), 2, 1e-9) && Near(TextWaveAt(triangle, 0.5, 0), 0, 1e-9) &&
+         Near(TextWaveAt(triangle, 0.125, 0), 1, 1e-9) && Near(TextWaveAt(triangle, 0.75, 0), -2, 1e-9));
+  double differ = 0;
+  for (int i = 0; i < 200; ++i) {
+    double t = i * 0.05;
+    CGFloat here = TextWaveAt(noise, t, 0);
+    assert(fabs(here) <= 2 && fabs(TextWaveAt(noise, t + 0.01, 0) - here) < 0.1);
+    differ += fabs(TextWaveAt(noise, t, 1) - here);
+  }
+  assert(differ > 20);
+  TextWave staggered = {TextWaveSine, 1, 1, 0.1};
+  assert(Near(TextWaveAt(staggered, 0.6, 1), TextWaveAt(staggered, 0.5, 0), 1e-9));
+  assert(TextWaveAt((TextWave){TextWaveNone, 1, 1, 0}, 0.25, 0) == 0);
+}
+
+// The hold phase waits for the in phase, eases in, and eases out again before
+// the out phase; a still holds no motion, and a phase the clip turns off
+// takes no time.
+static void testHoldEasesBetweenPhases(void) {
+  assert(TextHoldWeight(1, 0, Both, 0.2, 0.2) == 0);
+  assert(TextHoldWeight(0.1, 5, Both, 0.2, 0.2) == 0 && Near(TextHoldWeight(0.2 + TextHoldEase, 5, Both, 0.2, 0.2), 1, 1e-9));
+  assert(Near(TextHoldWeight(2.5, 5, Both, 0.2, 0.2), 1, 1e-9) && TextHoldWeight(4.85, 5, Both, 0.2, 0.2) == 0);
+  CGFloat rising = TextHoldWeight(0.2 + TextHoldEase / 2, 5, Both, 0.2, 0.2);
+  assert(rising > 0.2 && rising < 0.8 && Near(TextHoldWeight(TextHoldEase, 5, (TextMotionPlay){NO, YES}, 0.2, 0.2), 1, 1e-9));
+}
+
+// Hold waves move the whole text and each word, opacity and scale about 1 and
+// the rest about 0, a stagger setting words apart, and survive JSON whole.
+static void testHoldPhaseMovesTheText(void) {
+  NSDictionary *json = @{
+    @"hold" : @{
+      @"whole" : @[ @{@"property" : @"scale", @"wave" : @{@"shape" : @"sine", @"amplitude" : @0.1, @"periodMs" : @1000}} ],
+      @"word" : @[ @{@"property" : @"rotate", @"wave" : @{@"shape" : @"sine", @"amplitude" : @3, @"periodMs" : @1000, @"staggerMs" : @250}} ]
+    }
+  };
+  TextMotion *motion = Motion(json);
+  assert(Near([motion wholeHoldPoseAt:2.25 weight:1].scale, 1.1, 1e-9) && Near([motion wholeHoldPoseAt:2.25 weight:0.5].scale, 1.05, 1e-9));
+  assert(Near([motion holdPoseOfWord:0 at:2.25 weight:1].rotate, 3, 1e-9) && Near([motion holdPoseOfWord:1 at:2.25 weight:1].rotate, 0, 1e-9));
+  assert(TextPoseIsRest([motion holdPoseOfWord:0 at:2.25 weight:0]) && motion.in.isEmpty && motion.hold.duration == 0);
+  TextMotion *again = Motion(motion.JSONObject);
+  assert([again.JSONObject isEqual:motion.JSONObject] && Near([again holdPoseOfWord:1 at:2.5 weight:1].rotate, 3, 1e-9));
+  // Keyframes in the hold phase and waves elsewhere are not read.
+  TextMotion *misplaced = Motion(@{@"hold" : @{@"whole" : @[ Fade(0, 1, 100) ]},
+                                   @"in" : @{@"whole" : @[ @{@"property" : @"rotate", @"wave" : @{@"shape" : @"sine", @"amplitude" : @1}} ]}});
+  assert(misplaced.hold.isEmpty && misplaced.in.isEmpty && !misplaced.JSONObject[@"hold"]);
+}
+
+// A layer's tracks scale its controls by a factor: its in keyframes from the
+// clip's start, its hold waves about 1 as strongly as the hold plays, and its
+// out keyframes finishing with the clip; a control with no tracks keeps 1.
+// The look's in and out phases last as long as the layers' tracks.
+static void testLayerFactors(void) {
+  NSDictionary *layerJSON = @{
+    @"shader" : @"extrude",
+    @"motion" : @{
+      @"in" : @[ @{@"value" : @"uDepth", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @400, @"value" : @1} ]} ],
+      @"hold" : @[ @{@"value" : @"uDepth", @"wave" : @{@"shape" : @"sine", @"amplitude" : @0.1, @"periodMs" : @1000}} ],
+      @"out" : @[ @{@"value" : @"uDepth", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @1}, @{@"atMs" : @150, @"value" : @0} ]} ]
+    }
+  };
+  TextLook *look = [TextLook lookWithJSONObject:@{@"layers" : @[ layerJSON ]}];
+  TextLayerMotion *motion = look.layers[0].motion;
+  CGFloat (^factor)(double, CGFloat) = ^CGFloat(double at, CGFloat weight) {
+    return [motion factorForValue:@"uDepth" at:at duration:5 play:Both weight:weight];
+  };
+  assert(Near(factor(0, 0), 0, 1e-9) && Near(factor(0.2, 0), 0.5, 1e-9) && Near(factor(1, 0), 1, 1e-9));
+  assert(Near(factor(2.25, 1), 1.1, 1e-9) && Near(factor(5, 0), 0, 1e-9));
+  assert([motion factorForValue:@"uFront" at:0 duration:5 play:Both weight:1] == 1);
+  const TextMotionPlay neither = {NO, NO};
+  assert([motion factorForValue:@"uDepth" at:0 duration:5 play:neither weight:0] == 1);
+  assert(Near(look.inDuration, 0.4, 1e-9) && Near(look.outDuration, 0.15, 1e-9));
+  TextLook *again = [TextLook lookWithJSONObject:look.JSONObject];
+  assert([again.JSONObject isEqual:look.JSONObject] && again.layers[0].motion.hold.count == 1);
+  TextLook *plain = [TextLook lookWithJSONObject:@{@"layers" : @[ @{@"shader" : @"face"} ]}];
+  assert(!TextLayerMotion.none.JSONObject && !plain.layers[0].JSONObject[@"motion"]);
+}
+
 int main(void) {
   @autoreleasepool {
     testEasings();
@@ -123,6 +207,10 @@ int main(void) {
     testPhasesCanBeTurnedOff();
     testPosesCombine();
     testPresetsRoundTrip();
+    testWavesSwing();
+    testHoldEasesBetweenPhases();
+    testHoldPhaseMovesTheText();
+    testLayerFactors();
   }
   puts("MotionTests passed");
   return 0;

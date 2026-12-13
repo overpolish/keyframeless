@@ -237,8 +237,8 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   // so what a layer draws once the text has arrived shows whole.
   TextTiming timing = state.timing;
   BOOL moving = timing.duration > 0;
-  double inEnd = moving && timing.play.in ? look.motion.in.duration : -TextHostFarSeconds;
-  double outStart = moving && timing.play.out ? timing.duration - look.motion.out.duration : TextHostFarSeconds;
+  double inEnd = moving && timing.play.in ? look.inDuration : -TextHostFarSeconds;
+  double outStart = moving && timing.play.out ? timing.duration - look.outDuration : TextHostFarSeconds;
   // The shutter opens no earlier than the clip starts.
   double exposure = MIN(timing.exposure, MAX(timing.elapsed, 0));
   BOOL backdrop = !CGRectIsNull(placement.backdropFrame) && CGRectGetWidth(placement.backdropFrame) > 0 &&

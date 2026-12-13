@@ -23,6 +23,43 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress) {
   return progress;
 }
 
+// Smooth noise in -1...1: random values a unit apart, eased between.
+static CGFloat TextNoise(double x, NSUInteger seed) {
+  double cell = floor(x), along = x - cell;
+  CGFloat (^random)(double) = ^CGFloat(double at) {
+    double hashed = sin(at * 127.1 + (double)seed * 311.7) * 43758.5453;
+    return (CGFloat)((hashed - floor(hashed)) * 2 - 1);
+  };
+  double eased = along * along * (3 - 2 * along);
+  return random(cell) + (random(cell + 1) - random(cell)) * (CGFloat)eased;
+}
+
+CGFloat TextWaveAt(TextWave wave, double time, NSUInteger word) {
+  if (wave.shape == TextWaveNone || !(wave.period > 0)) return 0;
+  double turns = (time - wave.stagger * (double)word) / wave.period;
+  double cycle = turns - floor(turns);
+  switch (wave.shape) {
+  case TextWaveSine:
+    return wave.amplitude * (CGFloat)sin(2 * M_PI * turns);
+  case TextWaveTriangle:
+    // Rising through 0 at the start of each period, as a sine does.
+    return wave.amplitude * (CGFloat)(cycle < 0.25 ? 4 * cycle : cycle < 0.75 ? 2 - 4 * cycle : 4 * cycle - 4);
+  case TextWaveNoise:
+    return wave.amplitude * TextNoise(time / wave.period, word);
+  case TextWaveNone:
+    break;
+  }
+  return 0;
+}
+
+CGFloat TextHoldWeight(double elapsed, double duration, TextMotionPlay play, double inLength, double outLength) {
+  if (!(duration > 0)) return 0;
+  double start = play.in ? inLength : 0, end = duration - (play.out ? outLength : 0);
+  double rise = MIN(MAX((elapsed - start) / TextHoldEase, 0), 1), fall = MIN(MAX((end - elapsed) / TextHoldEase, 0), 1);
+  double weight = MIN(rise, fall);
+  return (CGFloat)(weight * weight * (3 - 2 * weight));
+}
+
 @implementation TextKeyframe
 - (instancetype)initWithTime:(double)time value:(CGFloat)value easing:(TextEasing)easing overshoot:(CGFloat)overshoot {
   if ((self = [super init])) {
@@ -43,6 +80,25 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress) {
       return a.time < b.time ? NSOrderedAscending : a.time > b.time ? NSOrderedDescending : NSOrderedSame;
     }];
   }
+  return self;
+}
+
+- (instancetype)initWithProperty:(TextMotionProperty)property wave:(TextWave)wave {
+  if ((self = [super init])) {
+    _property = property;
+    _keyframes = @[];
+    _wave = wave;
+  }
+  return self;
+}
+
+- (instancetype)initWithValue:(NSString *)valueName keyframes:(NSArray<TextKeyframe *> *)keyframes {
+  if ((self = [self initWithProperty:TextMotionOpacity keyframes:keyframes])) _valueName = [valueName copy];
+  return self;
+}
+
+- (instancetype)initWithValue:(NSString *)valueName wave:(TextWave)wave {
+  if ((self = [self initWithProperty:TextMotionOpacity wave:wave])) _valueName = [valueName copy];
   return self;
 }
 
@@ -105,6 +161,40 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
   return pose;
 }
 
+// The hold phase's waves at `weight`, for word `word`: opacity and scale swing
+// about 1 and multiply, offsets and turns add.
+static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time, NSUInteger word, CGFloat weight) {
+  TextPose pose = TextPoseRest;
+  if (weight <= 0) return pose;
+  for (TextMotionTrack *track in tracks) {
+    CGFloat value = weight * TextWaveAt(track.wave, time, word);
+    switch (track.property) {
+    case TextMotionOpacity:
+      pose.opacity = MIN(MAX(pose.opacity * (1 + value), 0), 1);
+      break;
+    case TextMotionScale:
+      pose.scale = MAX(pose.scale * (1 + value), 0);
+      break;
+    case TextMotionOffsetX:
+      pose.offsetX += value;
+      break;
+    case TextMotionOffsetY:
+      pose.offsetY += value;
+      break;
+    case TextMotionRotate:
+      pose.rotate += value;
+      break;
+    case TextMotionRotateX:
+      pose.rotateX += value;
+      break;
+    case TextMotionRotateY:
+      pose.rotateY += value;
+      break;
+    }
+  }
+  return pose;
+}
+
 @implementation TextMotionPhase
 - (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole word:(NSArray<TextMotionTrack *> *)word {
   if ((self = [super init])) {
@@ -124,9 +214,10 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 @end
 
 @implementation TextMotion
-- (instancetype)initWithIn:(TextMotionPhase *)in out:(TextMotionPhase *)out {
+- (instancetype)initWithIn:(TextMotionPhase *)in hold:(TextMotionPhase *)hold out:(TextMotionPhase *)out {
   if ((self = [super init])) {
     _in = in;
+    _hold = hold;
     _out = out;
   }
   return self;
@@ -134,7 +225,15 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 
 + (instancetype)still {
   TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[]];
-  return [[self alloc] initWithIn:none out:none];
+  return [[self alloc] initWithIn:none hold:none out:none];
+}
+
+- (TextPose)wholeHoldPoseAt:(double)elapsed weight:(CGFloat)weight {
+  return TextPoseOfWaves(self.hold.whole, elapsed, 0, weight);
+}
+
+- (TextPose)holdPoseOfWord:(NSUInteger)word at:(double)elapsed weight:(CGFloat)weight {
+  return TextPoseOfWaves(self.hold.word, elapsed, word, weight);
 }
 
 // The out phase finishes as the clip does.

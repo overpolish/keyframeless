@@ -20,6 +20,7 @@
   TextLayer *layer = [[self alloc] init];
   layer->_shader = [identifier copy];
   layer->_values = [NSMutableDictionary dictionary];
+  layer->_motion = TextLayerMotion.none;
   return layer;
 }
 
@@ -27,6 +28,7 @@
   TextLayer *layer = [[self alloc] init];
   layer->_ownSource = [source copy];
   layer->_values = [NSMutableDictionary dictionary];
+  layer->_motion = TextLayerMotion.none;
   return layer;
 }
 
@@ -40,6 +42,7 @@
     [values enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *__unused stop) {
       if ([key isKindOfClass:NSString.class]) layer->_values[key] = value;
     }];
+  if (layer) layer->_motion = [TextLayerMotion layerMotionWithJSONObject:object[@"motion"]];
   return layer;
 }
 
@@ -48,6 +51,7 @@
   copy->_shader = _shader;
   copy->_ownSource = _ownSource;
   copy->_values = [_values mutableCopy];
+  copy->_motion = _motion;
   return copy;
 }
 
@@ -151,6 +155,7 @@ static BOOL TextLayerReadValue(id stored, SSParameter *parameter, simd_float4 *v
   if (_ownSource) json[@"source"] = _ownSource;
   else if (_shader) json[@"shader"] = _shader;
   if (_values.count) json[@"values"] = [_values copy];
+  json[@"motion"] = _motion.JSONObject;
   return json;
 }
 

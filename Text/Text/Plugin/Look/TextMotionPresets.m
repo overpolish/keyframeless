@@ -71,7 +71,7 @@ TextMotionPhase *TextMotionPreset(NSString *name, BOOL out) {
 
 // Phases compare by their JSON, which rounds times to whole milliseconds.
 static NSDictionary *TextPhaseJSON(TextMotionPhase *phase) {
-  return [[TextMotion alloc] initWithIn:phase out:[TextMotion still].out].JSONObject[@"in"];
+  return [[TextMotion alloc] initWithIn:phase hold:[TextMotion still].hold out:[TextMotion still].out].JSONObject[@"in"];
 }
 
 NSString *TextMotionPresetName(TextMotionPhase *phase, BOOL out) {

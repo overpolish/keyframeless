@@ -48,6 +48,7 @@ NS_ASSUME_NONNULL_BEGIN
 // `forward` is NO; does nothing at either end.
 - (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward;
 @property(nonatomic) TextMotionPhase *inPhase;
+@property(nonatomic) TextMotionPhase *holdPhase;
 @property(nonatomic) TextMotionPhase *outPhase;
 @property(nonatomic) TextMotionBlur motionBlur;
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number;

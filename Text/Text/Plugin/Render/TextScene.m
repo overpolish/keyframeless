@@ -60,6 +60,8 @@ static CGPoint TextCentre(CGRect rect) {
   TextPose whole = [motion wholePoseAt:timing.elapsed
                               duration:timing.duration
                                   play:(TextMotionPlay){timing.play.in && !reveal, timing.play.out}];
+  _holdWeight = TextHoldWeight(timing.elapsed, timing.duration, timing.play, look.inDuration, look.outDuration);
+  whole = TextPoseCombined(whole, [motion wholeHoldPoseAt:timing.elapsed weight:_holdWeight]);
   _wholeTransform = TextPoseTransform(whole, TextCentre(layout.box), _em);
   _wholeOpacity = whole.opacity;
   // Pen strokes are placed in frame space with the whole pose (TextStrokes.h),
@@ -74,7 +76,7 @@ static CGPoint TextCentre(CGRect rect) {
   // The words are said when the clip's word timings say, or else one after
   // another over the clip up to where its out motion starts.
   TextWordTimes *times = state.wordTimes;
-  double span = timing.duration - (timing.play.out ? motion.out.duration : 0);
+  double span = timing.duration - (timing.play.out ? look.outDuration : 0);
   if (span <= 0) span = timing.duration;
   TextSaid said = times ? [times saidAt:timing.elapsed count:count] : TextSaidAt(timing.elapsed, count, span);
   _said = look.followsSpeech ? said : (TextSaid){NSNotFound, 0};
@@ -101,6 +103,7 @@ static CGPoint TextCentre(CGRect rect) {
       double later = times ? [times startOfWord:i + visible] : TextWordSaidAt(i + visible, count, span);
       pose = TextPoseCombined(pose, [motion wordOutPoseAt:timing.elapsed - later]);
     }
+    pose = TextPoseCombined(pose, [motion holdPoseOfWord:i at:timing.elapsed weight:_holdWeight]);
     transforms[i] = TextPoseTransform(pose, TextCentre(words[i].bounds), _em);
     alphas[i] = pose.opacity * whole.opacity;
     inputAlphas[i] = pose.opacity * _inputOpacity;

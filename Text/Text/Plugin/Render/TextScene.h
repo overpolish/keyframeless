@@ -58,6 +58,9 @@ typedef struct {
 // The whole text's pose as a transform of frame space, and its opacity.
 @property(nonatomic, readonly) CGAffineTransform wholeTransform;
 @property(nonatomic, readonly) CGFloat wholeOpacity;
+// How strongly the hold phase plays at this moment (TextHoldWeight), which
+// the layers' hold waves follow too.
+@property(nonatomic, readonly) CGFloat holdWeight;
 // How the glyph inputs are drawn. Through the whole text's pose, or at rest,
 // with no pose, when the pose only moves, turns and evenly scales the text a
 // little: the shaders then read the inputs through the pose, so a whole-text

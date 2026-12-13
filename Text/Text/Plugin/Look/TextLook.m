@@ -134,6 +134,18 @@
   return intro;
 }
 
+- (double)inDuration {
+  double longest = self.motion.in.duration;
+  for (TextLayer *layer in self.layers) longest = MAX(longest, layer.motion.inDuration);
+  return longest;
+}
+
+- (double)outDuration {
+  double longest = self.motion.out.duration;
+  for (TextLayer *layer in self.layers) longest = MAX(longest, layer.motion.outDuration);
+  return longest;
+}
+
 - (BOOL)followsSpeech {
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) return YES;

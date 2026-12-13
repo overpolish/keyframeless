@@ -20,17 +20,30 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     // Back along the depth towards the type, stepping by the distance to the
     // nearest glyph, so the walk lands on the glyph's edge however deep the
     // block is. The closest it comes gives the edge its smoothing, and how
-    // far back it was gives the shade.
+    // far back it was gives the shade. Steps are at least a share of the
+    // depth, so a walk grazing a glyph's side still reaches the block's end,
+    // and the landing is placed between the last step outside the glyph and
+    // the first inside, as the signed distance crosses 0, so the shade runs
+    // smoothly instead of in steps. A walk lands only half a pixel inside: one
+    // running along a glyph's side reads distances a hair either side of 0,
+    // which would land it at random.
     vec2 back = reach / depth;
-    float along = 0.0, closest = ssFar, closestAlong = 0.0;
-    for (int i = 0; i < 96 && along <= depth; ++i) {
+    float along = 0.0, closest = ssFar, closestAlong = 0.0, before = 0.0, beforeD = ssFar;
+    float least = max(0.5 * iPixel, depth / 128.0);
+    for (int i = 0; i < 160 && along <= depth; ++i) {
       float d = textDistance(fragCoord - back * along);
+      if (d <= -0.5 * iPixel) {
+        closest = d;
+        closestAlong = beforeD < ssFar ? mix(before, along, clamp(beforeD / (beforeD - d), 0.0, 1.0)) : along;
+        break;
+      }
       if (d < closest) {
         closest = d;
         closestAlong = along;
       }
-      if (d <= 0.0) break;
-      along += max(d, 0.5 * iPixel);
+      before = along;
+      beforeD = d;
+      along += max(d, least);
     }
     vec2 hit = fragCoord - back * closestAlong;
     block = premultiplied(mix(uFront, uBack, closestAlong / depth)) * edge(closest) * textNearOpacity(hit);

@@ -10,11 +10,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// How text comes on and goes off, as data: tracks of keyframes over the
-// properties of a pose, for the whole text and for each word. The in phase
-// runs from the clip's start, on the whole text and on every word at once,
-// or, where words come on as they are said, on each word as it is said; the
-// out phase is timed to finish at the clip's end.
+// How text comes on, holds and goes off, as data: tracks over the properties
+// of a pose, for the whole text and for each word. The in phase runs from the
+// clip's start, on the whole text and on every word at once, or, where words
+// come on as they are said, on each word as it is said; the out phase is
+// timed to finish at the clip's end. Their tracks are keyframes. The hold
+// phase keeps the text moving in between with waves, which ease in once the
+// in phase is over and out before the out phase starts.
 // Times are in seconds; offsets are in ems of the type, positive across and
 // down; rotation is in degrees, clockwise. `rotateX` and `rotateY` turn a
 // piece about its horizontal and vertical axes as a card flips, its top or
@@ -43,6 +45,42 @@ static inline TextPose TextPoseCombined(TextPose pose, TextPose other) {
                     pose.offsetY + other.offsetY, pose.rotate + other.rotate,   pose.rotateX + other.rotateX,
                     pose.rotateY + other.rotateY};
 }
+
+// Which phases play: a clip can turn either off.
+typedef struct {
+  BOOL in, out;
+} TextMotionPlay;
+
+typedef NS_ENUM(NSInteger, TextWaveShape) {
+  TextWaveNone,
+  TextWaveSine,
+  TextWaveTriangle,
+  // Wandering smoothly, about once a period, differently for each word.
+  TextWaveNoise,
+};
+
+// A value that keeps moving while the text holds: swinging between
+// -amplitude and amplitude once a `period`, in seconds, each word `stagger`
+// seconds behind the one before.
+typedef struct {
+  TextWaveShape shape;
+  CGFloat amplitude;
+  double period, stagger;
+} TextWave;
+
+// The wave's value `time` seconds into the clip, for word `word`; the whole
+// text and a layer are word 0.
+CGFloat TextWaveAt(TextWave wave, double time, NSUInteger word);
+
+// How long the hold phase takes to ease in and out, in seconds.
+static const double TextHoldEase = 0.4;
+
+// How strongly the hold phase plays `elapsed` seconds into a clip `duration`
+// long whose in phase lasts `inLength` and out phase `outLength`: 0 until the
+// in phase is over, rising to 1 over TextHoldEase, and back to 0 by the time
+// the out phase starts. A phase a clip turns off takes no time; a still,
+// with no duration, holds no motion.
+CGFloat TextHoldWeight(double elapsed, double duration, TextMotionPlay play, double inLength, double outLength);
 
 typedef NS_ENUM(NSInteger, TextMotionProperty) {
   TextMotionOpacity,
@@ -75,12 +113,21 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 @property(nonatomic, readonly) CGFloat overshoot;
 @end
 
-// One property's keyframes in time order. Before the first it holds the
-// first's value, and after the last the last's.
+// One property's keyframes in time order, or in the hold phase its wave.
+// Before the first keyframe it holds the first's value, and after the last
+// the last's. A pose track moves `property`; a layer's track (TextLayerMotion)
+// moves the factor on its control `valueName` instead.
 @interface TextMotionTrack : NSObject
 - (instancetype)initWithProperty:(TextMotionProperty)property keyframes:(NSArray<TextKeyframe *> *)keyframes;
+- (instancetype)initWithProperty:(TextMotionProperty)property wave:(TextWave)wave;
+- (instancetype)initWithValue:(NSString *)valueName keyframes:(NSArray<TextKeyframe *> *)keyframes;
+- (instancetype)initWithValue:(NSString *)valueName wave:(TextWave)wave;
 @property(nonatomic, readonly) TextMotionProperty property;
+@property(nonatomic, readonly, copy, nullable) NSString *valueName;
 @property(nonatomic, readonly, copy) NSArray<TextKeyframe *> *keyframes;
+// TextWaveNone for a keyframed track.
+@property(nonatomic, readonly) TextWave wave;
+// How long its keyframes run; 0 for a wave.
 @property(nonatomic, readonly) double duration;
 - (CGFloat)valueAtTime:(double)time;
 @end
@@ -95,16 +142,13 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 @property(nonatomic, readonly) double duration;
 @end
 
-// Which phases play: a clip can turn either off.
-typedef struct {
-  BOOL in, out;
-} TextMotionPlay;
-
 @interface TextMotion : NSObject
-- (instancetype)initWithIn:(TextMotionPhase *)in out:(TextMotionPhase *)out;
+- (instancetype)initWithIn:(TextMotionPhase *)in hold:(TextMotionPhase *)hold out:(TextMotionPhase *)out;
 // No movement at all.
 + (instancetype)still;
 @property(nonatomic, readonly) TextMotionPhase *in;
+// Wave tracks only.
+@property(nonatomic, readonly) TextMotionPhase *hold;
 @property(nonatomic, readonly) TextMotionPhase *out;
 // The whole text's pose `elapsed` seconds into a clip `duration` long.
 - (TextPose)wholePoseAt:(double)elapsed duration:(double)duration play:(TextMotionPlay)play;
@@ -118,6 +162,11 @@ typedef struct {
 // once, and with no word tracks it goes off at once.
 - (TextPose)wordInPoseAt:(double)since;
 - (TextPose)wordOutPoseAt:(double)since;
+// The hold phase's pose `elapsed` seconds into the clip at `weight`
+// (TextHoldWeight), for the whole text and for word `word`: waves of opacity
+// and scale swing about 1 and multiply, those of offsets and turns add.
+- (TextPose)wholeHoldPoseAt:(double)elapsed weight:(CGFloat)weight;
+- (TextPose)holdPoseOfWord:(NSUInteger)word at:(double)elapsed weight:(CGFloat)weight;
 @end
 
 NS_ASSUME_NONNULL_END

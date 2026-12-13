@@ -110,6 +110,9 @@ typedef NS_ENUM(NSInteger, TextMotionBlur) {
 // of a control its shader marks `intro`, as Pen's Write Time is; 0 without
 // one. Previews play at least this long before they hold.
 @property(nonatomic, readonly) double introDuration;
+// How long the in and out phases run, in seconds: the longest of the
+// motion's tracks and the layers' (TextLayerMotion.h).
+@property(nonatomic, readonly) double inDuration, outDuration;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.
