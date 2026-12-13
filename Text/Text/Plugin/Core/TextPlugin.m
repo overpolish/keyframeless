@@ -19,6 +19,7 @@
 #import "TextState.h"
 #import "TextTemplate.h"
 #import "TextTemplateRow.h"
+#import "TextStyleRow.h"
 #import "TextTextRow.h"
 
 static NSError *TextPluginError(NSString *description) {
@@ -60,8 +61,8 @@ static TextTemplate *TextDefaultTemplate(void) {
   return box ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
 }
 
-// Everything but the Template row, Text, the Font row, the motion switches
-// and Said Word is hidden: a template or the Creator sets it
+// Everything but the Template row, Text, the Font row, the Style row, the
+// motion switches and Said Word is hidden: a template or the Creator sets it
 // (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
@@ -75,6 +76,7 @@ static TextTemplate *TextDefaultTemplate(void) {
   // The Keyframeless mark heads the inspector.
   return KFAddCustomView(creation, TextParameterHeader) && KFAddCustomView(creation, TextParameterTemplateRow) &&
          KFAddCustomView(creation, TextParameterTextRow) && KFAddCustomView(creation, TextParameterFontRow) &&
+         KFAddCustomView(creation, TextParameterStyleRow) &&
          [creation addToggleButtonWithName:@"Animate In"
                                parameterID:TextParameterAnimateIn
                               defaultValue:YES
@@ -166,7 +168,7 @@ static TextTemplate *TextDefaultTemplate(void) {
     return [[ICInspectorHeader alloc] initWithLogo:path ? [[NSImage alloc] initWithContentsOfFile:path] : nil];
   }
   if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow &&
-      parameterID != TextParameterTextRow)
+      parameterID != TextParameterTextRow && parameterID != TextParameterStyleRow)
     return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterTemplateRow) {
@@ -181,6 +183,8 @@ static TextTemplate *TextDefaultTemplate(void) {
   }
   if (parameterID == TextParameterTextRow)
     return [[TextTextRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
+  if (parameterID == TextParameterStyleRow)
+    return [[TextStyleRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
@@ -188,7 +192,8 @@ static TextTemplate *TextDefaultTemplate(void) {
 // host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
   BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
-             parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow;
+             parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow ||
+             parameterID == TextParameterStyleRow;
   return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 

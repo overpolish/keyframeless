@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICPanelRow; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -105,3 +105,11 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -framework AppKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
   -o "$test_tmp/TextAreaTests"
 "$test_tmp/TextAreaTests"
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
+  -fsanitize=address,undefined \
+  -I "$root/InspectorControls/Sources/InspectorControls/include" \
+  "$root/InspectorControls/Tests/FloatingPanelTests.m" "$test_tmp/ICFloatingPanel.o" "$test_tmp/ICPanelRow.o" \
+  "$test_tmp/ICFormRow.o" "$test_tmp/InspectorTokens.o" \
+  -framework AppKit -framework Foundation -framework CoreGraphics \
+  -o "$test_tmp/FloatingPanelTests"
+"$test_tmp/FloatingPanelTests"

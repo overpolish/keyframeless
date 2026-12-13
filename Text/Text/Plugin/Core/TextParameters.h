@@ -8,7 +8,7 @@
 // they are added, not by ID.
 //
 // The inspector shows the Template row, the Text row, the Font row, the
-// motion switches and Said Word; everything else is hidden and set by a template, the
+// Style row, the motion switches and Said Word; everything else is hidden and set by a template, the
 // Creator or the Text row. Text itself is a hidden string holding the text
 // with its accent markup (TextMarkup.h), which the Text row edits.
 // Numbers stay parameters rather than joining the look, so they keyframe
@@ -55,6 +55,7 @@ enum {
   TextParameterTextRow = 20,
   TextParameterWord = 21,
   TextParameterWordByWord = 22,
+  TextParameterStyleRow = 23,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

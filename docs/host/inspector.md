@@ -50,6 +50,12 @@ The plug-in's views in such a window read and write `NSPasteboard.generalPastebo
 
 Unverified for Text: from Mirage's Copy Schema button and code editor paste (`Legacy/KeyframelessKit/KeyframelessKit/Views/Controls/CodeEditor/KKCodeEditorView+Sections.m` and `KKCodeEditorSubviews.m`), which shipped in Final Cut Pro. Check by pressing Copy Schema in the Creator and pasting into another app, then copying a reply and pressing Command-V in the code editor.
 
+## Floating panels
+
+A plug-in's inspector view can open its own borderless `NSPanel` as a child window of the inspector's window, as Text's Style row does (`ICFloatingPanel` in InspectorControls). Three things about the plug-in's process shape it. Few of a drag's events reach the panel after the press, and `performWindowDragWithEvent:` does nothing, as the window server will not run a drag from a forwarded press, so the panel is moved by local and global `NSEvent` monitors, placed from each event's own `CGEvent` location. Activation changes constantly, so `hidesOnDeactivate` is off, or each change would hide the panel and break its link to the inspector. A panel that takes key leaves Command-Z with a window that has no undo of its own, so it refuses key. Final Cut Pro draws some inspector rules in an overlay above its inspector window, so the panel sits at `NSPopUpMenuWindowLevel - 1`.
+
+From the archive: Mirage's editors in FCP (`Legacy/KeyframelessKit/KeyframelessKit/Views/Shared/KKFloatingPanel.m`), where these were instrumented. Unverified for Text: that the Style panel opens beside the row, follows a header drag, reopens where it was left, keeps its place as the inspector scrolls, closes on another clip's selection and on Escape, and leaves Command-Z undoing in FCP while open.
+
 ## Changing a slider's range
 
 `FxDynamicParameterAPI_v3` sets a parameter's minimum, maximum and slider range after registration (`setParameter:intMinimum:maximum:sliderMinimum:sliderMaximum:`). Text's Text row uses it to run Said Word's slider from 0 to one past the text's last word whenever the word count changes, from inside the inspector clock's refresh action, leaving the parameter's own limit at 10000 so no keyframed value is clamped (`Text/Text/Plugin/Inspector/TextTextRow.m`).

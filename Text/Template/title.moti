@@ -166,6 +166,7 @@
 		<target object="103006" channel="./16" name=""/>
 		<target object="103006" channel="./20" name=""/>
 		<target object="103006" channel="./8" name=""/>
+		<target object="103006" channel="./23" name=""/>
 		<target object="103006" channel="./18" name="Animate In"/>
 		<target object="103006" channel="./19" name="Animate Out"/>
 		<target object="103006" channel="./22" name="Word by Word"/>
