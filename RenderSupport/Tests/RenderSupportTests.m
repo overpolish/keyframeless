@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The package's passes on the GPU: distance fields measured from coverage,
-// copies into any output format, pictures averaged, differences counted, and
-// pipelines built once.
+// copies into any output format, pictures averaged, and pipelines built once.
 #import "RenderSupport.h"
 
 #import <assert.h>
@@ -208,26 +207,6 @@ static void testAccumulatedPicturesAverage(RSMetal *metal) {
   assert(Near(averaged[0][0][0], 0.5, 2e-3) && Near(averaged[23][31][3], 0.5, 2e-3));
 }
 
-// Counting differences finds the pixels two pictures disagree on by more than
-// the threshold, and none where they agree.
-static void testDifferencesAreCounted(RSMetal *metal) {
-  id<MTLTexture> a = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
-  id<MTLTexture> b = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
-  float values[Height][Width][4] = {{{0}}};
-  [a replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:values bytesPerRow:Width * 16];
-  values[3][4][1] = 0.5f;
-  values[10][20][3] = 0.2f;
-  values[11][20][3] = 0.001f;
-  [b replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:values bytesPerRow:Width * 16];
-  id<MTLBuffer> count = [metal.device newBufferWithLength:sizeof(uint32_t) options:MTLResourceStorageModeShared];
-  *(uint32_t *)count.contents = 0;
-  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
-    return RSEncodeCountDifferences(metal, commands, a, b, 0.01f, count) &&
-           RSEncodeCountDifferences(metal, commands, a, a, 0.01f, count);
-  });
-  assert(*(uint32_t *)count.contents == 2);
-}
-
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -245,7 +224,6 @@ int main(int argc, const char *argv[]) {
     testScratchTexturesAreReused(metal);
     testPipelinesAreBuiltOnce(metal);
     testAccumulatedPicturesAverage(metal);
-    testDifferencesAreCounted(metal);
   }
   puts("RenderSupportTests passed");
   return 0;

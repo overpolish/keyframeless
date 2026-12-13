@@ -32,6 +32,7 @@ static NSString *const TextPrelude =
      "#define iSaidSlide ssLanes[10].x\n"
      "#define iSaidFade ssLanes[10].y\n"
      "#define iSaidCross ssLanes[35].y\n"
+     "#define iExposure ssLanes[34].z\n"
      "#define iSaidOpacity ssLanes[10].z\n"
      "#define iLine(i) ssLanes[18 + (i)]\n"
      "#define iWordCount int(ssLanes[10].w)\n"
@@ -90,7 +91,18 @@ static NSString *const TextPrelude =
      "}\n"
      "float ssSaidStep(int i, int steps) { return steps > 1 ? (float(i) + 0.5) / float(steps) : 1.0; }\n"
      "float saidSlideAt(int i, int steps) { return mix(ssLanes[35].x, iSaidSlide, ssSaidStep(i, steps)); }\n"
-     "float saidCrossAt(int i, int steps) { return mix(ssLanes[35].z, iSaidCross, ssSaidStep(i, steps)); }\n";
+     "float saidCrossAt(int i, int steps) { return mix(ssLanes[35].z, iSaidCross, ssSaidStep(i, steps)); }\n"
+     "int exposureSteps(float travel) {\n"
+     "  travel /= iPixel;\n"
+     "  return iExposure <= 0.0 || travel < 1.5 ? 1 : int(clamp(ceil(travel / 0.75) + 1.0, 8.0, 48.0));\n"
+     "}\n"
+     "float exposureTimeAt(int i, int steps) { return iTime - iExposure * (1.0 - ssSaidStep(i, steps)); }\n"
+     // The mean of clamp(x, 0, 1) as x runs evenly from `from` to `to`.
+     "float rampAverage(float from, float to) {\n"
+     "  if (abs(to - from) < 1e-6) return clamp(to, 0.0, 1.0);\n"
+     "  vec2 x = vec2(from, to), area = mix(0.5 * x * x, x - 0.5, step(1.0, x)) * step(0.0, x);\n"
+     "  return (area.y - area.x) / (to - from);\n"
+     "}\n";
 
 @implementation TextShaderHost
 
@@ -200,6 +212,8 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   BOOL moving = timing.duration > 0;
   double inEnd = moving && timing.play.in ? look.motion.in.duration : -TextHostFarSeconds;
   double outStart = moving && timing.play.out ? timing.duration - look.motion.out.duration : TextHostFarSeconds;
-  lanes[34] = (simd_float4){(float)inEnd, (float)outStart, 0, 0};
+  // The shutter opens no earlier than the clip starts.
+  double exposure = MIN(timing.exposure, MAX(timing.elapsed, 0));
+  lanes[34] = (simd_float4){(float)inEnd, (float)outStart, (float)exposure, 0};
   lanes[35] = (simd_float4){(float)geometry.slideOpened, (float)geometry.cross, (float)geometry.crossOpened, 0};
 }

@@ -64,21 +64,16 @@
   return _shader ? [TextShaderLibrary.shared titleForShader:_shader] : @"Shader";
 }
 
-// Whether `source` has a `// #flag` line of its own.
-static BOOL TextSourceSays(NSString *source, NSString *flag) {
-  NSString *expression = [NSString stringWithFormat:@"^[ \\t]*//[ \\t]*#%@\\b", flag];
-  NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:expression
-                                                                           options:NSRegularExpressionAnchorsMatchLines
-                                                                             error:NULL];
-  return [pattern firstMatchInString:source options:0 range:NSMakeRange(0, source.length)] != nil;
-}
-
 - (BOOL)drawsWholeFrame {
-  return TextSourceSays(self.source, @"wholeframe");
-}
-
-- (BOOL)moves {
-  return TextSourceSays(self.source, @"moves");
+  static NSRegularExpression *pattern;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    pattern = [NSRegularExpression regularExpressionWithPattern:@"^[ \\t]*//[ \\t]*#wholeframe\\b"
+                                                        options:NSRegularExpressionAnchorsMatchLines
+                                                          error:NULL];
+  });
+  NSString *source = self.source;
+  return [pattern firstMatchInString:source options:0 range:NSMakeRange(0, source.length)] != nil;
 }
 
 - (NSArray<SSParameter *> *)parameters {

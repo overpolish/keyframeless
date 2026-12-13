@@ -96,8 +96,6 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 // of a control its shader marks `intro`, as Pen's Write Time is; 0 without
 // one. Previews play at least this long before they hold.
 @property(nonatomic, readonly) double introDuration;
-// Whether a layer moves by itself as time passes (TextLayer's moves).
-@property(nonatomic, readonly) BOOL movesByItself;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.

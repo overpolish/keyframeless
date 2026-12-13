@@ -23,6 +23,18 @@ NS_ASSUME_NONNULL_BEGIN
 //   iInEnd, iOutStart                when the clip's in motion has finished and its out
 //                                    motion starts, in seconds; far before and after the
 //                                    clip on a still or with that motion switched off
+//   iExposure                        how long the shutter is open, in seconds up to iTime;
+//                                    0 on a sharp frame. A layer whose drawing moves with
+//                                    time blurs itself across it:
+//   exposureSteps(travel), exposureTimeAt(i, steps)
+//                                    how many moments to draw something that moved
+//                                    `travel` frame pixels at, and the time of each, to
+//                                    average; one, at iTime, when it holds still
+//   rampAverage(from, to)            the mean of clamp(x, 0, 1) as x runs evenly from
+//                                    `from` to `to`: a reveal sliding along at a steady
+//                                    pace, blurred in one go
+//   strokeWrittenOver(p, from, upTo) strokeWritten blurred while the pen goes from
+//                                    `from` to `upTo`
 //   iEm, iOutline, iPixel            the type size; the look's outline width; frame pixels per output pixel
 //   iOpacity                         the whole text's opacity
 //   iBox                             the text's box at rest: x, y, width, height

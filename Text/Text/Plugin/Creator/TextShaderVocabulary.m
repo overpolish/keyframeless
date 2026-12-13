@@ -29,6 +29,11 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iChannel0", @"sampler2D: the layers below", @"iChannel0" ], @[ @"below", @"vec4 below(vec2 p)", @"below(" ],
     @[ @"textWord", @"int textWord(vec2 p): -1 between words", @"textWord(" ], @[ @"iWordCount", @"int: how many words", @"iWordCount" ],
     @[ @"iInEnd", @"float: seconds when the in motion has finished", @"iInEnd" ],
+    @[ @"iExposure", @"float: seconds the shutter is open for, 0 when sharp", @"iExposure" ],
+    @[ @"exposureSteps", @"int exposureSteps(float travel): moments to draw something moving at", @"exposureSteps(" ],
+    @[ @"exposureTimeAt", @"float exposureTimeAt(int i, int steps): the time at step i", @"exposureTimeAt(" ],
+    @[ @"rampAverage", @"float rampAverage(float from, float to): mean of a 0 to 1 ramp sliding along", @"rampAverage(" ],
+    @[ @"strokeWrittenOver", @"float strokeWrittenOver(vec2 p, float from, float upTo): strokeWritten blurred", @"strokeWrittenOver(" ],
     @[ @"strokeDistance", @"float strokeDistance(vec2 p): to the pen strokes", @"strokeDistance(" ],
     @[ @"strokeProgress", @"float strokeProgress(vec2 p): 0 to 1 along the strokes", @"strokeProgress(" ],
     @[ @"strokeRadius", @"float strokeRadius(vec2 p): half the letter's thickness at the nearest stroke", @"strokeRadius(" ],
@@ -78,7 +83,6 @@ NSArray<CECompletion *> *TextShaderCompletions(void) {
       @[ @"#color", @"a colour", @"#color label=\"Color\" default=\"#ffffff\"" ],
       @[ @"#point", @"a handle, in ems from the box's centre", @"#point label=\"Point\" default=\"0,0\"" ],
       @[ @"#wholeframe", @"the layer draws across the whole frame, not only near the text", @"#wholeframe" ],
-      @[ @"#moves", @"what the layer draws moves as time passes, so it is motion blurred", @"#moves" ],
       @[ @"#title", @"the layer's name", @"#title \"Name\"" ]
     ];
     for (NSArray<NSString *> *entry in directives)

@@ -130,16 +130,3 @@ kernel void RSAccumulate(texture2d<float, access::read> source [[texture(0)]],
   float4 added = source.read(at) * settings.x;
   sum.write(settings.y > 0.5 ? added : sum.read(at) + added, at);
 }
-
-// Counts into `count` the pixels where `a` and `b` differ in any channel by
-// more than `threshold`.
-kernel void RSCountDifferences(texture2d<float, access::read> a [[texture(0)]],
-                               texture2d<float, access::read> b [[texture(1)]],
-                               constant float &threshold [[buffer(0)]],
-                               device atomic_uint *count [[buffer(1)]],
-                               uint2 at [[thread_position_in_grid]]) {
-  if (at.x >= a.get_width() || at.y >= a.get_height()) return;
-  float4 apart = abs(a.read(at) - b.read(at));
-  if (max(max(apart.x, apart.y), max(apart.z, apart.w)) > threshold)
-    atomic_fetch_add_explicit(count, 1, memory_order_relaxed);
-}

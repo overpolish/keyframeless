@@ -306,13 +306,13 @@ static void testMovingTextBlurs(void) {
   free(heldSharp);
 }
 
-// A layer that moves by itself is blurred while it moves: a label's tail
-// drawing out smears, a label holding still draws exactly as it would sharp,
-// and a glitch, which changes in steps, stays sharp.
+// What a layer moves by itself it blurs within its own pass, with no samples
+// of the frame: a label's tail drawing out smears while a held label draws
+// exactly as it would sharp; the pen's writing and Write On's edge show, on
+// average, between what they had written as the shutter opened and as it
+// closed; and a glitch, which changes in steps, stays sharp.
 static void testMovingLayersBlur(void) {
-  NSDictionary *fade = @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @200, @"value" : @1} ]};
-  TextState *(^label)(double, double) = ^TextState *(double elapsed, double exposure) {
-    NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"label"} ], @"motion" : @{@"in" : @{@"whole" : @[ fade ]}}};
+  TextState *(^state)(NSDictionary *, double, double) = ^TextState *(NSDictionary *json, double elapsed, double exposure) {
     return MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
                      (TextTiming){elapsed, 4, {YES, YES}, exposure});
   };
@@ -324,15 +324,30 @@ static void testMovingLayersBlur(void) {
     free(two);
     return count;
   };
-  const double frame = 1.0 / 30;
-  assert(differing(label(0.27, frame), label(0.27, 0)) > 50);
-  assert(differing(label(2, frame), label(2, 0)) == 0);
-  NSDictionary *glitch = @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"glitch"} ]};
-  TextState *(^glitched)(double) = ^TextState *(double exposure) {
-    return MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:glitch],
-                     (TextTiming){2, 4, {YES, YES}, exposure});
+  double (^ink)(TextState *) = ^double(TextState *shown) {
+    uint8_t *coverage = ExposedCoverage(shown);
+    double total = 0;
+    for (size_t i = 0; i < 1920 * 1080; ++i) total += coverage[i];
+    free(coverage);
+    return total;
   };
-  assert(differing(glitched(frame), glitched(0)) == 0);
+  const double frame = 1.0 / 30;
+  NSDictionary *fade = @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @200, @"value" : @1} ]};
+  NSDictionary *label = @{@"layers" : @[ @{@"shader" : @"label"} ], @"motion" : @{@"in" : @{@"whole" : @[ fade ]}}};
+  TextScene *opened = [TextScene sceneWithState:state(label, 0.27 - frame, 0) frame:Frame.size];
+  assert(TextExposureSamples(opened, [TextScene sceneWithState:state(label, 0.27, frame) frame:Frame.size], 1) == 0);
+  assert(differing(state(label, 0.27, frame), state(label, 0.27, 0)) > 50);
+  assert(differing(state(label, 2, frame), state(label, 2, 0)) == 0);
+  NSArray *writers = @[
+    @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"pen"} ]},
+    @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"write"} ]},
+  ];
+  for (NSDictionary *writer in writers) {
+    double before = ink(state(writer, 0.9 - frame, 0)), blurred = ink(state(writer, 0.9, frame)), after = ink(state(writer, 0.9, 0));
+    assert(before < blurred && blurred < after);
+  }
+  NSDictionary *glitch = @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"glitch"} ]};
+  assert(differing(state(glitch, 2, frame), state(glitch, 2, 0)) == 0);
 }
 
 int main(void) {

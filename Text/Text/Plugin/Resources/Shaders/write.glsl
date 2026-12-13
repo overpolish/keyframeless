@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #title "Write On"
-// #moves
 // The text written in as the clip starts: a soft pen edge travels along each
 // line in reading order, top line first, revealing what the layers below drew,
-// and the gaps between words become the pauses between them. Whole once
+// and the gaps between words become the pauses between them, the edge
+// blurring as it travels. Whole once
 // written, and from the start on a still or with Animate In off. It goes in
 // front of the layers it reveals.
 
@@ -44,8 +44,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     fragColor = under;
     return;
   }
-  float edge = max(uEdge * iEm, 1.0);
-  float head = clamp(iTime / uWriteTime, 0.0, 1.0) * (textLength() + edge);
-  float shown = clamp((head - alongText(wholeRest(fragCoord))) / edge, 0.0, 1.0);
-  fragColor = under * shown;
+  float edge = max(uEdge * iEm, 1.0), total = textLength() + edge, along = alongText(wholeRest(fragCoord));
+  // The edge moves at a steady pace, so what shows while the shutter is open
+  // is the average of a ramp sliding along.
+  float opened = clamp((iTime - iExposure) / uWriteTime, 0.0, 1.0) * total;
+  float closed = clamp(iTime / uWriteTime, 0.0, 1.0) * total;
+  fragColor = under * rampAverage((opened - along) / edge, (closed - along) / edge);
 }

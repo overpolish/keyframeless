@@ -121,12 +121,6 @@
   return padding;
 }
 
-- (BOOL)movesByItself {
-  for (TextLayer *layer in self.layers)
-    if (layer.moves) return YES;
-  return NO;
-}
-
 - (double)introDuration {
   double intro = 0;
   for (TextLayer *layer in self.layers)

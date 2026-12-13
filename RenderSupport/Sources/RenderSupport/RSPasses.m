@@ -111,20 +111,3 @@ BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTex
   [encoder endEncoding];
   return YES;
 }
-
-BOOL RSEncodeCountDifferences(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> a, id<MTLTexture> b,
-                              float threshold, id<MTLBuffer> count) {
-  id<MTLComputePipelineState> compare = [metal computePipelineWithFunction:@"RSCountDifferences"];
-  id<MTLComputeCommandEncoder> encoder = compare ? [commands computeCommandEncoder] : nil;
-  if (!encoder) return NO;
-  encoder.label = @"Count Differences";
-  [encoder setComputePipelineState:compare];
-  [encoder setTexture:a atIndex:0];
-  [encoder setTexture:b atIndex:1];
-  [encoder setBytes:&threshold length:sizeof threshold atIndex:0];
-  [encoder setBuffer:count offset:0 atIndex:1];
-  RSDispatch(encoder, compare, a);
-  [encoder endEncoding];
-  return YES;
-}
-
