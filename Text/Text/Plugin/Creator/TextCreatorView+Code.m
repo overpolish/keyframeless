@@ -24,9 +24,12 @@
   _editor.onSelectTab = ^(NSUInteger index) {
     [weakSelf pickTab:index];
   };
-  _editor.exportTitle = @"Copy for AI";
-  _editor.exportText = ^NSString * {
-    return [weakSelf authoringDocument];
+  // The schema for writing a style with an assistant, and the style being
+  // made, to paste after it when asking for changes.
+  _editor.exportTitles = @[ @"Copy Schema", @"Copy Code" ];
+  _editor.exportText = ^NSString *(NSUInteger index) {
+    TextCreatorView *view = weakSelf;
+    return index == 0 ? [view authoringSchema] : TextStyleExchangeText([view currentTemplate]);
   };
   _editor.onPaste = ^BOOL(NSString *text) {
     return [weakSelf pasteStyle:text];
@@ -92,7 +95,7 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
 
 // Nil without the guide, so the button copies nothing rather than a preamble
 // promising a reference that is not there.
-- (nullable NSString *)authoringDocument {
+- (nullable NSString *)authoringSchema {
   NSString *guide = TextAuthoringGuideText();
   if (!guide) return nil;
   NSMutableOrderedSet<NSString *> *fonts = [NSMutableOrderedSet orderedSet];
@@ -100,7 +103,7 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
     [fonts addObject:textTemplate.fontName];
     if (textTemplate.look.accent) [fonts addObject:textTemplate.look.accent.fontName];
   }
-  return TextAuthoringDocument(guide, [self currentTemplate], fonts.array);
+  return TextAuthoringSchema(guide, fonts.array);
 }
 
 // A whole style in the exchange format takes the place of the one being made;

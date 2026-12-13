@@ -42,12 +42,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onSelectTab)(NSUInteger index);
 // Picks tab `index` as a click would.
 - (void)selectTab:(NSUInteger)index;
-// A button at the tab strip's right, titled `exportTitle`, that copies what
-// `exportText` returns to the pasteboard and reads "Copied" for a moment; with
-// no title there is none.
-@property(nonatomic, copy, nullable) NSString *exportTitle;
-@property(nonatomic, copy, nullable) NSString *_Nullable (^exportText)(void);
-@property(nonatomic, readonly) NSButton *exportButton;
+// Buttons at the tab strip's right, one a title in `exportTitles`, each
+// copying what `exportText` returns for its index to the pasteboard and
+// reading "Copied" for a moment.
+@property(nonatomic, copy) NSArray<NSString *> *exportTitles;
+@property(nonatomic, copy, nullable) NSString *_Nullable (^exportText)(NSUInteger index);
+@property(nonatomic, readonly, copy) NSArray<NSButton *> *exportButtons;
 // Gets the first refusal on a paste: return YES to take the text instead of
 // it being inserted, as a host taking a whole document in a format of its own.
 @property(nonatomic, copy, nullable) BOOL (^onPaste)(NSString *text);

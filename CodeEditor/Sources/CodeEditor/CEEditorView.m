@@ -86,12 +86,8 @@ static const NSTimeInterval CEPause = 0.4;
   };
   [self addSubview:_tabs];
   _tabTitles = @[];
-  _export = [NSButton buttonWithTitle:@"" target:self action:@selector(exportClicked:)];
-  _export.bezelStyle = NSBezelStyleAccessoryBarAction;
-  _export.controlSize = NSControlSizeSmall;
-  _export.font = [NSFont systemFontOfSize:11];
-  _export.hidden = YES;
-  [self addSubview:_export];
+  _exports = [NSMutableArray array];
+  _exportTitles = @[];
 
   _list = [[CECompletionListView alloc] initWithFrame:NSZeroRect];
   _list.hidden = YES;
@@ -114,14 +110,18 @@ static const NSTimeInterval CEPause = 0.4;
 }
 
 - (void)layOut {
-  _tabs.hidden = !_tabTitles.count && !_exportTitle.length;
+  _tabs.hidden = !_tabTitles.count && !_exportTitles.count;
   CGFloat error = _errorBar.hidden ? 0 : CEErrorHeight, tabs = _tabs.hidden ? 0 : CETabHeight;
   NSRect bounds = self.bounds;
   CGFloat text = MAX(NSHeight(bounds) - error - tabs, 0);
   _tabs.frame = NSMakeRect(0, NSHeight(bounds) - tabs, NSWidth(bounds), tabs);
-  [_export sizeToFit];
-  _export.frame = NSMakeRect(NSWidth(bounds) - NSWidth(_export.frame) - 6, NSHeight(bounds) - tabs + (tabs - NSHeight(_export.frame)) / 2,
-                           NSWidth(_export.frame), NSHeight(_export.frame));
+  CGFloat right = NSWidth(bounds) - 6;
+  for (NSButton *button in _exports.reverseObjectEnumerator) {
+    [button sizeToFit];
+    NSSize size = button.frame.size;
+    button.frame = NSMakeRect(right - size.width, NSHeight(bounds) - tabs + (tabs - size.height) / 2, size.width, size.height);
+    right -= size.width + 4;
+  }
   _errorBar.frame = NSMakeRect(0, 0, NSWidth(bounds), error);
   _errorLabel.frame = NSMakeRect(8, 4, MAX(NSWidth(bounds) - 16, 0), 16);
   _gutter.frame = NSMakeRect(0, error, CEGutterWidth, text);
@@ -133,19 +133,28 @@ static const NSTimeInterval CEPause = 0.4;
   _gutter.needsDisplay = YES;
 }
 
-- (NSButton *)exportButton {
-  return _export;
+- (NSArray<NSButton *> *)exportButtons {
+  return [_exports copy];
 }
 
-- (void)setExportTitle:(NSString *)exportTitle {
-  _exportTitle = [exportTitle copy];
-  _export.title = _exportTitle ?: @"";
-  _export.hidden = !_exportTitle.length;
+- (void)setExportTitles:(NSArray<NSString *> *)exportTitles {
+  _exportTitles = [exportTitles copy];
+  for (NSButton *button in _exports) [button removeFromSuperview];
+  [_exports removeAllObjects];
+  for (NSString *title in _exportTitles) {
+    NSButton *button = [NSButton buttonWithTitle:title target:self action:@selector(exportClicked:)];
+    button.bezelStyle = NSBezelStyleAccessoryBarAction;
+    button.controlSize = NSControlSizeSmall;
+    button.font = [NSFont systemFontOfSize:11];
+    [self addSubview:button positioned:NSWindowBelow relativeTo:_list];
+    [_exports addObject:button];
+  }
   [self layOut];
 }
 
 - (void)exportClicked:(NSButton *)sender {
-  NSString *text = self.exportText ? self.exportText() : nil;
+  NSUInteger index = [_exports indexOfObjectIdenticalTo:sender];
+  NSString *text = index != NSNotFound && self.exportText ? self.exportText(index) : nil;
   if (!text.length) return;
   [self.pasteboard clearContents];
   [self.pasteboard setString:text forType:NSPasteboardTypeString];
@@ -154,8 +163,8 @@ static const NSTimeInterval CEPause = 0.4;
   __weak CEEditorView *weakSelf = self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
     CEEditorView *editor = weakSelf;
-    if (!editor) return;
-    editor->_export.title = editor->_exportTitle ?: @"";
+    if (!editor || index >= editor->_exportTitles.count || [editor->_exports indexOfObjectIdenticalTo:sender] != index) return;
+    sender.title = editor->_exportTitles[index];
     [editor layOut];
   });
 }

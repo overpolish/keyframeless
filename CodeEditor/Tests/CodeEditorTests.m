@@ -160,12 +160,15 @@ static void testCopyAndPaste(void) {
   CEEditorView *editor = Editor();
   NSPasteboard *pasteboard = [NSPasteboard pasteboardWithUniqueName];
   editor.pasteboard = pasteboard;
-  assert(editor.exportButton.hidden);
-  editor.exportTitle = @"Copy for AI";
-  editor.exportText = ^NSString * { return @"the reference"; };
-  assert(!editor.exportButton.hidden);
-  [editor.exportButton performClick:nil];
-  assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the reference"]);
+  assert(!editor.exportButtons.count);
+  editor.exportTitles = @[ @"Copy Schema", @"Copy Code" ];
+  editor.exportText = ^NSString *(NSUInteger index) { return index ? @"the code" : @"the schema"; };
+  NSArray<NSButton *> *buttons = editor.exportButtons;
+  assert(buttons.count == 2 && NSMaxX(buttons[0].frame) <= NSMinX(buttons[1].frame));
+  [buttons[1] performClick:nil];
+  assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the code"]);
+  [buttons[0] performClick:nil];
+  assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the schema"]);
   __block NSString *offered = nil;
   editor.onPaste = ^BOOL(NSString *text) {
     offered = text;

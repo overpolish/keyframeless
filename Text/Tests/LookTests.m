@@ -313,17 +313,16 @@ static void testStylesTravelAsText(void) {
   assert(!TextStyleFromExchange(@"// #look\n{\"font\": ", source, &problem) && problem.length);
 }
 
-// The document for an assistant carries the guide, the style and every input
-// and helper the host gives a shader, so a new one cannot go undocumented.
-static void testAuthoringDocumentCoversTheHost(void) {
+// The schema for an assistant carries the guide, the bundled shaders and
+// every input and helper the host gives a shader, so a new one cannot go
+// undocumented.
+static void testAuthoringSchemaCoversTheHost(void) {
   NSString *guidePath = [@(getenv("KF_SHADERS")) stringByAppendingPathComponent:@"../authoring.md"];
   NSString *guide = [NSString stringWithContentsOfFile:guidePath encoding:NSUTF8StringEncoding error:NULL];
   assert(guide.length);
-  TextTemplate *style = [TextTemplate templateWithManifest:@{@"id" : @"src", @"number" : @5, @"name" : @"Source",
-                                                             @"style" : [TextLook lookWithJSONString:FullLook].JSONObject}];
-  NSString *document = TextAuthoringDocument(guide, style, @[ @"Anton-Regular" ]);
-  assert([document containsString:guide] && [document containsString:TextStyleExchangeText(style)]);
-  assert([document containsString:@"### outline"] && [document containsString:@"`Anton-Regular`"]);
+  NSString *document = TextAuthoringSchema(guide, @[ @"Anton-Regular" ]);
+  assert([document containsString:guide] && [document containsString:@"### outline"] && [document containsString:@"### extrude"]);
+  assert([document containsString:@"- `pill`: Pill"] && [document containsString:@"`Anton-Regular`"]);
   NSString *prelude = TextShaderHost.host.declarations;
   NSRegularExpression *names = [NSRegularExpression
       regularExpressionWithPattern:@"^(?:#define|float|int|bool|vec2|vec3|vec4|void) +([A-Za-z_][A-Za-z0-9_]*)"
@@ -352,7 +351,7 @@ int main(void) {
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
     testStylesTravelAsText();
-    testAuthoringDocumentCoversTheHost();
+    testAuthoringSchemaCoversTheHost();
   }
   puts("LookTests passed");
   return 0;

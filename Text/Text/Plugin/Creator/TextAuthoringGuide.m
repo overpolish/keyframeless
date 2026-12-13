@@ -9,15 +9,22 @@
 #import "TextLookJSON.h"
 #import "TextShaderLibrary.h"
 #import "TextShaderVocabulary.h"
-#import "TextStyleExchange.h"
 
 static NSString *const TextAuthoringPreamble =
-    @"You are changing a style for Text, a title plug-in for Final Cut Pro, as the user asks in their message.\n\n"
-    @"Reply with the complete changed style in the exchange format described under \"The style as text\": the "
-    @"`// #look` line and its JSON, then a `// #shader <name>` section for every layer whose `\"source\"` names one. "
-    @"Put all of it in ONE code block and nothing else in that block. Keep everything the user did not ask to change, "
-    @"keep bundled shaders by name where they do the job, and write a shader of the style's own only for what none of "
-    @"them can do. Use only the inputs, helpers and directives listed below.\n\n---\n\n";
+    @"You are writing a style for Text, a title plug-in for Final Cut Pro, as the user describes in their message. "
+    @"If they paste a style in the format below, change that one and keep everything they did not ask to change; "
+    @"otherwise write a new one.\n\n"
+    @"Reply with the complete style in the exchange format described under \"The style as text\": the `// #look` "
+    @"line and its JSON, then a `// #shader <name>` section for every layer whose `\"source\"` names one. Put all of "
+    @"it in ONE code block and nothing else in that block. Use bundled shaders by name where they do the job, and "
+    @"write a shader of the style's own only for what none of them can do. Use only the inputs, helpers and "
+    @"directives listed below.\n\n---\n\n";
+
+// Bundled shaders shown whole, as examples of writing one: the outline reads
+// the distance fields, the extrusion a handle and the glyphs' shape.
+static NSArray<NSString *> *TextAuthoringExamples(void) {
+  return @[ @"outline", @"extrude" ];
+}
 
 // A control as the reference lists it: its uniform, label, kind, range and
 // default.
@@ -49,7 +56,7 @@ static NSString *TextControlLine(SSParameter *parameter) {
   return [NSString stringWithFormat:@"  - `%@` (%@): %@, default %@", parameter.name, parameter.label, kind, value];
 }
 
-NSString *TextAuthoringDocument(NSString *guide, TextTemplate *style, NSArray<NSString *> *fonts) {
+NSString *TextAuthoringSchema(NSString *guide, NSArray<NSString *> *fonts) {
   NSMutableString *document = [NSMutableString stringWithString:TextAuthoringPreamble];
   [document appendString:guide];
   [document appendString:@"\n\n## Inputs and helpers\n\n"];
@@ -69,21 +76,17 @@ NSString *TextAuthoringDocument(NSString *guide, TextTemplate *style, NSArray<NS
     for (SSParameter *parameter in [TextLayer layerWithShader:identifier].parameters)
       [document appendFormat:@"%@\n", TextControlLine(parameter)];
   }
-  NSMutableOrderedSet<NSString *> *used = [NSMutableOrderedSet orderedSet];
-  for (TextLayer *layer in style.look.layers)
-    if (layer.shader) [used addObject:layer.shader];
-  if (used.count) {
-    [document appendString:@"\n## Code of the bundled shaders this style uses\n\nFor reference: the style names them, "
-                           @"so do not copy them into sections unless one must change.\n"];
-    for (NSString *identifier in used)
-      [document appendFormat:@"\n### %@\n\n```glsl\n%@\n```\n", identifier, [library sourceForShader:identifier] ?: @""];
+  [document appendString:@"\n## Examples\n\nTwo bundled shaders in full, to show how one is written. Use them by name "
+                         @"rather than copying them.\n"];
+  for (NSString *identifier in TextAuthoringExamples()) {
+    NSString *source = [library sourceForShader:identifier];
+    if (source) [document appendFormat:@"\n### %@\n\n```glsl\n%@\n```\n", identifier, source];
   }
   if (fonts.count) {
     [document appendString:@"\n## Fonts\n\nThese PostScript names are known to be there:"];
     for (NSString *font in fonts) [document appendFormat:@" `%@`", font];
     [document appendString:@".\n"];
   }
-  [document appendFormat:@"\n## The style to change\n\n```\n%@```\n", TextStyleExchangeText(style)];
   return document;
 }
 

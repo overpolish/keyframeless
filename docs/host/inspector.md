@@ -46,9 +46,9 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), FCP's accent and the alignment 
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), with Text's Creator: opened from the Template row, a Play timer animating the preview at 30 frames a second, Apply to Clip and Save as Template writing the clip, and two Undos taking back Animate In and the applied template in turn. Also used throughout the original Keyframeless (`Legacy/KeyframelessKit/KeyframelessKit/Plugin/KKPlugin+CustomViews.m`).
 
-The plug-in's views in such a window read and write `NSPasteboard.generalPasteboard`, the one other apps use, and a text view in one takes Command-C, V, X, A and Z only when it handles them in `performKeyEquivalent:` itself, as the host's menus do not reach it. Text's code editor does both, for its Copy for AI button and for pasting a whole style back.
+The plug-in's views in such a window read and write `NSPasteboard.generalPasteboard`, the one other apps use, and a text view in one takes Command-C, V, X, A and Z only when it handles them in `performKeyEquivalent:` itself, as the host's menus do not reach it. Text's code editor does both, for its Copy Schema and Copy Code buttons and for pasting a whole style back.
 
-Unverified for Text: from Mirage's Copy Schema button and code editor paste (`Legacy/KeyframelessKit/KeyframelessKit/Views/Controls/CodeEditor/KKCodeEditorView+Sections.m` and `KKCodeEditorSubviews.m`), which shipped in Final Cut Pro. Check by pressing Copy for AI in the Creator and pasting into another app, then copying a reply and pressing Command-V in the code editor.
+Unverified for Text: from Mirage's Copy Schema button and code editor paste (`Legacy/KeyframelessKit/KeyframelessKit/Views/Controls/CodeEditor/KKCodeEditorView+Sections.m` and `KKCodeEditorSubviews.m`), which shipped in Final Cut Pro. Check by pressing Copy Schema in the Creator and pasting into another app, then copying a reply and pressing Command-V in the code editor.
 
 ## Changing a slider's range
 
