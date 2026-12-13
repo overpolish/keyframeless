@@ -42,15 +42,24 @@ static BOOL TextRasterizePlane(TextScene *scene, TextGlyphs which, TextWordPick 
 }
 
 // Each word filled with its number, unsmoothed and replacing what is there,
-// so every pixel holds exactly the number of the word drawn last over it.
+// so every pixel holds exactly the number of the word drawn last over it. The
+// outline is stroked too, three quarters of a pixel to either side, so every
+// pixel the smoothed glyphs touch, whose middle lies within 0.71 pixels of
+// the outline, has its word: an edge pixel is part of its word, not between
+// words.
 static BOOL TextRasterizeWords(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *words) {
   CGContextRef context = TextPlaneContext(frame, image, region, words);
   if (!context) return NO;
   CGContextSetShouldAntialias(context, NO);
   CGContextSetBlendMode(context, kCGBlendModeCopy);
+  CGContextSetTextDrawingMode(context, kCGTextFillStroke);
+  CGContextSetLineWidth(context, 1.5 * frame.width / CGRectGetWidth(image));
+  CGContextSetLineJoin(context, kCGLineJoinRound);
   NSUInteger count = scene.layout.words.count;
   for (NSUInteger i = 0; i < count; ++i) {
-    CGContextSetGrayFillColor(context, 1, MIN(i + 1, (NSUInteger)255) / 255.0);
+    CGFloat number = MIN(i + 1, (NSUInteger)255) / 255.0;
+    CGContextSetGrayFillColor(context, 1, number);
+    CGContextSetGrayStrokeColor(context, 1, number);
     [scene drawGlyphsOfWord:i inContext:context];
   }
   CGContextRelease(context);

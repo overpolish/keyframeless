@@ -49,6 +49,18 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
   TextArrangementStaircase,
 };
 
+// How words that move are motion blurred: blended from whole renders at
+// moments across the frame's exposure, which is right for any motion; smeared
+// from one render along the way each word moved, which costs about a frame
+// and suits words that slide, rise or scale but not ones that turn in depth or
+// overlap; or not at all. What a layer moves by itself blurs itself whichever
+// is chosen, except off.
+typedef NS_ENUM(NSInteger, TextMotionBlur) {
+  TextMotionBlurBlend,
+  TextMotionBlurSmear,
+  TextMotionBlurOff,
+};
+
 // How a title looks beyond its font, colour and layout: whether it is set in
 // capitals, its accent and arrangement, how it follows the words being said,
 // the stack of layers drawn for it back
@@ -61,7 +73,8 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
                            step:(CGFloat)step
                           words:(TextWords *)words
                          layers:(NSArray<TextLayer *> *)layers
-                         motion:(TextMotion *)motion NS_DESIGNATED_INITIALIZER;
+                         motion:(TextMotion *)motion
+                     motionBlur:(TextMotionBlur)motionBlur NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 // The face alone, standing still.
 + (instancetype)plain;
@@ -84,6 +97,7 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 // Copies, so the look stays as it was made.
 @property(nonatomic, readonly, copy) NSArray<TextLayer *> *layers;
 @property(nonatomic, readonly) TextMotion *motion;
+@property(nonatomic, readonly) TextMotionBlur motionBlur;
 // The outline the stack's shadows and glows are cast around: the widest
 // outline layer's width, in ems, 0 without one.
 @property(nonatomic, readonly) CGFloat outlineWidth;

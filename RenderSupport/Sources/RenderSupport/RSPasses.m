@@ -111,3 +111,31 @@ BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTex
   [encoder endEncoding];
   return YES;
 }
+
+BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
+                   RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination) {
+  NSUInteger count = motions.length / (2 * sizeof(simd_float4));
+  id<MTLComputePipelineState> smear = count ? [metal computePipelineWithFunction:@"RSSmear"] : nil;
+  id<MTLComputeCommandEncoder> encoder = smear ? [commands computeCommandEncoder] : nil;
+  if (!encoder) return NO;
+  struct {
+    simd_float2 pixel, origin;
+    simd_float4 ownerFrame;
+    uint32_t motions;
+  } settings = {placement.pixel, placement.origin, placement.ownerFrame, (uint32_t)count};
+  encoder.label = @"Smear";
+  [encoder setComputePipelineState:smear];
+  [encoder setTexture:source atIndex:0];
+  [encoder setTexture:owners atIndex:1];
+  [encoder setTexture:destination atIndex:2];
+  [encoder setBytes:&settings length:sizeof settings atIndex:0];
+  id<MTLBuffer> motionBuffer = [metal.device newBufferWithBytes:motions.bytes length:motions.length options:MTLResourceStorageModeShared];
+  if (!motionBuffer) {
+    [encoder endEncoding];
+    return NO;
+  }
+  [encoder setBuffer:motionBuffer offset:0 atIndex:1];
+  RSDispatch(encoder, smear, destination);
+  [encoder endEncoding];
+  return YES;
+}

@@ -53,7 +53,8 @@
                            step:(CGFloat)step
                           words:(TextWords *)words
                          layers:(NSArray<TextLayer *> *)layers
-                         motion:(TextMotion *)motion {
+                         motion:(TextMotion *)motion
+                     motionBlur:(TextMotionBlur)motionBlur {
   if ((self = [super init])) {
     _allCaps = allCaps;
     _accent = accent;
@@ -67,6 +68,7 @@
     }
     _layers = copies;
     _motion = motion;
+    _motionBlur = motionBlur;
   }
   return self;
 }
@@ -78,7 +80,8 @@
                                   step:0
                                  words:[TextWords none]
                                 layers:@[ [TextLayer layerWithShader:@"face"] ]
-                                motion:[TextMotion still]];
+                                motion:[TextMotion still]
+                            motionBlur:TextMotionBlurBlend];
 }
 
 - (instancetype)lookWithLayers:(NSArray<TextLayer *> *)layers {
@@ -88,7 +91,8 @@
                                       step:self.step
                                      words:self.words
                                     layers:layers
-                                    motion:self.motion];
+                                    motion:self.motion
+                                motionBlur:self.motionBlur];
 }
 
 - (instancetype)lookRevealingWords:(BOOL)reveal {
@@ -103,7 +107,8 @@
                                                                     coloured:words.coloured
                                                                       colour:words.colour]
                                     layers:self.layers
-                                    motion:self.motion];
+                                    motion:self.motion
+                                motionBlur:self.motionBlur];
 }
 
 - (CGFloat)outlineWidth {

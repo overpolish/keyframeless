@@ -89,6 +89,7 @@
           }
         ]
       }
-    }
+    },
+    "motionBlur": "smear"
   }
 }

@@ -19,7 +19,7 @@ static NSString *const FullLook =
      " {\"source\": \"// #float max=4 default=2\\nuniform float uMine;\\nvoid mainImage(out vec4 c, in vec2 p) { c = below(p); }\\n\"},"
      " {\"shader\": \"face\"}],"
      " \"accent\": {\"font\": \"Anton-Regular\", \"scale\": 1.8, \"color\": \"#ffd60a\"},"
-     " \"arrangement\": \"staircase\", \"step\": 0.75,"
+     " \"arrangement\": \"staircase\", \"step\": 0.75, \"motionBlur\": \"smear\","
      " \"motion\": {\"in\": {\"whole\": [], \"word\": [{\"property\": \"scale\", \"keyframes\":"
      " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 220, \"value\": 1, \"easing\": \"back-out\", \"overshoot\": 2}]}]}}}";
 
@@ -52,7 +52,7 @@ static void testLooksRoundTrip(void) {
   assert(!layers[4].shader && [layers[4].title isEqualToString:@"Shader"] && Value(layers[4], @"uMine") == 2);
   assert([layers[5].shader isEqualToString:@"face"] && Near(look.outlineWidth, 0.06, 1e-6));
   assert([look.accent.fontName isEqualToString:@"Anton-Regular"] && look.accent.scale == 1.8 && look.accent.coloured);
-  assert(look.arrangement == TextArrangementStaircase && look.step == 0.75);
+  assert(look.arrangement == TextArrangementStaircase && look.step == 0.75 && look.motionBlur == TextMotionBlurSmear);
   TextLook *uncoloured = [TextLook lookWithJSONString:@"{\"accent\": {\"font\": \"X\"}}"];
   assert(uncoloured.accent && !uncoloured.accent.coloured && uncoloured.arrangement == TextArrangementLines);
   assert(![TextLook lookWithJSONString:@"{}"].accent);
@@ -77,6 +77,11 @@ static void testLooksReadLeniently(void) {
   assert(bare.layers.count == 1 && [bare.layers[0].shader isEqualToString:@"face"]);
   assert([[TextLook lookWithJSONString:@"not json"].JSONString isEqualToString:[TextLook plain].JSONString]);
   assert([[TextLook lookWithJSONString:nil].JSONString isEqualToString:[TextLook plain].JSONString]);
+  // An unknown motion blur blends, as a look without one does, and blending
+  // is not written out.
+  assert([TextLook lookWithJSONString:@"{\"motionBlur\": \"wobbly\"}"].motionBlur == TextMotionBlurBlend);
+  assert(![TextLook lookWithJSONString:@"{\"motionBlur\": \"blend\"}"].JSONObject[@"motionBlur"]);
+  assert([TextLook lookWithJSONString:@"{\"motionBlur\": \"off\"}"].motionBlur == TextMotionBlurOff);
 }
 
 // A manifest gives only what differs from the base: one field of an effect

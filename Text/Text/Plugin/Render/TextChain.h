@@ -36,11 +36,12 @@ BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGR
 @class TextInputs;
 
 // The same render encoded into `commands` without committing it, for a
-// caller that runs several in turn on one queue. `fresh` receives inputs
-// drawn anew, which TextInputsKeep may keep once `commands` has completed,
-// and nil when the inputs were kept from before.
+// caller that runs several in turn on one queue or works on the picture
+// further. `inputs` receives the glyph inputs it read, nil without a scene;
+// `fresh` says they were drawn anew, so TextInputsKeep may keep them once
+// `commands` has completed.
 BOOL TextEncodeScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs *_Nullable *_Nonnull fresh,
-                     NSError **error);
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs *_Nullable *_Nonnull inputs,
+                     BOOL *fresh, NSError **error);
 
 NS_ASSUME_NONNULL_END

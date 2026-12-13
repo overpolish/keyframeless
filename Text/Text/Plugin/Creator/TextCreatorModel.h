@@ -49,6 +49,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward;
 @property(nonatomic) TextMotionPhase *inPhase;
 @property(nonatomic) TextMotionPhase *outPhase;
+@property(nonatomic) TextMotionBlur motionBlur;
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number;
 @end
 

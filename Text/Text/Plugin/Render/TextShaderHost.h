@@ -60,8 +60,8 @@ NS_ASSUME_NONNULL_BEGIN
 //   iChannel0, below(p)              what the layers below drew, which a layer's output replaces
 //   textMasks(p)                     coverage of all glyphs, accented ones, the said word and
 //                                    the word before, each at its word's opacity
-//   textWord(p), iWordCount          the index of the word covering p, -1 between words, and
-//                                    how many words there are
+//   textWord(p), iWordCount          the index of the word covering p, its smoothed edge
+//                                    included, -1 between words, and how many words there are
 //   random(p), noise(p)              a hash and smooth value noise, 0 to 1, for effects
 //                                    that vary by word, place or time
 //   textDistance(p), textNearOpacity(p), accentDistance(p)

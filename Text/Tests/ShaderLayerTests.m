@@ -350,6 +350,35 @@ static void testMovingLayersBlur(void) {
   assert(differing(state(glitch, 2, frame), state(glitch, 2, 0)) == 0);
 }
 
+// Smearing one render reaches as far as blending renders across the
+// exposure does, along a word sliding sideways and one rising, so it smears
+// the right way in both directions; off draws the frame sharp.
+static void testSmearsMatchBlends(void) {
+  TextState *(^at)(NSString *, NSString *, double) = ^TextState *(NSString *property, NSString *blur, double exposure) {
+    TextLook *look = [TextLook lookWithJSONObject:@{
+      @"motionBlur" : blur,
+      @"motion" : @{@"in" : @{@"whole" : @[ @{@"property" : property, @"keyframes" : @[ @{@"atMs" : @0, @"value" : @-2}, @{@"atMs" : @400, @"value" : @0} ]} ]}}
+    }];
+    return MakeState(@"Slide", MakeStyle(@"Helvetica Neue", 108), At(Centre), look, (TextTiming){0.2, 3, {YES, YES}, exposure});
+  };
+  const double frame = 1.0 / 30;
+  for (NSString *property in @[ @"offsetX", @"offsetY" ]) {
+    uint8_t *smeared = ExposedCoverage(at(property, @"smear", frame)), *blended = ExposedCoverage(at(property, @"blend", frame));
+    uint8_t *sharp = ExposedCoverage(at(property, @"smear", 0));
+    Ink smear = InkBounds(smeared, 1920, 1080), blend = InkBounds(blended, 1920, 1080), crisp = InkBounds(sharp, 1920, 1080);
+    assert(labs((long)smear.left - (long)blend.left) <= 3 && labs((long)smear.right - (long)blend.right) <= 3);
+    assert(labs((long)smear.lowRow - (long)blend.lowRow) <= 3 && labs((long)smear.highRow - (long)blend.highRow) <= 3);
+    assert(Partial(smeared) > 2 * Partial(sharp) && memcmp(&smear, &crisp, sizeof smear) != 0);
+    free(smeared);
+    free(blended);
+    free(sharp);
+  }
+  uint8_t *off = ExposedCoverage(at(@"offsetX", @"off", frame)), *sharp = ExposedCoverage(at(@"offsetX", @"off", 0));
+  assert(memcmp(off, sharp, 1920 * 1080) == 0);
+  free(off);
+  free(sharp);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -367,6 +396,7 @@ int main(void) {
     testOutlinesFadeWithTheirWord();
     testMovingTextBlurs();
     testMovingLayersBlur();
+    testSmearsMatchBlends();
     puts("ShaderLayerTests passed");
   }
   return 0;

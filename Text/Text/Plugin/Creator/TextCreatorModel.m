@@ -35,6 +35,7 @@
     for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
     _inPhase = look.motion.in;
     _outPhase = look.motion.out;
+    _motionBlur = look.motionBlur;
   }
   return self;
 }
@@ -54,7 +55,8 @@
                                                                               coloured:self.saidColoured
                                                                                 colour:self.saidColour]
                                               layers:self.layers
-                                              motion:[[TextMotion alloc] initWithIn:self.inPhase out:self.outPhase]];
+                                              motion:[[TextMotion alloc] initWithIn:self.inPhase out:self.outPhase]
+                                          motionBlur:self.motionBlur];
   return [[TextTemplate alloc] initWithIdentifier:identifier
                                            number:number
                                              name:self.name.length ? self.name : @"Untitled"

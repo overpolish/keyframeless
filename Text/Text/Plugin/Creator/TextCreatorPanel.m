@@ -213,6 +213,17 @@ static TextColour TextColourOf(NSColor *color) {
     };
     [self add:row];
   }
+  // Indexed by TextMotionBlur.
+  NSArray<NSString *> *blurs = @[ @"Blend", @"Smear", @"Off" ];
+  ICPopUpRow *blur = [[ICPopUpRow alloc] initWithLabel:@"Motion Blur" items:blurs];
+  blur.selection = blurs[_model.motionBlur];
+  blur.onChange = ^(NSString *selection) {
+    NSUInteger index = [blurs indexOfObject:selection];
+    if (index == NSNotFound) return;
+    model.motionBlur = (TextMotionBlur)index;
+    [weakSelf changed];
+  };
+  [self add:blur];
 }
 
 @end

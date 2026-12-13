@@ -31,6 +31,10 @@ NSArray<NSString *> *TextArrangementNames(void) {
   return @[ @"lines", @"stack", @"staircase" ];
 }
 
+NSArray<NSString *> *TextMotionBlurNames(void) {
+  return @[ @"blend", @"smear", @"off" ];
+}
+
 static TextAccent *TextAccentFromJSON(id object) {
   if (![object isKindOfClass:NSDictionary.class]) return nil;
   NSString *font = [object[@"font"] isKindOfClass:NSString.class] ? object[@"font"] : @"InstrumentSerif-Italic";
@@ -70,13 +74,15 @@ static TextWords *TextWordsFromJSON(id object) {
   BOOL allCaps = [json[@"allCaps"] isKindOfClass:NSNumber.class] && [json[@"allCaps"] boolValue];
   NSUInteger arrangement = [TextArrangementNames() indexOfObject:json[@"arrangement"] ?: @"lines"];
   id step = json[@"step"];
+  NSUInteger blur = [TextMotionBlurNames() indexOfObject:json[@"motionBlur"] ?: @"blend"];
   return [[self alloc] initWithAllCaps:allCaps
                                 accent:TextAccentFromJSON(json[@"accent"])
                            arrangement:arrangement == NSNotFound ? TextArrangementLines : (TextArrangement)arrangement
                                   step:[step isKindOfClass:NSNumber.class] ? MIN(MAX([step doubleValue], 0), 4) : 1
                                  words:TextWordsFromJSON(json[@"words"])
                                 layers:layers
-                                motion:[TextMotion motionWithJSONObject:json[@"motion"]]];
+                                motion:[TextMotion motionWithJSONObject:json[@"motion"]]
+                            motionBlur:blur == NSNotFound ? TextMotionBlurBlend : (TextMotionBlur)blur];
 }
 
 + (instancetype)lookWithJSONString:(NSString *)string {
@@ -101,6 +107,7 @@ static TextWords *TextWordsFromJSON(id object) {
     if (accent.coloured) accentJSON[@"color"] = TextHexFromColour(accent.colour);
     json[@"accent"] = accentJSON;
   }
+  if (self.motionBlur != TextMotionBlurBlend) json[@"motionBlur"] = TextMotionBlurNames()[self.motionBlur];
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) {
     NSMutableDictionary *wordsJSON = [@{@"reveal" : @(words.reveal), @"visible" : @(words.visible)} mutableCopy];

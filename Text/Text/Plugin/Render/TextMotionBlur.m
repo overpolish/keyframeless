@@ -6,6 +6,7 @@
 #import "TextMotionBlur.h"
 
 #import "TextChain.h"
+#import "TextInputs.h"
 
 const NSUInteger TextExposureSamplesFewest = 8, TextExposureSamplesMost = 48;
 
@@ -17,15 +18,16 @@ static const CGFloat TextExposureSpacing = 0.75;
 // How many samples may wait on the GPU at once.
 static const long TextExposureSamplesAhead = 3;
 
-NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels) {
+// How far any word's corner moved between the two scenes, in frame pixels: a
+// word's corners are as far from its middle as anything it draws, so that is
+// how far the furthest part of the text smears.
+static CGFloat TextWordTravel(TextScene *opened, TextScene *closed) {
   NSArray<TextWord *> *words = closed.layout.words;
   if (opened.layout.words.count != words.count) return 0;
   CGFloat travel = 0;
   for (NSUInteger i = 0; i < words.count; ++i) {
     CGAffineTransform from = CGAffineTransformConcat([opened transformOfWord:i], opened.wholeTransform);
     CGAffineTransform to = CGAffineTransformConcat([closed transformOfWord:i], closed.wholeTransform);
-    // A word's corners are as far from its middle as anything it draws, so
-    // the furthest a corner went is how far the word smears.
     CGRect box = words[i].bounds;
     CGPoint corners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)},
                           {CGRectGetMaxX(box), CGRectGetMinY(box)},
@@ -33,9 +35,14 @@ NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pix
                           {CGRectGetMaxX(box), CGRectGetMaxY(box)}};
     for (int c = 0; c < 4; ++c) {
       CGPoint a = CGPointApplyAffineTransform(corners[c], from), b = CGPointApplyAffineTransform(corners[c], to);
-      travel = MAX(travel, hypot(b.x - a.x, b.y - a.y) * pixels);
+      travel = MAX(travel, hypot(b.x - a.x, b.y - a.y));
     }
   }
+  return travel;
+}
+
+NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels) {
+  CGFloat travel = TextWordTravel(opened, closed) * pixels;
   if (travel < TextExposureStill) return 0;
   CGFloat count = ceil(travel / TextExposureSpacing) + 1;
   return (NSUInteger)MIN(MAX(count, TextExposureSamplesFewest), TextExposureSamplesMost);
@@ -45,16 +52,10 @@ static NSError *TextExposureError(NSString *description) {
   return [NSError errorWithDomain:@"com.keyframeless.Text" code:2 userInfo:@{NSLocalizedDescriptionKey : description}];
 }
 
-BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
-                       NSError **error) {
+// Every sample a whole render of the layers at its moment, averaged.
+static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens, NSUInteger samples, CGSize frame,
+                              CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output, NSError **error) {
   TextTiming timing = state.timing;
-  TextScene *closed = [TextScene sceneWithState:state frame:frame];
-  double opens = MAX(timing.elapsed - timing.exposure, 0);
-  BOOL exposed = closed && timing.exposure > 0 && timing.duration > 0 && opens < timing.elapsed;
-  TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
-  NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
-  if (!samples || metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
-    return TextRenderScene(closed, frame, image, tile, metal, output, error);
   // One queue runs the samples in the order they are committed, so none waits
   // for the one before: the next sample's glyphs are drawn while the GPU
   // works through the earlier ones. The sum is held for `finish`, committed
@@ -87,7 +88,8 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
     // A sample's inputs are drawn for one moment of moving words, so they are
     // not kept for later frames.
     TextInputs *drawn = nil;
-    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, &drawn, error) ||
+    BOOL fresh = NO;
+    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, &drawn, &fresh, error) ||
         !RSEncodeAccumulate(metal, commands, sample, sum, 1.0f / samples, index == 0)) {
       if (error && !*error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
       [commands commit];
@@ -107,4 +109,80 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
     return NO;
   }
   return YES;
+}
+
+// One render smeared along the way each word went: every pixel follows the
+// word nearest it, so what a layer draws around a word moves with it, and
+// pixels beyond reach of any word follow the whole text.
+static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame, CGRect image, CGRect tile,
+                              RSMetal *metal, id<MTLTexture> output, NSError **error) {
+  id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
+  id<MTLTexture> picture = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
+  id<MTLTexture> smeared = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
+  if (!commands || !picture || !smeared) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  commands.label = @"Text Smear";
+  TextInputs *inputs = nil;
+  BOOL fresh = NO;
+  if (!TextEncodeScene(closed, frame, image, tile, metal, commands, picture, &inputs, &fresh, error)) {
+    [commands commit];
+    return NO;
+  }
+  // Which word each pixel follows: the word under the nearest glyph pixel,
+  // found across the inputs, which reach as far as the layers draw around the
+  // glyphs; a pixel past a nearer reach would stop smearing where a word's
+  // outline or glow trails behind it.
+  float reach = (float)MIN(MAX(inputs.shape.width, inputs.shape.height), 1024);
+  id<MTLTexture> owners = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:inputs.shape.width height:inputs.shape.height forCommands:commands];
+  // Motion 0 is the whole text's; motion k is word k - 1's, as the words input
+  // numbers them. Each maps where a point is now to where it was as the
+  // shutter opened.
+  NSUInteger count = closed.layout.words.count;
+  NSMutableData *motions = [NSMutableData dataWithLength:(count + 1) * 2 * sizeof(simd_float4)];
+  simd_float4 *motion = motions.mutableBytes;
+  for (NSUInteger k = 0; k <= count; ++k) {
+    CGAffineTransform now = k ? CGAffineTransformConcat([closed transformOfWord:k - 1], closed.wholeTransform) : closed.wholeTransform;
+    CGAffineTransform then = k ? CGAffineTransformConcat([opened transformOfWord:k - 1], opened.wholeTransform) : opened.wholeTransform;
+    CGAffineTransform back = CGAffineTransformConcat(CGAffineTransformInvert(now), then);
+    motion[2 * k] = (simd_float4){(float)back.a, (float)back.b, (float)back.c, (float)back.d};
+    motion[2 * k + 1] = (simd_float4){(float)back.tx, (float)back.ty, 0, 0};
+  }
+  CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  RSSmearPlacement placement = {{(float)(1 / scaleX), (float)(1 / scaleY)},
+                                {(float)((CGRectGetMinX(tile) - CGRectGetMinX(image)) / scaleX),
+                                 (float)((CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY)},
+                                {(float)CGRectGetMinX(inputs.frame), (float)CGRectGetMinY(inputs.frame),
+                                 (float)CGRectGetWidth(inputs.frame), (float)CGRectGetHeight(inputs.frame)}};
+  if (!owners || !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.words, (simd_uint2){0, 0}, reach, owners) ||
+      !RSEncodeSmear(metal, commands, picture, owners, placement, motions, smeared) ||
+      !RSEncodeCopy(metal, commands, smeared, output, (simd_uint2){0, 0})) {
+    if (error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
+    [commands commit];
+    return NO;
+  }
+  [commands commit];
+  [commands waitUntilCompleted];
+  if (commands.status != MTLCommandBufferStatusCompleted) {
+    if (error) *error = TextExposureError(@"The GPU could not draw the text.");
+    return NO;
+  }
+  if (fresh) TextInputsKeep(inputs);
+  return YES;
+}
+
+BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
+                       NSError **error) {
+  TextTiming timing = state.timing;
+  TextMotionBlur blur = state.look.motionBlur;
+  // Off leaves even the layers that blur themselves sharp.
+  if (blur == TextMotionBlurOff && timing.exposure > 0) state = [state stateAtElapsed:timing.elapsed];
+  TextScene *closed = [TextScene sceneWithState:state frame:frame];
+  double opens = MAX(timing.elapsed - timing.exposure, 0);
+  BOOL exposed = blur != TextMotionBlurOff && closed && timing.exposure > 0 && timing.duration > 0 && opens < timing.elapsed;
+  TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
+  NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
+  if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  if (blur == TextMotionBlurSmear) return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, error);
+  if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
+    return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  return TextRenderBlended(state, closed, opens, samples, frame, image, tile, metal, output, error);
 }

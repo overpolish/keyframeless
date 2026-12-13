@@ -58,6 +58,7 @@
         ],
         "word": []
       }
-    }
+    },
+    "motionBlur": "smear"
   }
 }

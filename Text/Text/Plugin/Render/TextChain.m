@@ -79,8 +79,10 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
 }
 
 BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs **fresh, NSError **error) {
-  *fresh = nil;
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs **used, BOOL *fresh,
+                     NSError **error) {
+  *used = nil;
+  *fresh = NO;
   if (frame.width <= 0 || frame.height <= 0) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;
@@ -167,7 +169,8 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     if (error) *error = TextChainError(@"The GPU could not draw into the output.");
     return NO;
   }
-  if (drawn) *fresh = inputs;
+  *used = inputs;
+  *fresh = drawn;
   TextInputsNoteRender(metal);
   return YES;
 }
@@ -180,14 +183,15 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     return NO;
   }
   commands.label = @"Text Render";
-  TextInputs *fresh = nil;
-  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, &fresh, error)) return NO;
+  TextInputs *inputs = nil;
+  BOOL fresh = NO;
+  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, &inputs, &fresh, error)) return NO;
   [commands commit];
   [commands waitUntilCompleted];
   if (commands.status != MTLCommandBufferStatusCompleted) {
     if (error) *error = TextChainError(@"The GPU could not draw the text.");
     return NO;
   }
-  if (fresh) TextInputsKeep(fresh);
+  if (fresh) TextInputsKeep(inputs);
   return YES;
 }

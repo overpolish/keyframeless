@@ -24,16 +24,19 @@ NS_ASSUME_NONNULL_BEGIN
 NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels);
 extern const NSUInteger TextExposureSamplesFewest, TextExposureSamplesMost;
 
-// Renders `state` as TextRenderScene does, with motion blur: a frame whose
-// text moves while its shutter is open (TextTiming's exposure, the time
-// since the frame before) is drawn at every sample across the exposure, each
-// a whole render of the layers at that moment, and the samples averaged, so
-// the text smears along the path it took and anything a layer animates
-// smears with it. What a layer moves by itself, such as a mark sliding to the
-// said word, a label's tail drawing out or the pen writing, it blurs within
-// its own pass from the exposure it is given (iExposure in TextShaderHost.h),
-// so that never needs the frame drawn again. A frame where nothing moves, a still, or a GPU
-// that cannot average renders draws once, sharp.
+// Renders `state` as TextRenderScene does, with motion blur as its look asks
+// (TextMotionBlur in TextLook.h), for a frame whose words move while its
+// shutter is open (TextTiming's exposure, the time since the frame before).
+// Blend draws the frame at every sample across the exposure, each a whole
+// render of the layers at that moment, and averages them, so the text smears
+// along the path it took and anything a layer animates smears with it. Smear
+// draws it once and smears each pixel along the way the word nearest it went
+// (RSEncodeSmear), whole-text motion beyond reach of any word. What a layer
+// moves by itself, such as a mark sliding to the said word, a label's tail
+// drawing out or the pen writing, it blurs within its own pass from the
+// exposure it is given (iExposure in TextShaderHost.h), so that never needs
+// the frame drawn again; off leaves that sharp too. A frame where no word
+// moves, a still, or a GPU that cannot average renders for blend draws once.
 BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
                        NSError **error);
 

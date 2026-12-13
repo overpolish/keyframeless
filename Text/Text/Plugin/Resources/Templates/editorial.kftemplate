@@ -60,6 +60,7 @@
         ],
         "word": []
       }
-    }
+    },
+    "motionBlur": "smear"
   }
 }

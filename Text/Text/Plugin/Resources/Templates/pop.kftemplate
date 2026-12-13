@@ -71,6 +71,7 @@
         ],
         "word": []
       }
-    }
+    },
+    "motionBlur": "smear"
   }
 }

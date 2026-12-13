@@ -130,3 +130,53 @@ kernel void RSAccumulate(texture2d<float, access::read> source [[texture(0)]],
   float4 added = source.read(at) * settings.x;
   sum.write(settings.y > 0.5 ? added : sum.read(at) + added, at);
 }
+
+struct RSSmearSettings {
+  float2 pixel;
+  float2 origin;
+  float4 ownerFrame;
+  uint motions;
+};
+
+// The motion `owners` names for `place`, 0 outside it or past the motions.
+static uint RSSmearOwner(texture2d<float> owners, sampler nearest, float2 place, constant RSSmearSettings &settings) {
+  float2 uv = (place - settings.ownerFrame.xy) / settings.ownerFrame.zw;
+  uint owner = 0;
+  if (all(uv >= 0.0) && all(uv <= 1.0)) owner = uint(owners.sample(nearest, uv).g * 255.0 + 0.5);
+  return owner < settings.motions ? owner : 0;
+}
+
+// Averages `source` along how its content moved: each pixel follows the motion
+// `owners` names in green, as (index) / 255 where its place falls in
+// `ownerFrame`, else motion 0. Motions are two float4 each, an affine map
+// (a, b, c, d) and (tx, ty) from where content is at the end to where it was
+// at the start, in the space `pixel` and `origin` place pixels in. A pixel
+// that content crossed takes it for the share of the time it was there, so
+// the average runs from the pixel towards where its content ended up, taking
+// only what the same motion owns: content moving another way is not what
+// passed over it.
+kernel void RSSmear(texture2d<float> source [[texture(0)]],
+                    texture2d<float> owners [[texture(1)]],
+                    texture2d<float, access::write> destination [[texture(2)]],
+                    constant RSSmearSettings &settings [[buffer(0)]],
+                    constant float4 *motions [[buffer(1)]],
+                    uint2 at [[thread_position_in_grid]]) {
+  if (at.x >= destination.get_width() || at.y >= destination.get_height()) return;
+  constexpr sampler nearest(coord::normalized, filter::nearest, address::clamp_to_edge);
+  constexpr sampler linear(coord::normalized, filter::linear, address::clamp_to_zero);
+  float2 place = (float2(at) + 0.5) * settings.pixel + settings.origin;
+  uint owner = RSSmearOwner(owners, nearest, place, settings);
+  float4 map = motions[2 * owner], shift = motions[2 * owner + 1];
+  float2 start = float2(map.x * place.x + map.z * place.y + shift.x, map.y * place.x + map.w * place.y + shift.y);
+  float2 travel = (place - start) / settings.pixel;
+  uint steps = uint(clamp(ceil(length(travel)) + 1.0, 1.0, 256.0));
+  float2 size = float2(source.get_width(), source.get_height());
+  float4 sum = 0.0;
+  for (uint k = 0; k < steps; ++k) {
+    float along = steps > 1 ? (float(k) + 0.5) / float(steps) : 0.0;
+    float2 there = float2(at) + 0.5 + along * travel;
+    if (k == 0 || RSSmearOwner(owners, nearest, there * settings.pixel + settings.origin, settings) == owner)
+      sum += source.sample(linear, there / size);
+  }
+  destination.write(sum / float(steps), at);
+}

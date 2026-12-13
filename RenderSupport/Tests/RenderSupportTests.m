@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The package's passes on the GPU: distance fields measured from coverage,
-// copies into any output format, pictures averaged, and pipelines built once.
+// copies into any output format, pictures averaged and smeared along their
+// owners' motion, and pipelines built once.
 #import "RenderSupport.h"
 
 #import <assert.h>
@@ -207,6 +208,38 @@ static void testAccumulatedPicturesAverage(RSMetal *metal) {
   assert(Near(averaged[0][0][0], 0.5, 2e-3) && Near(averaged[23][31][3], 0.5, 2e-3));
 }
 
+// A smear averages each pixel along its owner's motion: content that moved
+// eight pixels right leaves a trail it covered for a share of the time, while
+// pixels whose owner held still copy through, and a trail takes nothing from
+// content another motion owns.
+static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
+  id<MTLTexture> source = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  id<MTLTexture> owners = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  id<MTLTexture> smeared = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderWrite);
+  float pictures[Height][Width][4] = {{{0}}}, owned[Height][Width][4] = {{{0}}};
+  for (NSUInteger y = 0; y < Height; ++y) {
+    for (NSUInteger x = 0; x < Width; ++x)
+      if ((x >= 16 && x < 20) || (x >= 28 && x < 31))
+        for (int c = 0; c < 4; ++c) pictures[y][x][c] = 1;
+    for (NSUInteger x = 26; x < Width; ++x) owned[y][x][1] = 1.0f / 255;
+  }
+  [source replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:pictures bytesPerRow:Width * 16];
+  [owners replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:owned bytesPerRow:Width * 16];
+  // Motion 0 came eight pixels from the left; motion 1 held still.
+  const simd_float4 motions[4] = {{1, 0, 0, 1}, {-8, 0, 0, 0}, {1, 0, 0, 1}, {0, 0, 0, 0}};
+  RSSmearPlacement placement = {{1, 1}, {0, 0}, {0, 0, Width, Height}};
+  NSData *motionData = [NSData dataWithBytes:motions length:sizeof motions];
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeSmear(metal, commands, source, owners, placement, motionData, smeared);
+  });
+  float out[Height][Width][4];
+  [smeared getBytes:out bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  // The moving column at 16 to 20 trails back to 8; the still one at 28 to 31
+  // copies through, and the trail just before it takes none of it.
+  assert(out[5][11][3] > 0.2f && out[5][11][3] < 0.45f && Near(out[5][4][3], 0, 1e-4));
+  assert(Near(out[5][29][3], 1, 1e-4) && Near(out[5][24][3], 0, 1e-4));
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -224,6 +257,7 @@ int main(int argc, const char *argv[]) {
     testScratchTexturesAreReused(metal);
     testPipelinesAreBuiltOnce(metal);
     testAccumulatedPicturesAverage(metal);
+    testSmearsFollowTheirOwnersMotion(metal);
   }
   puts("RenderSupportTests passed");
   return 0;

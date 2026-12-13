@@ -47,4 +47,26 @@ BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
                         float weight, BOOL first);
 
+// Where a picture's pixels sit for RSEncodeSmear: pixel (x, y) covers the
+// place (x + 0.5, y + 0.5) * pixel + origin, and the owners texture spans
+// `ownerFrame` (x, y, width, height) of the same space.
+typedef struct {
+  simd_float2 pixel, origin;
+  simd_float4 ownerFrame;
+} RSSmearPlacement;
+
+// Encodes `source` smeared into `destination`, the same size, along how its
+// content moved while a shutter was open: one picture's worth of motion blur
+// for content that moved rigidly. Each pixel follows one of `motions`, the one
+// `owners` names in green as index / 255 where the pixel falls inside it, or
+// motion 0; a motion is two simd_float4, (a, b, c, d) and (tx, ty, 0, 0),
+// the affine map from where content is at the end to where it was at the
+// start. Each pixel averages the source along the way from it to where its
+// content ended up, so content leaves a trail it covered for part of the time,
+// in steps under a pixel apart, up to 256, as samples further apart would
+// catch thin lines such as outlines only now and then. Overlapping or turning content smears only what the one
+// picture shows of it.
+BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
+                   RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination);
+
 NS_ASSUME_NONNULL_END

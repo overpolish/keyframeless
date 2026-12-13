@@ -23,10 +23,12 @@ NS_ASSUME_NONNULL_BEGIN
 //      {"kind": "face"}],
 //    "accent": {"font": "InstrumentSerif-Italic", "scale": 1.3, "color": "#ffd60a"},
 //    "arrangement": "lines" | "stack" | "staircase", "step": 1,
-//    "motion": {"in": PHASE, "out": PHASE}}
+//    "motion": {"in": PHASE, "out": PHASE},
+//    "motionBlur": "blend" | "smear" | "off"}
 //
 // A look without "layers" has the face alone; one without "accent" sets no
-// words apart; an accent without "color" takes the clip's Color.
+// words apart; an accent without "color" takes the clip's Color; one without
+// "motionBlur" blends, which is right for any motion.
 //
 // PHASE is {"whole": [TRACK], "word": [TRACK]}, and TRACK is
 // {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate" | "rotateX" | "rotateY",
@@ -39,6 +41,8 @@ NSString *TextHexFromColour(TextColour colour);
 
 // The arrangements' names in JSON and the Creator, indexed by arrangement.
 NSArray<NSString *> *TextArrangementNames(void);
+// The motion blurs' names in JSON, indexed by TextMotionBlur.
+NSArray<NSString *> *TextMotionBlurNames(void);
 
 @interface TextLook (JSON)
 + (instancetype)lookWithJSONObject:(nullable id)object;
