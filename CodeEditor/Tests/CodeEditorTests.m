@@ -2,7 +2,7 @@
 // The editor as someone typing meets it: colours that tell code apart, a
 // completion list that follows the word and inserts the pick, indentation
 // that keeps its place, edits reported once typing pauses, and the host's
-// error on its line.
+// error on its line, and copying for and pasting from the host.
 #import <assert.h>
 
 #import "CodeEditor.h"
@@ -148,6 +148,44 @@ static void testTabsPickSections(void) {
   assert(editor.selectedTab == 1);
 }
 
+static NSEvent *Command(NSString *key) {
+  return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0
+                      windowNumber:0 context:nil characters:key charactersIgnoringModifiers:key isARepeat:NO keyCode:0];
+}
+
+// The copy button puts the host's text on the pasteboard; a paste goes to the
+// host first, which can take it whole, and is typed in when it does not; and
+// Command-V and Command-C work as key equivalents.
+static void testCopyAndPaste(void) {
+  CEEditorView *editor = Editor();
+  NSPasteboard *pasteboard = [NSPasteboard pasteboardWithUniqueName];
+  editor.pasteboard = pasteboard;
+  assert(editor.exportButton.hidden);
+  editor.exportTitle = @"Copy for AI";
+  editor.exportText = ^NSString * { return @"the reference"; };
+  assert(!editor.exportButton.hidden);
+  [editor.exportButton performClick:nil];
+  assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the reference"]);
+  __block NSString *offered = nil;
+  editor.onPaste = ^BOOL(NSString *text) {
+    offered = text;
+    return [text hasPrefix:@"// #whole"];
+  };
+  editor.text = @"";
+  [pasteboard clearContents];
+  [pasteboard setString:@"// #whole document" forType:NSPasteboardTypeString];
+  [editor.textView paste:nil];
+  assert([offered isEqualToString:@"// #whole document"] && editor.text.length == 0);
+  [pasteboard clearContents];
+  [pasteboard setString:@"float x;" forType:NSPasteboardTypeString];
+  assert([editor.textView performKeyEquivalent:Command(@"v")]);
+  assert([editor.text isEqualToString:@"float x;"]);
+  [editor.textView setSelectedRange:NSMakeRange(0, 5)];
+  assert([editor.textView performKeyEquivalent:Command(@"c")]);
+  assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"float"]);
+  [pasteboard releaseGlobally];
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -157,6 +195,7 @@ int main(void) {
     testIndentKeepsItsPlace();
     testEditsAndErrors();
     testTabsPickSections();
+    testCopyAndPaste();
     puts("CodeEditorTests passed");
   }
   return 0;

@@ -5,8 +5,10 @@
 
 #import "TextCreatorView_Private.h"
 
+#import "TextAuthoringGuide.h"
 #import "TextShaderHost.h"
 #import "TextShaderVocabulary.h"
+#import "TextStyleExchange.h"
 
 @implementation TextCreatorView (Code)
 
@@ -21,6 +23,13 @@
   };
   _editor.onSelectTab = ^(NSUInteger index) {
     [weakSelf pickTab:index];
+  };
+  _editor.exportTitle = @"Copy for AI";
+  _editor.exportText = ^NSString * {
+    return [weakSelf authoringDocument];
+  };
+  _editor.onPaste = ^BOOL(NSString *text) {
+    return [weakSelf pasteStyle:text];
   };
   [self addSubview:_editor];
   _declared = @[];
@@ -74,6 +83,43 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   _declared = layer ? TextDeclaredNames(layer) : @[];
   _editor.text = layer.source ?: @"";
   [self checkCode:_editor.text];
+}
+
+// The style being made, as a template that goes no further than the clipboard.
+- (TextTemplate *)currentTemplate {
+  return [_model templateWithIdentifier:@"creator" number:1];
+}
+
+// Nil without the guide, so the button copies nothing rather than a preamble
+// promising a reference that is not there.
+- (nullable NSString *)authoringDocument {
+  NSString *guide = TextAuthoringGuideText();
+  if (!guide) return nil;
+  NSMutableOrderedSet<NSString *> *fonts = [NSMutableOrderedSet orderedSet];
+  for (TextTemplate *textTemplate in [TextTemplateLibrary shared].templates) {
+    [fonts addObject:textTemplate.fontName];
+    if (textTemplate.look.accent) [fonts addObject:textTemplate.look.accent.fontName];
+  }
+  return TextAuthoringDocument(guide, [self currentTemplate], fonts.array);
+}
+
+// A whole style in the exchange format takes the place of the one being made;
+// anything else pastes into the code.
+- (BOOL)pasteStyle:(NSString *)text {
+  NSString *problem = nil;
+  TextTemplate *pasted = TextStyleFromExchange(text, [self currentTemplate], &problem);
+  if (!pasted && !problem) return NO;
+  if (!pasted) {
+    [self showStatus:problem];
+    return YES;
+  }
+  [_model takeStyleOf:pasted];
+  _editing = nil;
+  [_panel reload];
+  [self refreshCodeTabs];
+  [self refreshPreview];
+  [self showStatus:@"Pasted a style. Apply to Clip or Save as Template to keep it."];
+  return YES;
 }
 
 // The first problem, from the directives or the compiler, on its line.

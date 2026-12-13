@@ -10,34 +10,39 @@
 - (instancetype)initWithTemplate:(TextTemplate *)textTemplate {
   if ((self = [super init])) {
     _name = [textTemplate.name copy];
-    _fontName = [textTemplate.fontName copy];
-    _textColour = textTemplate.textColour;
-    _alignment = textTemplate.alignment;
-    _anchor = textTemplate.anchor;
-    _lineSpacing = textTemplate.lineSpacing;
-    _tracking = textTemplate.tracking;
-    TextLook *look = textTemplate.look;
-    _allCaps = look.allCaps;
-    TextAccent *accent = look.accent;
-    _accentOn = accent != nil;
-    _accentFontName = [accent.fontName ?: @"InstrumentSerif-Italic" copy];
-    _accentScale = accent ? accent.scale : 1.2;
-    _accentColoured = accent.coloured;
-    _accentColour = accent ? accent.colour : (TextColour){1, 0.84, 0.04, 1};
-    _arrangement = look.arrangement;
-    _step = look.step > 0 ? look.step : 1;
-    TextWords *words = look.words;
-    _revealWords = words.reveal;
-    _visibleWords = words.visible;
-    _saidColoured = words.coloured;
-    _saidColour = words.coloured ? words.colour : (TextColour){1, 0.839, 0.039, 1};
     _layers = [NSMutableArray array];
-    for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
-    _inPhase = look.motion.in;
-    _outPhase = look.motion.out;
-    _motionBlur = look.motionBlur;
+    [self takeStyleOf:textTemplate];
   }
   return self;
+}
+
+- (void)takeStyleOf:(TextTemplate *)textTemplate {
+  _fontName = [textTemplate.fontName copy];
+  _textColour = textTemplate.textColour;
+  _alignment = textTemplate.alignment;
+  _anchor = textTemplate.anchor;
+  _lineSpacing = textTemplate.lineSpacing;
+  _tracking = textTemplate.tracking;
+  TextLook *look = textTemplate.look;
+  _allCaps = look.allCaps;
+  TextAccent *accent = look.accent;
+  _accentOn = accent != nil;
+  _accentFontName = [accent.fontName ?: @"InstrumentSerif-Italic" copy];
+  _accentScale = accent ? accent.scale : 1.2;
+  _accentColoured = accent.coloured;
+  _accentColour = accent ? accent.colour : (TextColour){1, 0.84, 0.04, 1};
+  _arrangement = look.arrangement;
+  _step = look.step > 0 ? look.step : 1;
+  TextWords *words = look.words;
+  _revealWords = words.reveal;
+  _visibleWords = words.visible;
+  _saidColoured = words.coloured;
+  _saidColour = words.coloured ? words.colour : (TextColour){1, 0.839, 0.039, 1};
+  [_layers removeAllObjects];
+  for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
+  _inPhase = look.motion.in;
+  _outPhase = look.motion.out;
+  _motionBlur = look.motionBlur;
 }
 
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number {

@@ -6,34 +6,14 @@
 // The editor's set-up, theme and debounce follow Legacy's KKCodeEditorView,
 // trimmed to one section of GLSL.
 
-#import "CEEditorView.h"
+#import "CEEditorView_Private.h"
 
-#import "CECompletionListView.h"
-#import "CEGrammar.h"
-#import "CEGutterView.h"
-#import "CETabBar.h"
-#import "CETextView.h"
 #import "CETheme.h"
 
 static const CGFloat CEGutterWidth = 36, CEErrorHeight = 24, CETabHeight = 28;
 static const NSTimeInterval CEPause = 0.4;
-static const NSUInteger CECompletionLimit = 8;
 
-@interface CEEditorView () <NSTextViewDelegate, NSTextStorageDelegate>
-@end
-
-@implementation CEEditorView {
-  CETextView *_text;
-  NSScrollView *_scroll;
-  CEGutterView *_gutter;
-  NSView *_errorBar;
-  NSTextField *_errorLabel;
-  CECompletionListView *_list;
-  CETabBar *_tabs;
-  CEGrammar *_grammar;
-  NSTimer *_pause;
-  NSRange _word;
-}
+@implementation CEEditorView
 
 - (instancetype)initWithFrame:(NSRect)frame {
   if (!(self = [super initWithFrame:frame])) return nil;
@@ -106,6 +86,12 @@ static const NSUInteger CECompletionLimit = 8;
   };
   [self addSubview:_tabs];
   _tabTitles = @[];
+  _export = [NSButton buttonWithTitle:@"" target:self action:@selector(exportClicked:)];
+  _export.bezelStyle = NSBezelStyleAccessoryBarAction;
+  _export.controlSize = NSControlSizeSmall;
+  _export.font = [NSFont systemFontOfSize:11];
+  _export.hidden = YES;
+  [self addSubview:_export];
 
   _list = [[CECompletionListView alloc] initWithFrame:NSZeroRect];
   _list.hidden = YES;
@@ -128,10 +114,14 @@ static const NSUInteger CECompletionLimit = 8;
 }
 
 - (void)layOut {
+  _tabs.hidden = !_tabTitles.count && !_exportTitle.length;
   CGFloat error = _errorBar.hidden ? 0 : CEErrorHeight, tabs = _tabs.hidden ? 0 : CETabHeight;
   NSRect bounds = self.bounds;
   CGFloat text = MAX(NSHeight(bounds) - error - tabs, 0);
   _tabs.frame = NSMakeRect(0, NSHeight(bounds) - tabs, NSWidth(bounds), tabs);
+  [_export sizeToFit];
+  _export.frame = NSMakeRect(NSWidth(bounds) - NSWidth(_export.frame) - 6, NSHeight(bounds) - tabs + (tabs - NSHeight(_export.frame)) / 2,
+                           NSWidth(_export.frame), NSHeight(_export.frame));
   _errorBar.frame = NSMakeRect(0, 0, NSWidth(bounds), error);
   _errorLabel.frame = NSMakeRect(8, 4, MAX(NSWidth(bounds) - 16, 0), 16);
   _gutter.frame = NSMakeRect(0, error, CEGutterWidth, text);
@@ -143,10 +133,49 @@ static const NSUInteger CECompletionLimit = 8;
   _gutter.needsDisplay = YES;
 }
 
+- (NSButton *)exportButton {
+  return _export;
+}
+
+- (void)setExportTitle:(NSString *)exportTitle {
+  _exportTitle = [exportTitle copy];
+  _export.title = _exportTitle ?: @"";
+  _export.hidden = !_exportTitle.length;
+  [self layOut];
+}
+
+- (void)exportClicked:(NSButton *)sender {
+  NSString *text = self.exportText ? self.exportText() : nil;
+  if (!text.length) return;
+  [self.pasteboard clearContents];
+  [self.pasteboard setString:text forType:NSPasteboardTypeString];
+  sender.title = @"Copied";
+  [self layOut];
+  __weak CEEditorView *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    CEEditorView *editor = weakSelf;
+    if (!editor) return;
+    editor->_export.title = editor->_exportTitle ?: @"";
+    [editor layOut];
+  });
+}
+
+- (NSPasteboard *)pasteboard {
+  return _text.pasteboard;
+}
+
+- (void)setPasteboard:(NSPasteboard *)pasteboard {
+  _text.pasteboard = pasteboard;
+}
+
+- (void)setOnPaste:(BOOL (^)(NSString *))onPaste {
+  _onPaste = [onPaste copy];
+  _text.pasteHandler = _onPaste;
+}
+
 - (void)setTabTitles:(NSArray<NSString *> *)tabTitles {
   _tabTitles = [tabTitles copy];
   _tabs.titles = _tabTitles;
-  _tabs.hidden = !_tabTitles.count;
   if (_selectedTab >= _tabTitles.count) _selectedTab = 0;
   _tabs.selected = _selectedTab;
   [self layOut];
@@ -238,77 +267,6 @@ static const NSUInteger CECompletionLimit = 8;
                                                if (editor.onChange) editor.onChange(editor.text);
                                              }];
   [self updateList];
-}
-
-// The word at the caret: letters, digits and underscores, with a directive's
-// leading `#`.
-- (NSRange)wordAtCaret {
-  NSString *string = _text.string;
-  NSUInteger caret = _text.selectedRange.location, start = caret;
-  if (_text.selectedRange.length || caret > string.length) return NSMakeRange(NSNotFound, 0);
-  NSMutableCharacterSet *letters = [NSMutableCharacterSet alphanumericCharacterSet];
-  [letters addCharactersInString:@"_"];
-  while (start > 0 && [letters characterIsMember:[string characterAtIndex:start - 1]]) --start;
-  if (start > 0 && [string characterAtIndex:start - 1] == '#') --start;
-  return NSMakeRange(start, caret - start);
-}
-
-- (void)updateList {
-  _word = [self wordAtCaret];
-  NSString *prefix = _word.location == NSNotFound ? @"" : [_text.string substringWithRange:_word];
-  NSArray<CECompletion *> *matches = CECompletionsMatching(self.completions, prefix, CECompletionLimit);
-  if (!matches.count) {
-    [self hideList];
-    return;
-  }
-  _list.completions = matches;
-  NSRange glyphs = [_text.layoutManager glyphRangeForCharacterRange:NSMakeRange(_word.location, 0) actualCharacterRange:NULL];
-  NSRect caret = [_text.layoutManager boundingRectForGlyphRange:NSMakeRange(glyphs.location, 0) inTextContainer:_text.textContainer];
-  NSPoint origin = [_text convertPoint:NSMakePoint(NSMinX(caret) + _text.textContainerInset.width,
-                                                   NSMaxY(caret) + _text.textContainerInset.height + 2)
-                                toView:self];
-  NSSize size = _list.fittingSize;
-  CGFloat x = MIN(MAX(origin.x, 4), MAX(NSWidth(self.bounds) - size.width - 4, 4));
-  CGFloat y = origin.y - size.height;
-  if (y < 4) y = origin.y + 20;
-  _list.frame = NSMakeRect(x, y, size.width, size.height);
-  _list.hidden = NO;
-}
-
-- (void)hideList {
-  _list.hidden = YES;
-  _list.completions = @[];
-}
-
-- (NSArray<CECompletion *> *)shownCompletions {
-  return _list.hidden ? @[] : _list.completions;
-}
-
-- (BOOL)handleListKey:(NSEvent *)event {
-  if (_list.hidden) return NO;
-  NSUInteger count = _list.completions.count;
-  switch (event.keyCode) {
-  case 125: // down
-    _list.selected = (_list.selected + 1) % count;
-    return YES;
-  case 126: // up
-    _list.selected = (_list.selected + count - 1) % count;
-    return YES;
-  case 36: // return
-  case 48: // tab
-    [self accept:_list.completions[_list.selected]];
-    return YES;
-  case 53: // escape
-    [self hideList];
-    return YES;
-  }
-  return NO;
-}
-
-- (void)accept:(CECompletion *)completion {
-  NSRange word = [self wordAtCaret];
-  if (word.location != NSNotFound) [_text insertText:completion.insert replacementRange:word];
-  [self hideList];
 }
 
 @end

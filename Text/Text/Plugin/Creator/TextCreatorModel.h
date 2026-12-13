@@ -51,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) TextMotionPhase *outPhase;
 @property(nonatomic) TextMotionBlur motionBlur;
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number;
+// Takes every setting of `textTemplate`'s style in place of its own, keeping
+// its name: a style pasted in from elsewhere.
+- (void)takeStyleOf:(TextTemplate *)textTemplate;
 @end
 
 // A new template's identifier and number: the name in lower case with

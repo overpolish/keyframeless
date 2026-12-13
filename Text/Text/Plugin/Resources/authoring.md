@@ -1,0 +1,86 @@
+# Writing a Text style
+
+## What a style is
+
+Text draws a title in Final Cut Pro. A style sets its font and colour and its look: a stack of layers drawn back to front, how the words move on and off, how they follow speech, and how moving words are motion blurred.
+
+Every layer is a GLSL fragment shader in Shadertoy's form:
+
+```glsl
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+  fragColor = below(fragCoord);
+}
+```
+
+A layer receives what the layers behind it drew through `below(p)` and replaces it with `fragColor`. The first layer in the list is the furthest back. The `face` layer draws the glyphs themselves; a style with no face layer shows no type unless another layer draws it from `textMasks(p)`.
+
+## Space, colour and size
+
+- `fragCoord` and every position the host gives are in frame pixels at full resolution, y up from the frame's bottom-left corner, whatever resolution Final Cut Pro renders at.
+- Colours are premultiplied RGBA: `below(p)` returns premultiplied colour and `fragColor` must be premultiplied. `premultiplied(c)` turns a straight-alpha colour, such as a `#color` control, into premultiplied, and `over(top, under)` composites two premultiplied colours.
+- `iEm` is the type size in frame pixels. Give lengths in ems and multiply by `iEm`, so a style keeps its proportions at any Size; the bundled shaders do.
+- A layer runs only over the part of the frame within reach of the text, its padded box and the points it declares. A layer that draws across the whole frame says so with a `// #wholeframe` line.
+- `iTime` is seconds into the clip. A layer whose drawing moves with time blurs its own motion from `iExposure`; see the helpers below.
+
+## Controls
+
+A control is a directive comment above the uniform it feeds; the Creator shows it as a slider, switch, colour well or on-screen handle:
+
+```glsl
+// #title "Extrude"
+// #float label="Depth" min=0 max=1 default=0.3
+uniform float uDepth;
+// #color label="Side Color" default="#203040"
+uniform vec4 uSide;
+// #point label="Light" default="0,-2"
+uniform vec2 uLight;
+```
+
+- `#float`, `#int` and `#bool` feed a `float`, `int` and `bool` uniform; `#color` feeds a `vec3` or `vec4` (straight alpha), default `"#rrggbb"` or `"#rrggbbaa"`; `#point` feeds a `vec2`, given in ems from the text box's centre with `default="x,y"` and arriving in the shader in frame pixels, with a handle the user drags on the picture.
+- `label`, `min`, `max` and `default` are the attributes; only blank lines may come between a directive and its uniform.
+- On a `#float`, the bare flag `pads` says the value is how far, in ems, the layer draws past the text's box, so the box on the picture takes it in; `intro` says the value is how many seconds the layer takes to play in, so previews play at least that long.
+- `// #title "Name"` names the layer in the Creator.
+
+## Rules
+
+- Write one `mainImage`; helper functions and constants are fine. Do not write `#version`, `precision` or declarations of the host's inputs: they are already there.
+- Do not name anything `out`, `in`, `inout`, `half`, `input`, `output`, `filter` or `sample`; they are reserved.
+- Read what is behind with `below(p)`, the glyphs with `textMasks(p)` and the distance fields with the helpers below, never with `texture` on the host's own textures.
+- Keep a bundled shader by name where it does the job, giving only the values that differ from its defaults.
+
+## The style as text
+
+A style travels as plain text: its JSON after a `// #look` line, then each shader of its own after a `// #shader <name>` line, which a layer names in its `"source"`:
+
+```
+// #look
+{
+  "font": "Anton-Regular", "textColor": "#ffffff", "alignment": "centre", "anchor": "middle",
+  "lineSpacing": 0, "tracking": 0, "allCaps": true,
+  "layers": [
+    {"shader": "shadow", "values": {"uDistance": 0.08}},
+    {"source": "extrude", "values": {"uDepth": 0.35}},
+    {"shader": "face"}
+  ],
+  "motion": {"in": {"whole": [], "word": [{"property": "opacity", "keyframes": [{"atMs": 0, "value": 0}, {"atMs": 200, "value": 1}]}]},
+             "out": {"whole": [{"property": "opacity", "keyframes": [{"atMs": 0, "value": 1}, {"atMs": 150, "value": 0}]}], "word": []}},
+  "motionBlur": "smear"
+}
+// #shader extrude
+// #title "Extrude"
+// #float label="Depth" min=0 max=1 default=0.3
+uniform float uDepth;
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+  ...
+}
+```
+
+The JSON's fields:
+
+- `font`: a PostScript font name. `textColor`: `"#rrggbb"`. `alignment`: `"left"`, `"centre"` or `"right"`. `anchor`: `"top"`, `"middle"` or `"bottom"`. `lineSpacing`: ems. `tracking`: a percentage of the type size. `allCaps`: true or false.
+- `accent`: `{"font": ..., "scale": 1.3, "color": "#ffd60a"}`, the face the words a user marks take; leave it out for none.
+- `arrangement`: `"lines"`, `"stack"` (a couple of words a line, each accented run on its own) or `"staircase"`, with `step` in ems.
+- `words`: `{"reveal": true}` brings each word on as it is said, `"visible": 3` keeps only that many showing, `"color"` colours the word being said.
+- `layers`: back to front. `{"shader": "<name>"}` for a bundled shader, `{"source": "<section>"}` for one of the style's own, each with `"values"` by uniform name: a number, `true`/`false`, `"#rrggbb"` or `[x, y]`.
+- `motion`: `in` plays from the clip's start and `out` ends at its end. Each has `whole` tracks, moving the text as one, and `word` tracks, moving each word in turn. A track is `{"property": ..., "keyframes": [...]}` with property `opacity`, `scale`, `offsetX` and `offsetY` (ems, positive across and down), `rotate` (degrees, clockwise), `rotateX` or `rotateY` (degrees, turning a word like a card); a keyframe is `{"atMs": 0, "value": 0, "easing": "ease-out"}` with easing `linear`, `ease-in`, `ease-out`, `ease-in-out` or `back-out` (and `"overshoot"` for back-out).
+- `motionBlur`: `"smear"` smears one render along the way each word moves, which suits sliding, rising, scaling and flipping words and costs about a frame; `"blend"` averages whole renders across the frame's exposure, right for anything but many times the cost; `"off"` keeps every frame sharp.

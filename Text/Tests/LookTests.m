@@ -4,7 +4,11 @@
 // bundled templates; the library saving and reloading; and the Creator's
 // model turning a template back into the same template.
 #import "TestSupport.h"
+#import "TextAuthoringGuide.h"
 #import "TextCreatorModel.h"
+#import "TextShaderHost.h"
+#import "TextShaderVocabulary.h"
+#import "TextStyleExchange.h"
 #import "TextFonts.h"
 #import "TextLookJSON.h"
 #import "TextShaderLibrary.h"
@@ -288,6 +292,53 @@ static void testCreatorModelRoundTrip(void) {
   assert(TextNewTemplateNumber() >= 1000);
 }
 
+// A style written out for an assistant comes back whole, its own shaders
+// in sections and the bundled ones by name, even from inside a reply's code
+// fence and chat; code with no `// #look` is not a style, and a style whose
+// JSON cannot be read says so.
+static void testStylesTravelAsText(void) {
+  TextTemplate *source = [TextTemplate templateWithManifest:@{
+    @"id" : @"src", @"number" : @5, @"name" : @"Source",
+    @"style" : [[TextLook lookWithJSONString:FullLook].JSONObject mutableCopy]
+  }];
+  NSString *text = TextStyleExchangeText(source);
+  assert([text hasPrefix:@"// #look\n"] && [text containsString:@"\"source\" : \"shader\""] &&
+         [text containsString:@"// #shader shader\n// #float max=4 default=2\nuniform float uMine;"] && [text containsString:@"\"shader\" : \"outline\""]);
+  NSString *problem = @"unset";
+  TextTemplate *back = TextStyleFromExchange(text, source, &problem);
+  assert(back && !problem && [back.manifest isEqual:source.manifest]);
+  NSString *reply = [NSString stringWithFormat:@"Here is the style with a deeper shadow:\n\n```\n%@```\n\nEnjoy!", text];
+  assert([TextStyleFromExchange(reply, source, NULL).manifest isEqual:source.manifest]);
+  assert(!TextStyleFromExchange(@"void mainImage(out vec4 c, in vec2 p) { c = below(p); }", source, &problem) && !problem);
+  assert(!TextStyleFromExchange(@"// #look\n{\"font\": ", source, &problem) && problem.length);
+}
+
+// The document for an assistant carries the guide, the style and every input
+// and helper the host gives a shader, so a new one cannot go undocumented.
+static void testAuthoringDocumentCoversTheHost(void) {
+  NSString *guidePath = [@(getenv("KF_SHADERS")) stringByAppendingPathComponent:@"../authoring.md"];
+  NSString *guide = [NSString stringWithContentsOfFile:guidePath encoding:NSUTF8StringEncoding error:NULL];
+  assert(guide.length);
+  TextTemplate *style = [TextTemplate templateWithManifest:@{@"id" : @"src", @"number" : @5, @"name" : @"Source",
+                                                             @"style" : [TextLook lookWithJSONString:FullLook].JSONObject}];
+  NSString *document = TextAuthoringDocument(guide, style, @[ @"Anton-Regular" ]);
+  assert([document containsString:guide] && [document containsString:TextStyleExchangeText(style)]);
+  assert([document containsString:@"### outline"] && [document containsString:@"`Anton-Regular`"]);
+  NSString *prelude = TextShaderHost.host.declarations;
+  NSRegularExpression *names = [NSRegularExpression
+      regularExpressionWithPattern:@"^(?:#define|float|int|bool|vec2|vec3|vec4|void) +([A-Za-z_][A-Za-z0-9_]*)"
+                           options:NSRegularExpressionAnchorsMatchLines
+                             error:NULL];
+  NSSet<NSString *> *known = TextShaderNames();
+  for (NSTextCheckingResult *match in [names matchesInString:prelude options:0 range:NSMakeRange(0, prelude.length)]) {
+    NSString *name = [prelude substringWithRange:[match rangeAtIndex:1]];
+    if ([name hasPrefix:@"ss"]) continue;
+    if (![known containsObject:name]) fprintf(stderr, "undocumented: %s\n", name.UTF8String);
+    NSString *quoted = [NSString stringWithFormat:@"`%@`", name];
+    assert([known containsObject:name] && [document containsString:quoted]);
+  }
+}
+
 int main(void) {
   @autoreleasepool {
     [TextShaderLibrary useDirectory:[NSURL fileURLWithPath:@(getenv("KF_SHADERS"))]];
@@ -300,6 +351,8 @@ int main(void) {
     testSavedTemplatesReload();
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
+    testStylesTravelAsText();
+    testAuthoringDocumentCoversTheHost();
   }
   puts("LookTests passed");
   return 0;

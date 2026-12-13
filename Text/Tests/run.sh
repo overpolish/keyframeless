@@ -94,6 +94,8 @@ for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTest
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
     "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" \
+    "$sources/Creator/TextStyleExchange.m" "$sources/Creator/TextAuthoringGuide.m" "$sources/Creator/TextShaderVocabulary.m" \
+    "$editor/CECompletion.m" \
     $layout_sources $render_sources $look_sources $shader_support \
     -o "$test_tmp/$suite"
   KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" KF_SHADERS="$sources/Resources/Shaders" \

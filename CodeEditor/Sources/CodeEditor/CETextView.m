@@ -7,6 +7,48 @@
 
 @implementation CETextView
 
+- (NSPasteboard *)pasteboard {
+  return _pasteboard ?: NSPasteboard.generalPasteboard;
+}
+
+- (void)paste:(id)sender {
+  NSString *text = [self.pasteboard stringForType:NSPasteboardTypeString];
+  if (!text.length) return;
+  if (self.pasteHandler && self.pasteHandler(text)) return;
+  [self insertText:text replacementRange:self.selectedRange];
+}
+
+- (void)copy:(id)sender {
+  NSRange selected = self.selectedRange;
+  if (!selected.length) return;
+  [self.pasteboard clearContents];
+  [self.pasteboard setString:[self.string substringWithRange:selected] forType:NSPasteboardTypeString];
+}
+
+- (void)cut:(id)sender {
+  if (!self.selectedRange.length) return;
+  [self copy:sender];
+  [self insertText:@"" replacementRange:self.selectedRange];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+  if (self.window.firstResponder != self) return [super performKeyEquivalent:event];
+  NSEventModifierFlags modifiers = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+  NSString *key = event.charactersIgnoringModifiers.lowercaseString;
+  if (modifiers == (NSEventModifierFlagCommand | NSEventModifierFlagShift) && [key isEqualToString:@"z"]) {
+    [self.undoManager redo];
+    return YES;
+  }
+  if (modifiers != NSEventModifierFlagCommand) return [super performKeyEquivalent:event];
+  if ([key isEqualToString:@"a"]) [self selectAll:nil];
+  else if ([key isEqualToString:@"c"]) [self copy:nil];
+  else if ([key isEqualToString:@"v"]) [self paste:nil];
+  else if ([key isEqualToString:@"x"]) [self cut:nil];
+  else if ([key isEqualToString:@"z"]) [self.undoManager undo];
+  else return [super performKeyEquivalent:event];
+  return YES;
+}
+
 - (void)keyDown:(NSEvent *)event {
   if (self.keyHandler && self.keyHandler(event)) return;
   [super keyDown:event];
