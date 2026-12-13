@@ -5,7 +5,10 @@
 
 #import "TextCreatorModel.h"
 
-@implementation TextCreatorModel
+@implementation TextCreatorModel {
+  // The style a paste replaced, until the paste is undone or changed.
+  TextTemplate *_beforePaste;
+}
 
 - (instancetype)initWithTemplate:(TextTemplate *)textTemplate {
   if ((self = [super init])) {
@@ -43,6 +46,25 @@
   _inPhase = look.motion.in;
   _outPhase = look.motion.out;
   _motionBlur = look.motionBlur;
+}
+
+- (void)pasteStyleOf:(TextTemplate *)textTemplate {
+  _beforePaste = [self templateWithIdentifier:@"before-paste" number:1];
+  [self takeStyleOf:textTemplate];
+}
+
+- (BOOL)canUndoPaste {
+  return _beforePaste != nil;
+}
+
+- (void)undoPaste {
+  if (!_beforePaste) return;
+  [self takeStyleOf:_beforePaste];
+  _beforePaste = nil;
+}
+
+- (void)forgetPaste {
+  _beforePaste = nil;
 }
 
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number {

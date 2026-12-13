@@ -88,6 +88,8 @@ static const NSTimeInterval CEPause = 0.4;
   _tabTitles = @[];
   _exports = [NSMutableArray array];
   _exportTitles = @[];
+  _import = [self stripButtonTitled:@"" action:@selector(importClicked:)];
+  _import.hidden = YES;
 
   _list = [[CECompletionListView alloc] initWithFrame:NSZeroRect];
   _list.hidden = YES;
@@ -110,13 +112,15 @@ static const NSTimeInterval CEPause = 0.4;
 }
 
 - (void)layOut {
-  _tabs.hidden = !_tabTitles.count && !_exportTitles.count;
+  _tabs.hidden = !_tabTitles.count && !_exportTitles.count && !_importTitle.length;
   CGFloat error = _errorBar.hidden ? 0 : CEErrorHeight, tabs = _tabs.hidden ? 0 : CETabHeight;
   NSRect bounds = self.bounds;
   CGFloat text = MAX(NSHeight(bounds) - error - tabs, 0);
   _tabs.frame = NSMakeRect(0, NSHeight(bounds) - tabs, NSWidth(bounds), tabs);
   CGFloat right = NSWidth(bounds) - 6;
-  for (NSButton *button in _exports.reverseObjectEnumerator) {
+  NSMutableArray<NSButton *> *strip = [_exports mutableCopy];
+  if (_importTitle.length) [strip addObject:_import];
+  for (NSButton *button in strip.reverseObjectEnumerator) {
     [button sizeToFit];
     NSSize size = button.frame.size;
     button.frame = NSMakeRect(right - size.width, NSHeight(bounds) - tabs + (tabs - size.height) / 2, size.width, size.height);
@@ -141,15 +145,34 @@ static const NSTimeInterval CEPause = 0.4;
   _exportTitles = [exportTitles copy];
   for (NSButton *button in _exports) [button removeFromSuperview];
   [_exports removeAllObjects];
-  for (NSString *title in _exportTitles) {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:@selector(exportClicked:)];
-    button.bezelStyle = NSBezelStyleAccessoryBarAction;
-    button.controlSize = NSControlSizeSmall;
-    button.font = [NSFont systemFontOfSize:11];
-    [self addSubview:button positioned:NSWindowBelow relativeTo:_list];
-    [_exports addObject:button];
-  }
+  for (NSString *title in _exportTitles) [_exports addObject:[self stripButtonTitled:title action:@selector(exportClicked:)]];
   [self layOut];
+}
+
+// A small button in the tab strip, kept under the completion list.
+- (NSButton *)stripButtonTitled:(NSString *)title action:(SEL)action {
+  NSButton *button = [NSButton buttonWithTitle:title target:self action:action];
+  button.bezelStyle = NSBezelStyleAccessoryBarAction;
+  button.controlSize = NSControlSizeSmall;
+  button.font = [NSFont systemFontOfSize:11];
+  if (_list) [self addSubview:button positioned:NSWindowBelow relativeTo:_list];
+  else [self addSubview:button];
+  return button;
+}
+
+- (NSButton *)importButton {
+  return _import;
+}
+
+- (void)setImportTitle:(NSString *)importTitle {
+  _importTitle = [importTitle copy];
+  _import.title = _importTitle ?: @"";
+  _import.hidden = !_importTitle.length;
+  [self layOut];
+}
+
+- (void)importClicked:(NSButton *)sender {
+  if (self.onImport) self.onImport([self.pasteboard stringForType:NSPasteboardTypeString]);
 }
 
 - (void)exportClicked:(NSButton *)sender {

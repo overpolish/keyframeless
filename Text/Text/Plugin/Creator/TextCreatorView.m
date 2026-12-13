@@ -56,6 +56,7 @@ static const CGFloat TextPreviewFill = 0.7;
   __weak TextCreatorView *weakSelf = self;
   // A change to the stack moves the code tabs with it.
   _panel.onChange = ^{
+    [weakSelf forgetPaste];
     [weakSelf refreshPreview];
     [weakSelf refreshCodeTabs];
   };

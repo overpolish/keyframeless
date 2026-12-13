@@ -48,6 +48,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSArray<NSString *> *exportTitles;
 @property(nonatomic, copy, nullable) NSString *_Nullable (^exportText)(NSUInteger index);
 @property(nonatomic, readonly, copy) NSArray<NSButton *> *exportButtons;
+// A button after them, titled `importTitle`, handing `onImport` the
+// pasteboard's text, nil when it holds none; with no title there is none.
+@property(nonatomic, copy, nullable) NSString *importTitle;
+@property(nonatomic, copy, nullable) void (^onImport)(NSString *_Nullable text);
+@property(nonatomic, readonly) NSButton *importButton;
 // Gets the first refusal on a paste: return YES to take the text instead of
 // it being inserted, as a host taking a whole document in a format of its own.
 @property(nonatomic, copy, nullable) BOOL (^onPaste)(NSString *text);

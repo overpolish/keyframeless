@@ -56,6 +56,8 @@ NS_ASSUME_NONNULL_BEGIN
 // layer showing when it is still there.
 - (void)refreshCodeTabs;
 - (void)layOutCodeEditorBetween:(CGFloat)bottom and:(CGFloat)top left:(CGFloat)left right:(CGFloat)right;
+// A change after a paste keeps it: Undo Paste turns back into Paste Style.
+- (void)forgetPaste;
 @end
 
 NS_ASSUME_NONNULL_END

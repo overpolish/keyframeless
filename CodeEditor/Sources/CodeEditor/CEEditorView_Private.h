@@ -26,6 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
   CECompletionListView *_list;
   CETabBar *_tabs;
   NSMutableArray<NSButton *> *_exports;
+  NSButton *_import;
   CEGrammar *_grammar;
   NSTimer *_pause;
   // The word the completion list is completing.

@@ -34,6 +34,10 @@
   _editor.onPaste = ^BOOL(NSString *text) {
     return [weakSelf pasteStyle:text];
   };
+  _editor.importTitle = @"Paste Style";
+  _editor.onImport = ^(NSString *text) {
+    [weakSelf pasteOrUndo:text];
+  };
   [self addSubview:_editor];
   _declared = @[];
   [self refreshCodeTabs];
@@ -106,8 +110,8 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   return TextAuthoringSchema(guide, fonts.array);
 }
 
-// A whole style in the exchange format takes the place of the one being made;
-// anything else pastes into the code.
+// A whole style in the exchange format takes the place of the one being made,
+// which Undo Paste can bring back; anything else pastes into the code.
 - (BOOL)pasteStyle:(NSString *)text {
   NSString *problem = nil;
   TextTemplate *pasted = TextStyleFromExchange(text, [self currentTemplate], &problem);
@@ -116,13 +120,36 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
     [self showStatus:problem];
     return YES;
   }
-  [_model takeStyleOf:pasted];
+  [_model pasteStyleOf:pasted];
+  [self styleReplaced];
+  _editor.importTitle = @"Undo Paste";
+  [self showStatus:@"Pasted a style. Apply to Clip or Save as Template to keep it."];
+  return YES;
+}
+
+- (void)pasteOrUndo:(nullable NSString *)text {
+  if (_model.canUndoPaste) {
+    [_model undoPaste];
+    [self styleReplaced];
+    _editor.importTitle = @"Paste Style";
+    [self showStatus:@"Back to the style before the paste."];
+  } else if (!text.length || ![self pasteStyle:text]) {
+    [self showStatus:@"The clipboard holds no style. Copy the whole reply, with its // #look line."];
+  }
+}
+
+- (void)forgetPaste {
+  if (!_model.canUndoPaste) return;
+  [_model forgetPaste];
+  _editor.importTitle = @"Paste Style";
+}
+
+// The panel, code and preview follow a style that replaced the one showing.
+- (void)styleReplaced {
   _editing = nil;
   [_panel reload];
   [self refreshCodeTabs];
   [self refreshPreview];
-  [self showStatus:@"Pasted a style. Apply to Clip or Save as Template to keep it."];
-  return YES;
 }
 
 // The first problem, from the directives or the compiler, on its line.
@@ -143,6 +170,7 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   TextLayer *layer = _editing;
   if (!layer || ![self checkCode:text] || [text isEqualToString:layer.source]) return;
   [layer setOwnSource:text];
+  [self forgetPaste];
   NSArray<NSString *> *declared = TextDeclaredNames(layer);
   if (![declared isEqualToArray:_declared]) {
     _declared = declared;

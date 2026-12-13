@@ -52,8 +52,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) TextMotionBlur motionBlur;
 - (TextTemplate *)templateWithIdentifier:(NSString *)identifier number:(NSInteger)number;
 // Takes every setting of `textTemplate`'s style in place of its own, keeping
-// its name: a style pasted in from elsewhere.
+// its name.
 - (void)takeStyleOf:(TextTemplate *)textTemplate;
+// Takes a style pasted in from elsewhere as takeStyleOf does, keeping the one
+// it replaces so undoPaste can bring it back; forgetPaste lets it go once the
+// pasted style is changed, as the change is then what an undo would lose.
+- (void)pasteStyleOf:(TextTemplate *)textTemplate;
+@property(nonatomic, readonly) BOOL canUndoPaste;
+- (void)undoPaste;
+- (void)forgetPaste;
 @end
 
 // A new template's identifier and number: the name in lower case with

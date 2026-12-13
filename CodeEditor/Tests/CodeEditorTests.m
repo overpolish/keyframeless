@@ -153,8 +153,8 @@ static NSEvent *Command(NSString *key) {
                       windowNumber:0 context:nil characters:key charactersIgnoringModifiers:key isARepeat:NO keyCode:0];
 }
 
-// The copy button puts the host's text on the pasteboard; a paste goes to the
-// host first, which can take it whole, and is typed in when it does not; and
+// The copy buttons put the host's text on the pasteboard and the import
+// button hands it back; a paste goes to the host first, which can take it whole, and is typed in when it does not; and
 // Command-V and Command-C work as key equivalents.
 static void testCopyAndPaste(void) {
   CEEditorView *editor = Editor();
@@ -169,6 +169,14 @@ static void testCopyAndPaste(void) {
   assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the code"]);
   [buttons[0] performClick:nil];
   assert([[pasteboard stringForType:NSPasteboardTypeString] isEqualToString:@"the schema"]);
+  // The import button hands over what the pasteboard holds, after the exports.
+  assert(editor.importButton.hidden);
+  __block NSString *imported = nil;
+  editor.importTitle = @"Paste Style";
+  editor.onImport = ^(NSString *text) { imported = text; };
+  assert(!editor.importButton.hidden && NSMinX(editor.importButton.frame) >= NSMaxX(buttons[1].frame));
+  [editor.importButton performClick:nil];
+  assert([imported isEqualToString:@"the schema"]);
   __block NSString *offered = nil;
   editor.onPaste = ^BOOL(NSString *text) {
     offered = text;

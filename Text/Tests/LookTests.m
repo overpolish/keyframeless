@@ -287,6 +287,18 @@ static void testCreatorModelRoundTrip(void) {
   [editing moveLayerAtIndex:2 forward:YES];
   kinds = [editing.layers valueForKey:@"shader"];
   assert([kinds isEqualToArray:(@[ @"background", @"outline", @"face", @"shadow" ])]);
+  // A pasted style can be undone back to the one it replaced, keeping the
+  // name, until it is changed.
+  TextCreatorModel *pasting = [[TextCreatorModel alloc] initWithTemplate:source];
+  TextTemplate *plain = plainTemplate();
+  [pasting pasteStyleOf:plain];
+  assert(pasting.canUndoPaste && pasting.layers.count == plain.look.layers.count && [pasting.name isEqualToString:@"Source"]);
+  [pasting undoPaste];
+  assert(!pasting.canUndoPaste && [[pasting templateWithIdentifier:@"src" number:5].manifest isEqual:source.manifest]);
+  [pasting pasteStyleOf:plain];
+  [pasting forgetPaste];
+  [pasting undoPaste];
+  assert(pasting.layers.count == plain.look.layers.count);
   NSString *identifier = TextNewTemplateIdentifier(@"  My Big Title! ");
   assert([identifier hasPrefix:@"my-big-title-"] && identifier.length == 17);
   assert(TextNewTemplateNumber() >= 1000);
