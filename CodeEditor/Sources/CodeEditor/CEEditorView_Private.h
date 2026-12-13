@@ -27,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
   CETabBar *_tabs;
   NSMutableArray<NSButton *> *_exports;
   NSButton *_import;
+  NSArray<NSString *> *_exportTitles;
+  NSString *_importTitle;
   CEGrammar *_grammar;
   NSTimer *_pause;
   // The word the completion list is completing.
@@ -42,6 +44,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)hideList;
 - (BOOL)handleListKey:(NSEvent *)event;
 - (void)accept:(CECompletion *)completion;
+@end
+
+@interface CEEditorView ()
+- (void)layOut;
+@end
+
+// The buttons at the tab strip's right: the host's exports, copied to the
+// pasteboard, and its import, handed what the pasteboard holds.
+@interface CEEditorView (Strip)
+- (NSButton *)stripButtonTitled:(NSString *)title action:(SEL)action;
 @end
 
 NS_ASSUME_NONNULL_END
