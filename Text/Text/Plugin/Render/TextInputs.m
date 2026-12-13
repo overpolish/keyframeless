@@ -69,6 +69,11 @@ static const CGFloat TextFieldPixelsPerEm = 160;
 // How far past the words' boxes glyphs may reach, in ems, as TextLayout allows
 // for italics, accents and descenders, and in pixels for anti-aliasing.
 static const CGFloat TextGlyphOverhang = 0.25, TextGlyphOverhangPixels = 2;
+// How far past the words' boxes the pen strokes are measured, in ems. A layer
+// writing with the pen writes what the layers below draw around the letters,
+// such as a shadow, which past the strokes' reach would stay unwritten until
+// the writing ends.
+static const CGFloat TextStrokeOverhang = 0.6;
 
 // A region of the inputs' space in the host's pixels (the scene's
 // inputsToFrame shows that space in the frame): where the glyphs land grown by
@@ -128,15 +133,17 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   *fresh = NO;
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
   CGFloat reach = scene ? (TextInputReach + scene.state.look.outlineWidth) * scene.em : 0;
-  // The glyphs are drawn at full resolution only where they reach, and their
-  // distances measured further out at fewer pixels to the em. Pen strokes keep
-  // one region at full resolution, as their segment numbers must come through
-  // exactly.
+  // The glyphs, and the pen strokes, whose segment numbers must come through
+  // exactly, are drawn at full resolution only around the letters, and the
+  // glyphs' distances measured further out at fewer pixels to the em. Big
+  // inputs measured in full outgrew what the kept inputs may hold, so every
+  // frame drew them anew.
   CGRect fields = scene ? TextInputRegion(scene, frame, image, tile, reach, reach) : CGRectNull, region = fields;
   NSUInteger factor = 1;
-  if (scene && !measureStrokes && !CGRectIsNull(fields)) {
+  if (scene && !CGRectIsNull(fields)) {
     factor = MAX((NSUInteger)1, (NSUInteger)floor(scene.em * scaleX / TextFieldPixelsPerEm));
-    region = TextInputRegion(scene, frame, image, tile, TextGlyphOverhang * scene.em + TextGlyphOverhangPixels / scaleX, reach);
+    CGFloat overhang = (measureStrokes ? TextStrokeOverhang : TextGlyphOverhang) * scene.em + TextGlyphOverhangPixels / scaleX;
+    region = TextInputRegion(scene, frame, image, tile, overhang, reach);
   }
   NSUInteger fieldWidth = CGRectIsNull(fields) ? 1 : (NSUInteger)ceil(CGRectGetWidth(fields) / factor);
   NSUInteger fieldHeight = CGRectIsNull(fields) ? 1 : (NSUInteger)ceil(CGRectGetHeight(fields) / factor);
@@ -198,8 +205,8 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.strokeField = inputs.strokeSegments = inputs.strokeOwner = unmeasured;
   if (measureStrokes && !CGRectIsNull(region)) {
     id<MTLTexture> strokeField = nil, strokeSegments = nil, strokeOwner = nil;
-    if (!TextMeasureStrokes(scene, frame, image, region, shape.bytes, metal, commands, reachPixels, &strokeField, &strokeSegments,
-                            &strokeOwner))
+    if (!TextMeasureStrokes(scene, frame, image, region, shape.bytes, metal, commands, (float)(reach * scaleX), &strokeField,
+                            &strokeSegments, &strokeOwner))
       return nil;
     inputs.strokeField = strokeField;
     inputs.strokeSegments = strokeSegments;
