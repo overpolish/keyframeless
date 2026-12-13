@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #title "Pen"
+// #moves
 // The layers below written on as the clip starts, along the strokes a pen
 // takes through each letter, in reading order at a steady pace, with a round
 // tip. Any font writes: one with a stroke font, such as EMS Allure, follows

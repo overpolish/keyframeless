@@ -74,6 +74,7 @@ NSArray<CECompletion *> *TextShaderCompletions(void) {
       @[ @"#color", @"a colour", @"#color label=\"Color\" default=\"#ffffff\"" ],
       @[ @"#point", @"a handle, in ems from the box's centre", @"#point label=\"Point\" default=\"0,0\"" ],
       @[ @"#wholeframe", @"the layer draws across the whole frame, not only near the text", @"#wholeframe" ],
+      @[ @"#moves", @"what the layer draws moves as time passes, so it is motion blurred", @"#moves" ],
       @[ @"#title", @"the layer's name", @"#title \"Name\"" ]
     ];
     for (NSArray<NSString *> *entry in directives)

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #title "Write On"
+// #moves
 // The text written in as the clip starts: a soft pen edge travels along each
 // line in reading order, top line first, revealing what the layers below drew,
 // and the gaps between words become the pauses between them. Whole once

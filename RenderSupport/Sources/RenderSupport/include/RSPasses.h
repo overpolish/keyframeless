@@ -47,4 +47,11 @@ BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
                         float weight, BOOL first);
 
+// Encodes counting the pixels where `a` and `b`, the same size, differ in any
+// channel by more than `threshold`, adding them to the 32-bit count at the
+// start of `count`, which the caller zeroes: whether two renders differ, and
+// by how much of the picture.
+BOOL RSEncodeCountDifferences(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> a, id<MTLTexture> b,
+                              float threshold, id<MTLBuffer> count);
+
 NS_ASSUME_NONNULL_END

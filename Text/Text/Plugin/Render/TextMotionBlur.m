@@ -6,6 +6,7 @@
 #import "TextMotionBlur.h"
 
 #import "TextChain.h"
+#import "TextInputs.h"
 
 const NSUInteger TextExposureSamplesFewest = 8, TextExposureSamplesMost = 48;
 
@@ -16,6 +17,20 @@ static const CGFloat TextExposureStill = 1.5, TextExposureFadeStill = 0.01;
 static const CGFloat TextExposureSpacing = 0.75;
 // How many samples may wait on the GPU at once.
 static const long TextExposureSamplesAhead = 3;
+// A layer that moves by itself is blurred when its picture at the shutter's
+// opening and closing differ by a few pixels; how far its drawing travelled
+// is the layer's own affair, so it takes a set number of samples.
+static const NSUInteger TextExposureChangedPixels = 8, TextExposureLayerSamples = 16;
+static const float TextExposureChange = 2.0f / 255;
+
+// Where the said word's mark sits, in the space its transform moves.
+static CGRect TextSaidBox(TextSaidGeometry geometry) {
+  CGFloat t = geometry.slide;
+  return CGRectMake(CGRectGetMinX(geometry.from) + (CGRectGetMinX(geometry.to) - CGRectGetMinX(geometry.from)) * t,
+                    CGRectGetMinY(geometry.from) + (CGRectGetMinY(geometry.to) - CGRectGetMinY(geometry.from)) * t,
+                    CGRectGetWidth(geometry.from) + (CGRectGetWidth(geometry.to) - CGRectGetWidth(geometry.from)) * t,
+                    CGRectGetHeight(geometry.from) + (CGRectGetHeight(geometry.to) - CGRectGetHeight(geometry.from)) * t);
+}
 
 NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels) {
   NSArray<TextWord *> *words = closed.layout.words;
@@ -37,6 +52,24 @@ NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pix
       travel = MAX(travel, hypot(b.x - a.x, b.y - a.y) * pixels);
     }
   }
+  // A mark on the said word slides between words and fades by itself.
+  TextSaidGeometry from = opened.saidGeometry, to = closed.saidGeometry;
+  if (from.said && to.said) {
+    CGRect boxes[2] = {TextSaidBox(from), TextSaidBox(to)};
+    CGAffineTransform moves[2] = {from.transform, to.transform};
+    for (int c = 0; c < 4; ++c) {
+      CGPoint corner[2];
+      for (int end = 0; end < 2; ++end) {
+        CGRect box = boxes[end];
+        CGPoint at = {c & 1 ? CGRectGetMaxX(box) : CGRectGetMinX(box), c & 2 ? CGRectGetMaxY(box) : CGRectGetMinY(box)};
+        corner[end] = CGPointApplyAffineTransform(at, moves[end]);
+      }
+      travel = MAX(travel, hypot(corner[1].x - corner[0].x, corner[1].y - corner[0].y) * pixels);
+    }
+    fade = MAX(fade, fabs(to.fade - from.fade));
+  } else if (from.said != to.said) {
+    fade = 1;
+  }
   if (travel < TextExposureStill && fade < TextExposureFadeStill) return 0;
   CGFloat count = ceil(travel / TextExposureSpacing) + 1;
   return (NSUInteger)MIN(MAX(count, TextExposureSamplesFewest), TextExposureSamplesMost);
@@ -51,18 +84,15 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
   TextTiming timing = state.timing;
   TextScene *closed = [TextScene sceneWithState:state frame:frame];
   double opens = MAX(timing.elapsed - timing.exposure, 0);
-  NSUInteger samples = 0;
-  if (closed && timing.exposure > 0 && timing.duration > 0 && opens < timing.elapsed) {
-    TextScene *opened = [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame];
-    if (opened) samples = TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width);
-  }
-  if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, error);
-  if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
+  BOOL exposed = closed && timing.exposure > 0 && timing.duration > 0 && opens < timing.elapsed;
+  TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
+  NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
+  BOOL layersMove = opened && !samples && state.look.movesByItself;
+  if ((!samples && !layersMove) || metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
     return TextRenderScene(closed, frame, image, tile, metal, output, error);
-  // One queue runs the samples in the order they are committed, so none waits
-  // for the one before: the next sample's glyphs are drawn while the GPU
-  // works through the earlier ones. Each sample has its own scratch texture,
-  // free again once its commands complete, and the sum is held for `finish`,
+  // One queue runs everything in the order it is committed, so nothing waits
+  // for what came before: the next sample's glyphs are drawn while the GPU
+  // works through the earlier ones. What `finish` copies out is held for it,
   // committed last.
   id<MTLCommandQueue> queue = [metal nextQueue];
   id<MTLCommandBuffer> finish = [queue commandBuffer];
@@ -71,27 +101,72 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
                                                 height:output.height
                                            forCommands:finish];
   if (!finish || !sum) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  if (layersMove) {
+    // Whether a layer moved shows only in what it draws: the frame is drawn
+    // as the shutter opens and as it closes, and blurred if they differ.
+    id<MTLCommandBuffer> compare = [queue commandBuffer];
+    id<MTLTexture> before = compare ? [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float
+                                                                width:output.width
+                                                               height:output.height
+                                                          forCommands:compare]
+                                    : nil;
+    id<MTLBuffer> changed = [metal.device newBufferWithLength:sizeof(uint32_t) options:MTLResourceStorageModeShared];
+    TextInputs *drawn = nil, *drawnBefore = nil;
+    if (!before || !changed) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+    *(uint32_t *)changed.contents = 0;
+    compare.label = @"Text Exposure Compare";
+    if (!TextEncodeScene(closed, frame, image, tile, metal, compare, sum, &drawn, error) ||
+        !TextEncodeScene(opened, frame, image, tile, metal, compare, before, &drawnBefore, error) ||
+        !RSEncodeCountDifferences(metal, compare, sum, before, TextExposureChange, changed)) {
+      [compare commit];
+      return NO;
+    }
+    [compare commit];
+    [compare waitUntilCompleted];
+    if (compare.status != MTLCommandBufferStatusCompleted) {
+      if (error) *error = TextExposureError(@"The GPU could not draw the text.");
+      return NO;
+    }
+    if (drawn) TextInputsKeep(drawn);
+    if (*(uint32_t *)changed.contents <= TextExposureChangedPixels) {
+      // Nothing moved: the frame as the shutter closes is the frame.
+      finish.label = @"Text Exposure";
+      if (!RSEncodeCopy(metal, finish, sum, output, (simd_uint2){0, 0})) return NO;
+      [finish commit];
+      [finish waitUntilCompleted];
+      return finish.status == MTLCommandBufferStatusCompleted;
+    }
+    samples = TextExposureLayerSamples;
+  }
   // Each sample holds a frame-sized texture until the GPU is done with it, so
   // only a few run ahead of the GPU at once.
   dispatch_semaphore_t ahead = dispatch_semaphore_create(TextExposureSamplesAhead);
+  // When only a layer or the said word's mark moves, every sample draws the
+  // same glyph inputs; once the commands of one that drew them complete,
+  // they are kept and the rest reuse them.
+  TextInputs *unkept = nil;
+  NSData *unkeptKey = nil;
+  id<MTLCommandBuffer> unkeptCommands = nil;
   for (NSUInteger index = 0; index < samples; ++index) {
     // Samples sit in the middle of equal slices of the exposure, the last
     // just short of the frame's own moment.
     double at = opens + (timing.elapsed - opens) * (index + 0.5) / samples;
     TextScene *scene = [TextScene sceneWithState:[state stateAtElapsed:at] frame:frame];
+    if (unkept && [scene.inputKey isEqualToData:unkeptKey]) {
+      [unkeptCommands waitUntilCompleted];
+      TextInputsKeep(unkept);
+      unkept = nil;
+    }
     dispatch_semaphore_wait(ahead, DISPATCH_TIME_FOREVER);
     id<MTLCommandBuffer> commands = [queue commandBuffer];
     commands.label = @"Text Exposure Sample";
     [commands addCompletedHandler:^(id<MTLCommandBuffer> __unused done) {
       dispatch_semaphore_signal(ahead);
     }];
-    id<MTLTexture> sample = commands ? [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float
-                                                                 width:output.width
-                                                                height:output.height
-                                                           forCommands:commands]
-                                     : nil;
-    // A sample's inputs are drawn for one moment of moving text, so they are
-    // not kept for later frames.
+    id<MTLTexture> sample = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float
+                                                      width:output.width
+                                                     height:output.height
+                                                forCommands:commands];
     TextInputs *drawn = nil;
     if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, &drawn, error) ||
         !RSEncodeAccumulate(metal, commands, sample, sum, 1.0f / samples, index == 0)) {
@@ -100,6 +175,11 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
       return NO;
     }
     [commands commit];
+    if (drawn) {
+      unkept = drawn;
+      unkeptKey = scene.inputKey;
+      unkeptCommands = commands;
+    }
   }
   finish.label = @"Text Exposure";
   if (!RSEncodeCopy(metal, finish, sum, output, (simd_uint2){0, 0})) {

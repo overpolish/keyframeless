@@ -306,6 +306,35 @@ static void testMovingTextBlurs(void) {
   free(heldSharp);
 }
 
+// A layer that moves by itself is blurred while it moves: a label's tail
+// drawing out smears, a label holding still draws exactly as it would sharp,
+// and a glitch, which changes in steps, stays sharp.
+static void testMovingLayersBlur(void) {
+  NSDictionary *fade = @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @200, @"value" : @1} ]};
+  TextState *(^label)(double, double) = ^TextState *(double elapsed, double exposure) {
+    NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"label"} ], @"motion" : @{@"in" : @{@"whole" : @[ fade ]}}};
+    return MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
+                     (TextTiming){elapsed, 4, {YES, YES}, exposure});
+  };
+  size_t (^differing)(TextState *, TextState *) = ^size_t(TextState *a, TextState *b) {
+    uint8_t *one = ExposedCoverage(a), *two = ExposedCoverage(b);
+    size_t count = 0;
+    for (size_t i = 0; i < 1920 * 1080; ++i) count += abs((int)one[i] - (int)two[i]) > 3;
+    free(one);
+    free(two);
+    return count;
+  };
+  const double frame = 1.0 / 30;
+  assert(differing(label(0.27, frame), label(0.27, 0)) > 50);
+  assert(differing(label(2, frame), label(2, 0)) == 0);
+  NSDictionary *glitch = @{@"layers" : @[ @{@"shader" : @"face"}, @{@"shader" : @"glitch"} ]};
+  TextState *(^glitched)(double) = ^TextState *(double exposure) {
+    return MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:glitch],
+                     (TextTiming){2, 4, {YES, YES}, exposure});
+  };
+  assert(differing(glitched(frame), glitched(0)) == 0);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -322,6 +351,7 @@ int main(void) {
     testBrokenLayersArePassedOver();
     testOutlinesFadeWithTheirWord();
     testMovingTextBlurs();
+    testMovingLayersBlur();
     puts("ShaderLayerTests passed");
   }
   return 0;

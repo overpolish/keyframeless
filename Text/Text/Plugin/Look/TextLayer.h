@@ -42,6 +42,11 @@ NS_ASSUME_NONNULL_BEGIN
 // the whole frame. Layers run only over the part of the frame within reach of
 // the text, the padded box and the points layers declare, unless one says so.
 @property(nonatomic, readonly) BOOL drawsWholeFrame;
+// Whether its source says, with a `// #moves` line, that what it draws moves
+// as time passes, as a label's tail drawing out does, so frames where it
+// changes are motion blurred. A layer that only flickers, changing in steps,
+// leaves it out and stays sharp.
+@property(nonatomic, readonly) BOOL moves;
 // A control's value as the shader receives it (SSParameter.h): the stored one
 // kept to what the control allows, or the default.
 - (simd_float4)valueForParameter:(SSParameter *)parameter;

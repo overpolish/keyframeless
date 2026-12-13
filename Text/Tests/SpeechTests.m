@@ -3,6 +3,7 @@
 // said or going off as later ones are, and the marks on the said word (its
 // colour, pill, underline and glow) where the render paints them.
 #import "SceneSupport.h"
+#import "TextMotionBlur.h"
 #import "TextLookJSON.h"
 
 static const TextMotionPlay Both = {YES, YES};
@@ -161,6 +162,25 @@ static void testWordByWordPlaysTheEntranceOnce(void) {
   assert(wholeDrop > 5 && Near(eachDrop, wholeDrop, 2));
 }
 
+// A word fading in under the pill fades in already turned dark, never showing
+// its own white first, and the pill sliding to the next word is blurred.
+static void testPillTurnsTheWordAsItFadesIn(void) {
+  NSString *look = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\", \"values\": {\"uColor\": \"#ffd60a\"}}],"
+                   @" \"motion\": {\"in\": {\"word\": [{\"property\": \"opacity\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 200, \"value\": 1}]}]}}}";
+  TextScene *fading = SpeechScene(@"one two three", look, (TextTiming){0.1, 3, Both, 0});
+  TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
+  simd_float4 inked = SolidColour(fading, plain, fading.layout.words[0].bounds);
+  // Dark type over the yellow pill, both half faded in; the white face showing
+  // through would bring in blue, which the pill has almost none of.
+  assert(inked.w > 0.3 && inked.z / inked.w < 0.05);
+  // The second word is said at a second, and the pill slides to it.
+  const double frame = 1.0 / 30;
+  TextScene *sliding = SpeechScene(@"one two three", look, (TextTiming){1.05, 3, Both, frame});
+  TextScene *before = SpeechScene(@"one two three", look, (TextTiming){1.05 - frame, 3, Both, 0});
+  assert(TextExposureSamples(before, sliding, 1) >= TextExposureSamplesFewest);
+}
+
 // The words settings and the marking layers keep what they set through JSON,
 // a control with no value taking its shader's default.
 static void testWordsRoundTrip(void) {
@@ -264,6 +284,7 @@ int main(void) {
     testWordGlowsHandOver();
     testRevealedWordsComeAndGo();
     testWordByWordPlaysTheEntranceOnce();
+    testPillTurnsTheWordAsItFadesIn();
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();

@@ -4,7 +4,9 @@
 // A box over the word being said, sliding to each word as it is said. The type
 // it covers takes black or white, whichever reads on it, unless the look gives
 // the said word a colour, so only what the box covers turns as it slides; it
-// goes in front of the face.
+// goes in front of the face. Inside the box the type is drawn in that colour
+// at its own opacity in place of what is below, so a word fading in under the
+// box fades in turned, never showing its own colour first.
 
 // #color label="Color" default="#ffd60a"
 uniform vec4 uColor;
@@ -17,7 +19,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   fragColor = below(fragCoord);
   if (!iHasSaid) return;
   vec4 box = grow(mix(iSaidFrom, iSaidTo, iSaidSlide), uPadding * iEm);
-  float cover = edge(boxDistance(saidRest(fragCoord), box, uRadius * iEm)) * iSaidOpacity;
-  vec4 inked = mix(premultiplied(uColor), premultiplied(iSaidColor), textMasks(fragCoord).r);
-  fragColor = over(inked * cover, fragColor);
+  float inside = edge(boxDistance(saidRest(fragCoord), box, uRadius * iEm));
+  vec4 pill = over(premultiplied(iSaidColor) * textMasks(fragCoord).r, premultiplied(uColor) * iSaidOpacity);
+  fragColor = mix(fragColor, pill, inside);
 }
