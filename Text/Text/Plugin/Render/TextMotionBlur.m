@@ -132,8 +132,17 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
   // found across the inputs, which reach as far as the layers draw around the
   // glyphs; a pixel past a nearer reach would stop smearing where a word's
   // outline or glow trails behind it.
-  float reach = (float)MIN(MAX(inputs.shape.width, inputs.shape.height), 1024);
-  id<MTLTexture> owners = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:inputs.shape.width height:inputs.shape.height forCommands:commands];
+  // They depend only on the inputs, so inputs that are kept keep them too.
+  // Measured at the distance fields' resolution over their frame.
+  NSUInteger fieldWidth = inputs.fieldWidth, fieldHeight = inputs.fieldHeight;
+  float reach = (float)MIN(MAX(fieldWidth, fieldHeight), 1024);
+  id<MTLTexture> owners = inputs.ownerField, coverage = nil, words = nil;
+  BOOL measure = !owners;
+  if (measure) {
+    owners = inputs.keepable ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight]
+                             : [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight forCommands:commands];
+    if (!TextInputsEncodeFieldCoverage(inputs, metal, commands, YES, &coverage, NULL, &words)) owners = nil;
+  }
   // Motion 0 is the whole text's; motion k is word k - 1's, as the words input
   // numbers them. Each maps where a point is now to where it was as the
   // shutter opened.
@@ -148,12 +157,16 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
     motion[2 * k + 1] = (simd_float4){(float)back.tx, (float)back.ty, 0, 0};
   }
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  // The inputs may lie at rest, shown in the frame through the whole pose.
+  CGAffineTransform rest = CGAffineTransformInvert(closed.inputsToFrame);
   RSSmearPlacement placement = {{(float)(1 / scaleX), (float)(1 / scaleY)},
                                 {(float)((CGRectGetMinX(tile) - CGRectGetMinX(image)) / scaleX),
                                  (float)((CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY)},
-                                {(float)CGRectGetMinX(inputs.frame), (float)CGRectGetMinY(inputs.frame),
-                                 (float)CGRectGetWidth(inputs.frame), (float)CGRectGetHeight(inputs.frame)}};
-  if (!owners || !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.words, (simd_uint2){0, 0}, reach, owners) ||
+                                {(float)CGRectGetMinX(inputs.fieldFrame), (float)CGRectGetMinY(inputs.fieldFrame),
+                                 (float)CGRectGetWidth(inputs.fieldFrame), (float)CGRectGetHeight(inputs.fieldFrame)},
+                                {(float)rest.a, (float)rest.b, (float)rest.c, (float)rest.d},
+                                {(float)rest.tx, (float)rest.ty, 0, 0}};
+  if (!owners || (measure && !RSEncodeDistanceField(metal, commands, coverage, words, (simd_uint2){0, 0}, reach, owners)) ||
       !RSEncodeSmear(metal, commands, picture, owners, placement, motions, smeared) ||
       !RSEncodeCopy(metal, commands, smeared, output, (simd_uint2){0, 0})) {
     if (error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
@@ -167,6 +180,7 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
     return NO;
   }
   if (fresh) TextInputsKeep(inputs);
+  if (measure && inputs.keepable) TextInputsKeepOwners(inputs, owners);
   return YES;
 }
 

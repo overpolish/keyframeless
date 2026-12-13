@@ -12,8 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface TextScene () {
  @package
   NSArray<TextWord *> *_words;
-  // Each word's transform and opacity, indexed like `_words`.
-  NSMutableData *_transforms, *_alphas;
+  // Each word's transform and opacity, indexed like `_words`, and the opacity
+  // its glyphs are drawn into the inputs with.
+  NSMutableData *_transforms, *_alphas, *_inputAlphas;
 }
 @end
 

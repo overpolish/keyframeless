@@ -24,12 +24,18 @@ static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 @interface TextInputs ()
 @property(nonatomic) id<MTLTexture> shape, opacity, words, textField, insideField, saidField, strokeField, strokeSegments,
     strokeOwner;
-@property(nonatomic) CGRect frame;
+@property(nonatomic) CGRect frame, fieldFrame;
+@property(nonatomic) NSUInteger fieldFactor, fieldWidth, fieldHeight;
+@property(nonatomic) simd_int2 fieldOrigin;
+@property(atomic) id<MTLTexture> ownerField;
 @property(nonatomic, copy) NSData *key;
 @property(nonatomic) NSUInteger cost;
 @end
 
 @implementation TextInputs
+- (BOOL)keepable {
+  return self.key != nil;
+}
 @end
 
 // Keys asked for once. Inputs are kept only when their key comes again, so
@@ -55,44 +61,65 @@ static NSCache<NSData *, TextInputs *> *TextInputsKept(void) {
   return kept;
 }
 
-static id<MTLTexture> TextUploaded(id<MTLDevice> device, const uint8_t *bytes, NSUInteger width, NSUInteger height,
-                                   MTLPixelFormat format, NSUInteger bytesPerPixel) {
-  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
-                                                                                       width:width
-                                                                                      height:height
-                                                                                   mipmapped:NO];
-  descriptor.usage = MTLTextureUsageShaderRead;
-  descriptor.storageMode = MTLStorageModeShared;
-  id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
-  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:bytes bytesPerRow:width * bytesPerPixel];
-  return texture;
-}
+// How many of their own pixels to the em the distance fields keep at most.
+// Distances change smoothly, so big type measures them at a fraction of the
+// frame's resolution: at 4K a 700 pixel em measured in full cost 90 ms a frame
+// whenever the words moved.
+static const CGFloat TextFieldPixelsPerEm = 160;
+// How far past the words' boxes glyphs may reach, in ems, as TextLayout allows
+// for italics, accents and descenders, and in pixels for anti-aliasing.
+static const CGFloat TextGlyphOverhang = 0.25, TextGlyphOverhangPixels = 2;
 
-// The segments as rows of TextStrokeSegmentRow segments, two texels each; the
-// rest of the last row lies far off, so no pixel finds it near.
-static const NSUInteger TextStrokeSegmentRow = 1024;
-
-static id<MTLTexture> TextSegmentTable(id<MTLDevice> device, NSData *segments) {
-  NSUInteger count = segments.length / sizeof(TextStrokeSegment), rows = MAX((count + TextStrokeSegmentRow - 1) / TextStrokeSegmentRow, (NSUInteger)1);
-  NSMutableData *table = [NSMutableData dataWithLength:rows * TextStrokeSegmentRow * sizeof(TextStrokeSegment)];
-  TextStrokeSegment *row = table.mutableBytes;
-  for (NSUInteger i = count; i < rows * TextStrokeSegmentRow; ++i) row[i] = (TextStrokeSegment){{1e9f, 1e9f}, {1e9f, 1e9f}, 2, 0, {0, 0}};
-  memcpy(row, segments.bytes, segments.length);
-  return TextUploaded(device, table.bytes, TextStrokeSegmentRow * 2, rows, MTLPixelFormatRGBA32Float, 16);
-}
-
-// Where the inputs cover, in the host's pixels: where the glyphs land and as
-// far around them as shapes are measured, within reach of the tile. Drawing
-// and uploading whole frames cost 17 ms a frame at 4K. Null without glyphs.
-static CGRect TextInputRegion(TextScene *scene, CGSize frame, CGRect image, CGRect tile, CGFloat reach) {
-  CGRect glyphs = scene.glyphBounds;
+// A region of the inputs' space in the host's pixels (the scene's
+// inputsToFrame shows that space in the frame): where the glyphs land grown by
+// `grow` frame pixels, within reach of the tile. Drawing and uploading whole
+// frames cost 17 ms a frame at 4K. Null without glyphs.
+static CGRect TextInputRegion(TextScene *scene, CGSize frame, CGRect image, CGRect tile, CGFloat grow, CGFloat reach) {
+  CGRect glyphs = scene.inputGlyphBounds;
   if (CGRectIsNull(glyphs)) return CGRectNull;
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
-  CGRect grown = CGRectInset(glyphs, -reach, -reach);
+  CGRect grown = CGRectInset(glyphs, -grow, -grow);
   CGRect region = CGRectIntegral(CGRectMake(CGRectGetMinX(image) + grown.origin.x * scaleX,
                                             CGRectGetMinY(image) + grown.origin.y * scaleY, grown.size.width * scaleX,
                                             grown.size.height * scaleY));
-  return CGRectIntersection(region, CGRectInset(tile, -(reach + scene.em) * scaleX, -(reach + scene.em) * scaleY));
+  CGRect tileFrame = CGRectMake((CGRectGetMinX(tile) - CGRectGetMinX(image)) / scaleX, (CGRectGetMinY(tile) - CGRectGetMinY(image)) / scaleY,
+                                CGRectGetWidth(tile) / scaleX, CGRectGetHeight(tile) / scaleY);
+  CGRect seen = CGRectApplyAffineTransform(tileFrame, CGAffineTransformInvert(scene.inputsToFrame));
+  seen = CGRectInset(seen, -(reach + scene.em), -(reach + scene.em));
+  return CGRectIntegral(CGRectIntersection(
+      region, CGRectMake(CGRectGetMinX(image) + seen.origin.x * scaleX, CGRectGetMinY(image) + seen.origin.y * scaleY,
+                         seen.size.width * scaleX, seen.size.height * scaleY)));
+}
+
+static CGRect TextFrameRectOf(CGRect host, CGRect image, CGFloat scaleX, CGFloat scaleY) {
+  return CGRectMake((CGRectGetMinX(host) - CGRectGetMinX(image)) / scaleX, (CGRectGetMinY(host) - CGRectGetMinY(image)) / scaleY,
+                    CGRectGetWidth(host) / scaleX, CGRectGetHeight(host) / scaleY);
+}
+
+BOOL TextInputsEncodeFieldCoverage(TextInputs *inputs, RSMetal *metal, id<MTLCommandBuffer> commands, BOOL scratch,
+                                   id<MTLTexture> _Nullable *coverage, id<MTLTexture> _Nullable *values,
+                                   id<MTLTexture> _Nullable *words) {
+  if (inputs.fieldFactor == 1 && simd_equal(inputs.fieldOrigin, (simd_int2){0, 0}) && inputs.fieldWidth == inputs.shape.width &&
+      inputs.fieldHeight == inputs.shape.height) {
+    if (coverage) *coverage = inputs.shape;
+    if (values) *values = inputs.opacity;
+    if (words) *words = inputs.words;
+    return YES;
+  }
+  id<MTLTexture> (^make)(MTLPixelFormat) = ^id<MTLTexture>(MTLPixelFormat format) {
+    return scratch ? [metal scratchTextureWithFormat:format width:inputs.fieldWidth height:inputs.fieldHeight forCommands:commands]
+                   : [metal textureWithFormat:format width:inputs.fieldWidth height:inputs.fieldHeight];
+  };
+  uint32_t factor = (uint32_t)inputs.fieldFactor;
+  BOOL (^reduce)(id<MTLTexture>, RSDownsampleMode, MTLPixelFormat, id<MTLTexture> _Nullable *) =
+      ^BOOL(id<MTLTexture> source, RSDownsampleMode mode, MTLPixelFormat format, id<MTLTexture> _Nullable *into) {
+        if (!into) return YES;
+        *into = make(format);
+        return *into && RSEncodeDownsample(metal, commands, source, inputs.fieldOrigin, factor, mode, *into);
+      };
+  return reduce(inputs.shape, RSDownsampleAverage, MTLPixelFormatRGBA8Unorm, coverage) &&
+         reduce(inputs.opacity, RSDownsampleMax, MTLPixelFormatRGBA8Unorm, values) &&
+         reduce(inputs.words, RSDownsampleCentre, MTLPixelFormatR8Unorm, words);
 }
 
 TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
@@ -101,10 +128,23 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   *fresh = NO;
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
   CGFloat reach = scene ? (TextInputReach + scene.state.look.outlineWidth) * scene.em : 0;
-  CGRect region = scene ? TextInputRegion(scene, frame, image, tile, reach) : CGRectNull;
+  // The glyphs are drawn at full resolution only where they reach, and their
+  // distances measured further out at fewer pixels to the em. Pen strokes keep
+  // one region at full resolution, as their segment numbers must come through
+  // exactly.
+  CGRect fields = scene ? TextInputRegion(scene, frame, image, tile, reach, reach) : CGRectNull, region = fields;
+  NSUInteger factor = 1;
+  if (scene && !measureStrokes && !CGRectIsNull(fields)) {
+    factor = MAX((NSUInteger)1, (NSUInteger)floor(scene.em * scaleX / TextFieldPixelsPerEm));
+    region = TextInputRegion(scene, frame, image, tile, TextGlyphOverhang * scene.em + TextGlyphOverhangPixels / scaleX, reach);
+  }
+  NSUInteger fieldWidth = CGRectIsNull(fields) ? 1 : (NSUInteger)ceil(CGRectGetWidth(fields) / factor);
+  NSUInteger fieldHeight = CGRectIsNull(fields) ? 1 : (NSUInteger)ceil(CGRectGetHeight(fields) / factor);
+  if (!CGRectIsNull(fields)) fields.size = CGSizeMake(fieldWidth * factor, fieldHeight * factor);
   NSMutableData *key = scene ? [scene.inputKey mutableCopy] : [NSMutableData data];
   const double placed[] = {frame.width, frame.height, image.origin.x, image.origin.y, image.size.width, image.size.height,
-                           region.origin.x, region.origin.y, region.size.width, region.size.height, reach,
+                           region.origin.x, region.origin.y, region.size.width, region.size.height, fields.origin.x,
+                           fields.origin.y, fields.size.width, fields.size.height, reach, factor,
                            measureText, measureSaid, measureStrokes};
   [key appendBytes:placed length:sizeof placed];
   TextInputs *kept = [TextInputsKept() objectForKey:key];
@@ -121,69 +161,54 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   TextInputs *inputs = [[TextInputs alloc] init];
   // With no glyphs the inputs sit far off the frame, so every lookup misses
   // them.
-  inputs.frame = CGRectIsNull(region) ? CGRectMake(-1e6, -1e6, 1, 1)
-                                      : CGRectMake((CGRectGetMinX(region) - CGRectGetMinX(image)) / scaleX,
-                                                   (CGRectGetMinY(region) - CGRectGetMinY(image)) / scaleY,
-                                                   CGRectGetWidth(region) / scaleX, CGRectGetHeight(region) / scaleY);
+  CGRect nowhere = CGRectMake(-1e6, -1e6, 1, 1);
+  inputs.frame = CGRectIsNull(region) ? nowhere : TextFrameRectOf(region, image, scaleX, scaleY);
+  inputs.fieldFrame = CGRectIsNull(fields) ? nowhere : TextFrameRectOf(fields, image, scaleX, scaleY);
+  inputs.fieldFactor = factor;
+  inputs.fieldWidth = fieldWidth;
+  inputs.fieldHeight = fieldHeight;
+  inputs.fieldOrigin = CGRectIsNull(fields) ? (simd_int2){0, 0}
+                                            : (simd_int2){(int)(CGRectGetMinX(fields) - CGRectGetMinX(region)),
+                                                          (int)(CGRectGetMinY(fields) - CGRectGetMinY(region))};
   id<MTLDevice> device = metal.device;
-  inputs.shape = TextUploaded(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
-  inputs.opacity = TextUploaded(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
-  inputs.words = TextUploaded(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
+  inputs.shape = TextUploadedTexture(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
+  inputs.opacity = TextUploadedTexture(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
+  inputs.words = TextUploadedTexture(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
   BOOL said = measureSaid && scene && scene.said.word != NSNotFound;
   id<MTLTexture> unmeasured = (!measureText || !said || !measureStrokes)
                                   ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1]
                                   : nil;
-  inputs.textField = measureText ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
-  inputs.insideField = measureText ? [metal textureWithFormat:MTLPixelFormatR16Float width:width height:height] : unmeasured;
-  inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
-  float reachPixels = (float)(reach * scaleX);
+  inputs.textField = measureText ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight] : unmeasured;
+  inputs.insideField = measureText ? [metal textureWithFormat:MTLPixelFormatR16Float width:fieldWidth height:fieldHeight] : unmeasured;
+  inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight] : unmeasured;
+  float reachPixels = (float)(reach * scaleX / factor);
   // Nothing inside a letter lies deeper than half its stroke, so the distance
   // inside is measured only half an em in.
-  float insideReach = scene ? (float)(TextInsideReach * scene.em * scaleX) : 1;
-  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.insideField || !inputs.saidField ||
-      (measureText &&
-       (!RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||
-        !RSEncodeInsideDistanceField(metal, commands, inputs.shape, 0, insideReach, inputs.insideField))) ||
-      (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
-                                      inputs.saidField)))
+  float insideReach = scene ? (float)(TextInsideReach * scene.em * scaleX / factor) : 1;
+  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.insideField || !inputs.saidField)
+    return nil;
+  id<MTLTexture> coverage = nil, values = nil;
+  if ((measureText || said) && !TextInputsEncodeFieldCoverage(inputs, metal, commands, YES, &coverage, &values, NULL))
+    return nil;
+  if ((measureText &&
+       (!RSEncodeDistanceField(metal, commands, coverage, values, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||
+        !RSEncodeInsideDistanceField(metal, commands, coverage, 0, insideReach, inputs.insideField))) ||
+      (said && !RSEncodeDistanceField(metal, commands, coverage, values, (simd_uint2){2, 3}, reachPixels, inputs.saidField)))
     return nil;
   inputs.strokeField = inputs.strokeSegments = inputs.strokeOwner = unmeasured;
   if (measureStrokes && !CGRectIsNull(region)) {
-    // The strokes drawn thin and measured, so every pixel knows the stroke
-    // segments nearest it, the earliest and latest where strokes cross: the
-    // field's second channel measures the same strokes again to carry the
-    // latest. It is kept in 32 bits a channel so the numbers come through
-    // exactly.
-    size_t pixels = width * height;
-    NSMutableData *thin = [NSMutableData dataWithLength:pixels];
-    NSMutableData *earliest = [NSMutableData dataWithLength:pixels * 2], *latest = [NSMutableData dataWithLength:pixels * 2];
-    NSData *segments = nil;
-    NSMutableData *owners = [NSMutableData dataWithLength:pixels * sizeof(simd_float2)];
-    if (!TextRasterizeStrokes(scene, frame, image, region, shape.bytes, thin.mutableBytes, earliest.mutableBytes,
-                              latest.mutableBytes, owners.mutableBytes, &segments))
+    id<MTLTexture> strokeField = nil, strokeSegments = nil, strokeOwner = nil;
+    if (!TextMeasureStrokes(scene, frame, image, region, shape.bytes, metal, commands, reachPixels, &strokeField, &strokeSegments,
+                            &strokeOwner))
       return nil;
-    inputs.strokeOwner = TextUploaded(device, owners.bytes, width, height, MTLPixelFormatRG32Float, sizeof(simd_float2));
-    NSMutableData *twice = [NSMutableData dataWithLength:pixels * 2], *both = [NSMutableData dataWithLength:pixels * 4];
-    const uint8_t *cover = thin.bytes;
-    const uint16_t *firstAt = earliest.bytes, *lastAt = latest.bytes;
-    uint8_t *coverTwice = twice.mutableBytes;
-    uint16_t *numbersAt = both.mutableBytes;
-    for (size_t i = 0; i < pixels; ++i) {
-      coverTwice[2 * i] = coverTwice[2 * i + 1] = cover[i];
-      numbersAt[2 * i] = firstAt[i];
-      numbersAt[2 * i + 1] = lastAt[i];
-    }
-    id<MTLTexture> coverage = TextUploaded(device, twice.bytes, width, height, MTLPixelFormatRG8Unorm, 2);
-    id<MTLTexture> numbers = TextUploaded(device, both.bytes, width, height, MTLPixelFormatRG16Unorm, 4);
-    inputs.strokeField = [metal textureWithFormat:MTLPixelFormatRGBA32Float width:width height:height];
-    inputs.strokeSegments = TextSegmentTable(device, segments);
-    if (!coverage || !numbers || !inputs.strokeField || !inputs.strokeSegments || !inputs.strokeOwner ||
-        !RSEncodeDistanceField(metal, commands, coverage, numbers, (simd_uint2){0, 1}, reachPixels, inputs.strokeField))
-      return nil;
+    inputs.strokeField = strokeField;
+    inputs.strokeSegments = strokeSegments;
+    inputs.strokeOwner = strokeOwner;
   }
   if ([TextInputsSeen() objectForKey:key]) {
     inputs.key = key;
-    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 10 : 0) + (said ? 8 : 0) + (measureStrokes ? 24 : 0));
+    inputs.cost = width * height * (4 + 4 + 1 + (measureStrokes ? 24 : 0)) +
+                  fieldWidth * fieldHeight * ((measureText ? 10 : 0) + (said ? 8 : 0));
   } else {
     [TextInputsSeen() setObject:NSNull.null forKey:key];
   }
@@ -193,6 +218,13 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
 
 void TextInputsKeep(TextInputs *inputs) {
   if (inputs.key) [TextInputsKept() setObject:inputs forKey:inputs.key cost:inputs.cost];
+}
+
+void TextInputsKeepOwners(TextInputs *inputs, id<MTLTexture> owners) {
+  if (!inputs.key || inputs.ownerField) return;
+  inputs.ownerField = owners;
+  inputs.cost += owners.width * owners.height * 8;
+  TextInputsKeep(inputs);
 }
 
 void TextInputsRelease(void) {

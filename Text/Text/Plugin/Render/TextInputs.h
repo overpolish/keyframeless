@@ -17,7 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 // opacity and which word covers each pixel (TextRaster.h), and the distance
 // fields measured from them, for the region of a frame where the glyphs land
 // and as far around them as shapes are measured. `frame` is where that region
-// sits in frame space, for the shaders to find it.
+// sits in the inputs' space, which the scene's inputsToFrame shows in the
+// frame, for the shaders to find it.
 @interface TextInputs : NSObject
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
 // How far inside the glyphs each pixel is from their edge, in red, measured
@@ -30,6 +31,20 @@ NS_ASSUME_NONNULL_BEGIN
 // writes each pixel they cover, with how fast that changes, or -1.
 @property(nonatomic, readonly) id<MTLTexture> strokeField, strokeSegments, strokeOwner;
 @property(nonatomic, readonly) CGRect frame;
+// The distance fields cover more than the glyphs, at a whole `fieldFactor`
+// fewer pixels each way for big type: `fieldFrame` in the inputs' space,
+// `fieldWidth` by `fieldHeight` pixels, the first starting `fieldOrigin`
+// pixels from the glyph textures' first, each spanning fieldFactor by
+// fieldFactor of theirs.
+@property(nonatomic, readonly) CGRect fieldFrame;
+@property(nonatomic, readonly) NSUInteger fieldFactor, fieldWidth, fieldHeight;
+@property(nonatomic, readonly) simd_int2 fieldOrigin;
+// Which word each pixel follows when the text's motion is smeared
+// (TextMotionBlur.h): measured once for these inputs and kept with them, nil
+// until a smeared frame has. `keepable` says whether the inputs will be kept
+// for later frames, so measuring is worth keeping too.
+@property(atomic, readonly, nullable) id<MTLTexture> ownerField;
+@property(nonatomic, readonly) BOOL keepable;
 @end
 
 // The inputs for `scene` drawn as `image`, kept to within reach of `tile`.
@@ -52,6 +67,17 @@ TextInputs *_Nullable TextInputsFor(TextScene *_Nullable scene, CGSize frame, CG
                                     RSMetal *metal, id<MTLCommandBuffer> commands, BOOL measureText,
                                     BOOL measureSaid, BOOL measureStrokes, BOOL *fresh);
 void TextInputsKeep(TextInputs *inputs);
+// Encodes the glyphs' shape, opacity and word numbers as the distance fields
+// see them, at their resolution over their frame, for those of `coverage`,
+// `values` and `words` given: the glyph textures themselves when the two
+// match, else reduced into scratch textures for `commands` or, without
+// `scratch`, textures of their own.
+BOOL TextInputsEncodeFieldCoverage(TextInputs *inputs, RSMetal *metal, id<MTLCommandBuffer> commands, BOOL scratch,
+                                   id<MTLTexture> _Nullable *_Nullable coverage, id<MTLTexture> _Nullable *_Nullable values,
+                                   id<MTLTexture> _Nullable *_Nullable words);
+// Keeps `owners`, measured for `inputs` by commands that have completed, with
+// them.
+void TextInputsKeepOwners(TextInputs *inputs, id<MTLTexture> owners);
 
 // Notes that a frame was drawn on `metal`. Once nothing has been drawn for a
 // few seconds, the kept inputs and `metal`'s scratch textures are let go, so

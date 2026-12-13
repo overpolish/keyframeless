@@ -5,7 +5,21 @@
 
 #import "TextScene_Private.h"
 
+#import "TextChain.h"
 #import "TextLookJSON.h"
+
+// How far the whole text may be enlarged before glyph inputs drawn at rest,
+// read enlarged through its pose, would soften visibly.
+static const CGFloat TextRestInputScaleLimit = 1.25;
+
+// Whether the whole text's pose only moves, turns and evenly scales it, and by
+// no more than TextRestInputScaleLimit, so its glyph inputs can be drawn at
+// rest and read through the pose. Turning about an axis squashes the text
+// unevenly, which distances measured at rest would not follow.
+static BOOL TextPoseKeepsInputsAtRest(CGAffineTransform pose) {
+  CGFloat scale = hypot(pose.a, pose.b), slack = 1e-6 * scale;
+  return scale > 0 && scale <= TextRestInputScaleLimit && fabs(pose.a - pose.d) <= slack && fabs(pose.b + pose.c) <= slack;
+}
 
 // A pose as a transform of frame space about `centre`: offsets are in ems
 // and run down the picture, rotation runs clockwise on it. A flat transform
@@ -48,6 +62,12 @@ static CGPoint TextCentre(CGRect rect) {
                                   play:(TextMotionPlay){timing.play.in && !reveal, timing.play.out}];
   _wholeTransform = TextPoseTransform(whole, TextCentre(layout.box), _em);
   _wholeOpacity = whole.opacity;
+  // Pen strokes are placed in frame space with the whole pose (TextStrokes.h),
+  // so inputs holding them take the pose too.
+  BOOL rest = TextPoseKeepsInputsAtRest(_wholeTransform) && !TextLookReadsStrokes(look);
+  _inputTransform = rest ? CGAffineTransformIdentity : _wholeTransform;
+  _inputsToFrame = rest ? _wholeTransform : CGAffineTransformIdentity;
+  _inputOpacity = rest ? 1 : whole.opacity;
   NSArray<TextWord *> *words = layout.words;
   NSUInteger count = words.count;
   _words = words;
@@ -61,8 +81,9 @@ static CGPoint TextCentre(CGRect rect) {
   NSUInteger visible = timing.duration > 0 ? settings.visible : 0;
   _transforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
   _alphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
+  _inputAlphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
   CGAffineTransform *transforms = _transforms.mutableBytes;
-  CGFloat *alphas = _alphas.mutableBytes;
+  CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;
   CGRect glyphs = CGRectNull;
   for (NSUInteger i = 0; i < count; ++i) {
     TextPose pose;
@@ -82,9 +103,10 @@ static CGPoint TextCentre(CGRect rect) {
     }
     transforms[i] = TextPoseTransform(pose, TextCentre(words[i].bounds), _em);
     alphas[i] = pose.opacity * whole.opacity;
-    if (alphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(words[i].bounds, transforms[i]));
+    inputAlphas[i] = pose.opacity * _inputOpacity;
+    if (inputAlphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(words[i].bounds, transforms[i]));
   }
-  _glyphBounds = CGRectIsNull(glyphs) ? glyphs : CGRectApplyAffineTransform(glyphs, _wholeTransform);
+  _inputGlyphBounds = CGRectIsNull(glyphs) ? glyphs : CGRectApplyAffineTransform(glyphs, _inputTransform);
   return self;
 }
 
@@ -105,15 +127,15 @@ static CGPoint TextCentre(CGRect rect) {
 // Every word, or word `only` alone with the spaces left out.
 - (void)drawGlyphs:(TextGlyphs)which only:(NSUInteger)only shape:(BOOL)shape inContext:(CGContextRef)context {
   NSUInteger count = _words.count;
-  NSMutableData *picked = [_alphas mutableCopy];
+  NSMutableData *picked = [_inputAlphas mutableCopy];
   CGFloat *alphas = picked.mutableBytes;
   for (NSUInteger i = 0; i < count; ++i) {
     if (only != NSNotFound && i != only) alphas[i] = 0;
     else if (shape && alphas[i] > 0) alphas[i] = 1;
   }
-  CGFloat between = only != NSNotFound ? 0 : shape ? (_wholeOpacity > 0 ? 1 : 0) : _wholeOpacity;
+  CGFloat between = only != NSNotFound ? 0 : shape ? (_inputOpacity > 0 ? 1 : 0) : _inputOpacity;
   CGContextSaveGState(context);
-  CGContextConcatCTM(context, _wholeTransform);
+  CGContextConcatCTM(context, _inputTransform);
   [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];
   CGContextRestoreGState(context);
 }
@@ -134,17 +156,17 @@ static CGPoint TextCentre(CGRect rect) {
   text(state.look.JSONString);
   const double numbers[] = {style.size, style.lineSpacing, style.tracking, placement.position.x, placement.position.y,
                             placement.width, placement.alignment, placement.anchor,
-                            _wholeTransform.a, _wholeTransform.b, _wholeTransform.c, _wholeTransform.d,
-                            _wholeTransform.tx, _wholeTransform.ty, _wholeOpacity, (double)_said.word};
+                            _inputTransform.a, _inputTransform.b, _inputTransform.c, _inputTransform.d,
+                            _inputTransform.tx, _inputTransform.ty, _inputOpacity, (double)_said.word};
   [key appendBytes:numbers length:sizeof numbers];
   [key appendData:_transforms];
-  [key appendData:_alphas];
+  [key appendData:_inputAlphas];
   return key;
 }
 
 - (BOOL)wordsShowWhole {
-  const CGFloat *alphas = _alphas.bytes;
-  NSUInteger count = _alphas.length / sizeof(CGFloat);
+  const CGFloat *alphas = _inputAlphas.bytes;
+  NSUInteger count = _inputAlphas.length / sizeof(CGFloat);
   for (NSUInteger i = 0; i < count; ++i)
     if (alphas[i] != 1) return NO;
   return YES;

@@ -5,6 +5,8 @@
 
 #pragma once
 
+#import <Metal/Metal.h>
+
 #import "TextScene.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -26,6 +28,11 @@ NS_ASSUME_NONNULL_BEGIN
 // yields empty ones.
 BOOL TextRasterizeInputs(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
                          uint8_t *opacity, uint8_t *words);
+
+// A shader-readable texture holding `bytes`, `width` by `height` pixels of
+// `format` packed `bytesPerPixel` apart. Nil when the GPU cannot make room.
+id<MTLTexture> _Nullable TextUploadedTexture(id<MTLDevice> device, const void *bytes, NSUInteger width, NSUInteger height,
+                                             MTLPixelFormat format, NSUInteger bytesPerPixel);
 
 // The transform from frame space to a bitmap of `region`, `height` rows tall,
 // whose first stored row is the region's bottom edge, as FxPlug textures are.

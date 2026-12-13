@@ -29,6 +29,8 @@ static const CGFloat TextInputReach = 2;
 // Whether any of `look`'s layers samples the picture under the title, so it
 // is worth handing over.
 BOOL TextLookReadsBackdrop(TextLook *look);
+// Whether a layer reads the text's pen strokes.
+BOOL TextLookReadsStrokes(TextLook *look);
 
 // Renders `scene`'s layers into `output`, whose pixels are `tile` of a frame
 // `frame` big at full resolution rendered as `image`, both in the host's

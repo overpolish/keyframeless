@@ -70,7 +70,8 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
   CGRect reached = CGRectInset(TextReachedBox(scene.state, scene.layout), -margin, -margin);
   reached = CGRectUnion(reached, CGRectApplyAffineTransform(reached, scene.wholeTransform));
   // Inputs with no glyphs sit far off the frame and reach nothing.
-  if (CGRectGetMinX(inputs.frame) > -1e5) reached = CGRectUnion(reached, inputs.frame);
+  if (CGRectGetMinX(inputs.fieldFrame) > -1e5)
+    reached = CGRectUnion(reached, CGRectApplyAffineTransform(inputs.fieldFrame, scene.inputsToFrame));
   CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
   CGRect host = CGRectIntegral(CGRectMake(CGRectGetMinX(image) + CGRectGetMinX(reached) * scaleX,
                                           CGRectGetMinY(image) + CGRectGetMinY(reached) * scaleY,
@@ -88,6 +89,18 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
 }
 
 @end
+
+static BOOL TextShaderReadsStrokes(SSShader *shader) {
+  return [shader textureIndexForName:@"iTextStroke"] != NSNotFound ||
+         [shader textureIndexForName:@"iTextStrokeSegments"] != NSNotFound ||
+         [shader textureIndexForName:@"iTextStrokeOwner"] != NSNotFound;
+}
+
+BOOL TextLookReadsStrokes(TextLook *look) {
+  for (TextLayer *layer in look.layers)
+    if (TextShaderReadsStrokes(SSTranspile(layer.source, TextShaderHost.host))) return YES;
+  return NO;
+}
 
 BOOL TextLookReadsBackdrop(TextLook *look) {
   for (TextLayer *layer in look.layers)
@@ -137,9 +150,7 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     [shaders addObject:shader];
     measureText |= [shader textureIndexForName:@"iTextDistance"] != NSNotFound;
     measureSaid |= [shader textureIndexForName:@"iSaidDistance"] != NSNotFound;
-    measureStrokes |= [shader textureIndexForName:@"iTextStroke"] != NSNotFound ||
-                      [shader textureIndexForName:@"iTextStrokeSegments"] != NSNotFound ||
-                      [shader textureIndexForName:@"iTextStrokeOwner"] != NSNotFound;
+    measureStrokes |= TextShaderReadsStrokes(shader);
   }
   TextInputs *inputs = nil;
   BOOL drawn = NO;
@@ -168,6 +179,8 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                                      CGSizeMake(width, height),
                                      inputs.frame,
                                      CGSizeMake(inputs.shape.width, inputs.shape.height),
+                                     inputs.fieldFrame,
+                                     (CGFloat)inputs.fieldFactor,
                                      backdrop ? backdrop.frame : CGRectNull};
     simd_float4 host[TextHostLaneCount];
     TextFillHostLanes(host, scene, placement);

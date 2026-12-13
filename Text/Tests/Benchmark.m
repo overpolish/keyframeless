@@ -24,8 +24,13 @@ static double FootprintMB(void) {
   return (double)info.phys_footprint / (1 << 20);
 }
 
-static TextState *StateAt(TextTemplate *textTemplate, double elapsed) {
-  TextState *still = TextPreviewState(textTemplate, @"Benchmark *title* text", 160);
+// Title-sized type, and type as big as Size 350 in a 1920 by 1080 title
+// template shows in a 4K project, where every glyph input and distance field
+// covers the most pixels.
+static const CGFloat TypeSizes[] = {160, 700};
+
+static TextState *StateAt(TextTemplate *textTemplate, double elapsed, CGFloat size) {
+  TextState *still = TextPreviewState(textTemplate, size > 300 ? @"Big *type*" : @"Benchmark *title* text", size);
   // Exposed as a 60 fps frame is, so frames that move are motion blurred as
   // Final Cut Pro renders them.
   return TextPreviewAtTiming(still, (TextTiming){elapsed, 3, {YES, YES}, 1.0 / 60});
@@ -52,17 +57,18 @@ int main(void) {
     descriptor.storageMode = MTLStorageModePrivate;
     id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
     CGRect whole = {CGPointZero, Frame4K};
-    printf("%-12s %9s %9s %9s %9s %10s\n", "template", "pose ms", "render ms", "max ms", "frames/s", "soak MB");
+    printf("%-12s %5s %9s %9s %9s %9s %10s\n", "template", "size", "pose ms", "render ms", "max ms", "frames/s", "soak MB");
     // KF_BENCHMARK_ONLY="box,glow" limits the run to those templates.
     NSString *only = @(getenv("KF_BENCHMARK_ONLY") ?: "");
     NSSet<NSString *> *chosen = only.length ? [NSSet setWithArray:[only componentsSeparatedByString:@","]] : nil;
-    for (TextTemplate *textTemplate in templates) {
+    for (TextTemplate *textTemplate in templates) for (size_t sized = 0; sized < sizeof TypeSizes / sizeof *TypeSizes; ++sized) {
       if (chosen && ![chosen containsObject:textTemplate.identifier]) continue;
+      CGFloat size = TypeSizes[sized];
       double poseTotal = 0, renderTotal = 0, longest = 0;
       for (int i = 0; i < Warm + Timed; ++i) {
         @autoreleasepool {
           double elapsed = 3.0 * i / (Warm + Timed), started = Now();
-          TextState *state = StateAt(textTemplate, elapsed);
+          TextState *state = StateAt(textTemplate, elapsed, size);
           double posed = Now();
           if (!TextRenderExposed(state, Frame4K, whole, whole, metal, output, nil, NULL)) return 1;
           double rendered = Now();
@@ -75,11 +81,11 @@ int main(void) {
       double before = FootprintMB();
       for (int i = 0; i < Soak; ++i) {
         @autoreleasepool {
-          TextRenderExposed(StateAt(textTemplate, 3.0 * i / Soak), Frame4K, whole, whole, metal, output, nil, NULL);
+          TextRenderExposed(StateAt(textTemplate, 3.0 * i / Soak, size), Frame4K, whole, whole, metal, output, nil, NULL);
         }
       }
       double pose = poseTotal / Timed * 1000, render = renderTotal / Timed * 1000;
-      printf("%-12s %9.2f %9.2f %9.2f %9.0f %+10.1f\n", textTemplate.identifier.UTF8String, pose, render, longest * 1000,
+      printf("%-12s %5.0f %9.2f %9.2f %9.2f %9.0f %+10.1f\n", textTemplate.identifier.UTF8String, size, pose, render, longest * 1000,
              1000 / (pose + render), FootprintMB() - before);
     }
     // Twenty titles at once, a different template each, rendered on threads
@@ -95,7 +101,7 @@ int main(void) {
         dispatch_apply(Titles, DISPATCH_APPLY_AUTO, ^(size_t title) {
           @autoreleasepool {
             TextTemplate *textTemplate = bundled[title % bundled.count];
-            TextRenderExposed(StateAt(textTemplate, 1.5 + frame / 60.0), Frame4K, whole, whole, metal, outputs[title], nil, NULL);
+            TextRenderExposed(StateAt(textTemplate, 1.5 + frame / 60.0, TypeSizes[0]), Frame4K, whole, whole, metal, outputs[title], nil, NULL);
           }
         });
       }

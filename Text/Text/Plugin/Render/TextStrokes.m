@@ -116,3 +116,48 @@ BOOL TextRasterizeStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect r
   TextStampOwners(segment, tracedSegments.bytes, count, toRegion, width, height, owner, shape);
   return YES;
 }
+
+// The segments as rows of TextStrokeSegmentRow segments, two texels each; the
+// rest of the last row lies far off, so no pixel finds it near.
+static const NSUInteger TextStrokeSegmentRow = 1024;
+
+static id<MTLTexture> TextSegmentTable(id<MTLDevice> device, NSData *segments) {
+  NSUInteger count = segments.length / sizeof(TextStrokeSegment), rows = MAX((count + TextStrokeSegmentRow - 1) / TextStrokeSegmentRow, (NSUInteger)1);
+  NSMutableData *table = [NSMutableData dataWithLength:rows * TextStrokeSegmentRow * sizeof(TextStrokeSegment)];
+  TextStrokeSegment *row = table.mutableBytes;
+  for (NSUInteger i = count; i < rows * TextStrokeSegmentRow; ++i) row[i] = (TextStrokeSegment){{1e9f, 1e9f}, {1e9f, 1e9f}, 2, 0, {0, 0}};
+  memcpy(row, segments.bytes, segments.length);
+  return TextUploadedTexture(device, table.bytes, TextStrokeSegmentRow * 2, rows, MTLPixelFormatRGBA32Float, 16);
+}
+
+BOOL TextMeasureStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect region, const uint8_t *shape, RSMetal *metal,
+                        id<MTLCommandBuffer> commands, float reach, id<MTLTexture> *field, id<MTLTexture> *table,
+                        id<MTLTexture> *owner) {
+  NSUInteger width = (NSUInteger)CGRectGetWidth(region), height = (NSUInteger)CGRectGetHeight(region);
+  id<MTLDevice> device = metal.device;
+  size_t pixels = width * height;
+  NSMutableData *thin = [NSMutableData dataWithLength:pixels];
+  NSMutableData *earliest = [NSMutableData dataWithLength:pixels * 2], *latest = [NSMutableData dataWithLength:pixels * 2];
+  NSData *segments = nil;
+  NSMutableData *owners = [NSMutableData dataWithLength:pixels * sizeof(simd_float2)];
+  if (!TextRasterizeStrokes(scene, frame, image, region, shape, thin.mutableBytes, earliest.mutableBytes,
+                            latest.mutableBytes, owners.mutableBytes, &segments))
+    return NO;
+  *owner = TextUploadedTexture(device, owners.bytes, width, height, MTLPixelFormatRG32Float, sizeof(simd_float2));
+  NSMutableData *twice = [NSMutableData dataWithLength:pixels * 2], *both = [NSMutableData dataWithLength:pixels * 4];
+  const uint8_t *cover = thin.bytes;
+  const uint16_t *firstAt = earliest.bytes, *lastAt = latest.bytes;
+  uint8_t *coverTwice = twice.mutableBytes;
+  uint16_t *numbersAt = both.mutableBytes;
+  for (size_t i = 0; i < pixels; ++i) {
+    coverTwice[2 * i] = coverTwice[2 * i + 1] = cover[i];
+    numbersAt[2 * i] = firstAt[i];
+    numbersAt[2 * i + 1] = lastAt[i];
+  }
+  id<MTLTexture> strokeCoverage = TextUploadedTexture(device, twice.bytes, width, height, MTLPixelFormatRG8Unorm, 2);
+  id<MTLTexture> numbers = TextUploadedTexture(device, both.bytes, width, height, MTLPixelFormatRG16Unorm, 4);
+  *field = [metal textureWithFormat:MTLPixelFormatRGBA32Float width:width height:height];
+  *table = TextSegmentTable(device, segments);
+  return strokeCoverage && numbers && *field && *table && *owner &&
+         RSEncodeDistanceField(metal, commands, strokeCoverage, numbers, (simd_uint2){0, 1}, reach, *field);
+}

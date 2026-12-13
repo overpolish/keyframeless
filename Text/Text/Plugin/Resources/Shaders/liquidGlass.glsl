@@ -57,9 +57,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   fragColor = below(fragCoord);
   float cover = textMasks(fragCoord).r;
   if (cover <= 0.0) return;
-  float bevel = max(uBevel * iEm, 2.0 * iPixel), d = textDistance(fragCoord), nudge = 2.5 * iPixel;
-  // The slope is taken across a few pixels, so the distance's pixel steps
-  // along a curve do not show in which way the edge faces.
+  float bevel = max(uBevel * iEm, 2.0 * iPixel), d = textDistance(fragCoord), nudge = max(2.5 * iPixel, 0.015 * iEm);
+  // The slope is taken across a few pixels, and across more on big type,
+  // whose distances are measured coarser, so the distance's steps along a
+  // curve do not show in which way the edge faces.
   vec2 slope = vec2(textDistance(fragCoord + vec2(nudge, 0.0)) - textDistance(fragCoord - vec2(nudge, 0.0)),
                     textDistance(fragCoord + vec2(0.0, nudge)) - textDistance(fragCoord - vec2(0.0, nudge)));
   vec2 outward = dot(slope, slope) > 0.0 ? normalize(slope) : vec2(0.0);

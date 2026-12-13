@@ -7,7 +7,10 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
 #import <simd/simd.h>
+
+@import RenderSupport;
 
 #import "TextScene.h"
 
@@ -45,5 +48,16 @@ static const NSUInteger TextStrokeSegmentLimit = 65534;
 BOOL TextRasterizeStrokes(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, const uint8_t *_Nullable shape,
                           uint8_t *coverage, uint16_t *earliest, uint16_t *latest, simd_float2 *owner,
                           NSData *_Nullable *_Nonnull segments);
+
+// The strokes drawn thin over `region` and measured, for TextInputs.h, `reach`
+// pixels out: every pixel's distance to the stroke segments nearest it, the
+// earliest and latest where strokes cross, and their numbers (`field`); the
+// segment table (`table`); and where along the strokes the pen writes each
+// pixel (`owner`). `shape` is TextRaster.h's plane of the same region. The
+// field is kept in 32 bits a channel so the numbers come through exactly; its
+// second channel measures the same strokes again to carry the latest.
+BOOL TextMeasureStrokes(TextScene *scene, CGSize frame, CGRect image, CGRect region, const uint8_t *shape, RSMetal *metal,
+                        id<MTLCommandBuffer> commands, float reach, id<MTLTexture> _Nullable *_Nonnull field,
+                        id<MTLTexture> _Nullable *_Nonnull table, id<MTLTexture> _Nullable *_Nonnull owner);
 
 NS_ASSUME_NONNULL_END

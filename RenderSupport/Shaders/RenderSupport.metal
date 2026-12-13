@@ -135,10 +135,13 @@ kernel void RSJumpFloodStep(texture2d<ushort, access::read> from [[texture(0)]],
 }
 
 // A partly covered pixel sits about half a pixel less its coverage from the
-// edge; an uncovered one half a pixel short of the nearest covered centre.
-static float RSShapeDistance(ushort2 seed, float2 here, float covered, float reach) {
+// edge. An uncovered one measures to the nearest pixel at least half covered,
+// whose edge lies past its centre by its coverage less half a pixel, so a
+// shape's edge keeps its place within a pixel, which shows when a field is
+// measured at a fraction of the picture's resolution.
+static float RSShapeDistance(ushort2 seed, float2 here, float covered, float seedCovered, float reach) {
   if (covered > 0.0) return max(0.5 - covered, 0.0);
-  return seed.x == RSNoSeed ? reach : min(distance(here, float2(seed)) - 0.5, reach);
+  return seed.x == RSNoSeed ? reach : min(distance(here, float2(seed)) + 0.5 - seedCovered, reach);
 }
 
 // The value at the nearest shape pixel; a partly covered pixel is its own.
@@ -159,9 +162,11 @@ kernel void RSJumpFloodDistance(texture2d<ushort, access::read> seeds [[texture(
   float4 covered = RSCoverage(coverage.read(pixel), uniforms);
   float2 here = float2(pixel);
   uint first = uniforms.channels.x, second = uniforms.channels.y;
-  field.write(float4(RSShapeDistance(seed.xy, here, covered[first], uniforms.reach),
+  float firstSeed = seed.x == RSNoSeed ? 1.0 : RSCoverage(coverage.read(uint2(seed.xy)), uniforms)[first];
+  float secondSeed = seed.z == RSNoSeed ? 1.0 : RSCoverage(coverage.read(uint2(seed.zw)), uniforms)[second];
+  field.write(float4(RSShapeDistance(seed.xy, here, covered[first], min(firstSeed, 1.0), uniforms.reach),
                      RSNearestValue(values, seed.xy, pixel, covered[first], first),
-                     RSShapeDistance(seed.zw, here, covered[second], uniforms.reach),
+                     RSShapeDistance(seed.zw, here, covered[second], min(secondSeed, 1.0), uniforms.reach),
                      RSNearestValue(values, seed.zw, pixel, covered[second], second)),
               pixel);
 }
@@ -177,16 +182,53 @@ kernel void RSAccumulate(texture2d<float, access::read> source [[texture(0)]],
   sum.write(settings.y > 0.5 ? added : sum.read(at) + added, at);
 }
 
+struct RSDownsampleSettings {
+  int2 origin;
+  uint factor;
+  uint mode;
+};
+
+// Each destination pixel gathers the factor-by-factor block of source pixels
+// from `origin` plus its own place times the factor, reading nothing past the
+// source's edges: their average (mode 0), their largest value in each channel
+// (mode 1) or the block's centre pixel (mode 2).
+kernel void RSDownsample(texture2d<float, access::read> source [[texture(0)]],
+                         texture2d<float, access::write> destination [[texture(1)]],
+                         constant RSDownsampleSettings &settings [[buffer(0)]],
+                         uint2 at [[thread_position_in_grid]]) {
+  if (at.x >= destination.get_width() || at.y >= destination.get_height()) return;
+  int factor = int(settings.factor);
+  int2 first = settings.origin + int2(at) * factor, size = int2(source.get_width(), source.get_height());
+  float4 result = 0.0;
+  if (settings.mode == 2) {
+    int2 centre = first + factor / 2;
+    if (all(centre >= 0) && all(centre < size)) result = source.read(uint2(centre));
+  } else {
+    for (int y = 0; y < factor; ++y)
+      for (int x = 0; x < factor; ++x) {
+        int2 place = first + int2(x, y);
+        float4 value = all(place >= 0) && all(place < size) ? source.read(uint2(place)) : float4(0.0);
+        result = settings.mode == 1 ? max(result, value) : result + value;
+      }
+    if (settings.mode == 0) result /= float(factor * factor);
+  }
+  destination.write(result, at);
+}
+
 struct RSSmearSettings {
   float2 pixel;
   float2 origin;
   float4 ownerFrame;
+  float4 ownerMap;
+  float4 ownerShift;
   uint motions;
 };
 
 // The motion `owners` names for `place`, 0 outside it or past the motions.
 static uint RSSmearOwner(texture2d<float> owners, sampler nearest, float2 place, constant RSSmearSettings &settings) {
-  float2 uv = (place - settings.ownerFrame.xy) / settings.ownerFrame.zw;
+  float4 m = settings.ownerMap;
+  float2 owned = float2(m.x * place.x + m.z * place.y, m.y * place.x + m.w * place.y) + settings.ownerShift.xy;
+  float2 uv = (owned - settings.ownerFrame.xy) / settings.ownerFrame.zw;
   uint owner = 0;
   if (all(uv >= 0.0) && all(uv <= 1.0)) owner = uint(owners.sample(nearest, uv).g * 255.0 + 0.5);
   return owner < settings.motions ? owner : 0;

@@ -449,17 +449,65 @@ static void testTextDistancesAreSigned(void) {
   NSString *measure = @"// #wholeframe\nvoid mainImage(out vec4 c, in vec2 p) { float d = textDistance(p);"
                       @" c = vec4(max(-d, 0.0), max(d, 0.0), 0.0, 1.0); }\n";
   TextLook *look = [TextLook lookWithJSONObject:@{@"layers" : @[ @{@"source" : measure} ]}];
-  TextState *state = MakeState(@"I", MakeStyle(@"Helvetica Neue", 400), At(Centre), look, TextTimingStill);
-  CGRect stem = [TextScene sceneWithState:state frame:Frame.size].layout.words[0].bounds;
-  int middle = (int)CGRectGetMidY(stem);
-  Ink ink = SceneInk([TextScene sceneWithState:MakeState(@"I", MakeStyle(@"Helvetica Neue", 400), At(Centre), [TextLook plain],
-                                                         TextTimingStill)
-                                         frame:Frame.size]);
-  int centre = (int)(ink.left + ink.right) / 2, width = (int)(ink.right - ink.left);
-  simd_float4 deep = BackdropPixel(state, nil, centre, middle), shallow = BackdropPixel(state, nil, (int)ink.left + 3, middle);
-  simd_float4 outside = BackdropPixel(state, nil, (int)ink.left - 20, middle);
-  assert(Near(deep.x, width / 2.0, 3) && deep.y == 0);
-  assert(shallow.x > 1 && shallow.x < 4.5 && outside.x == 0 && Near(outside.y, 20, 2));
+  // Big type measures its distances at a fraction of the frame's pixels, two
+  // and five frame pixels to one here, and keeps its edge in place.
+  for (NSNumber *size in @[ @400, @900 ]) {
+    TextState *state = MakeState(@"I", MakeStyle(@"Helvetica Neue", size.doubleValue), At(Centre), look, TextTimingStill);
+    CGRect stem = [TextScene sceneWithState:state frame:Frame.size].layout.words[0].bounds;
+    int middle = (int)CGRectGetMidY(stem);
+    Ink ink = SceneInk([TextScene sceneWithState:MakeState(@"I", MakeStyle(@"Helvetica Neue", size.doubleValue), At(Centre),
+                                                           [TextLook plain], TextTimingStill)
+                                           frame:Frame.size]);
+    int centre = (int)(ink.left + ink.right) / 2, width = (int)(ink.right - ink.left);
+    simd_float4 deep = BackdropPixel(state, nil, centre, middle), shallow = BackdropPixel(state, nil, (int)ink.left + 3, middle);
+    simd_float4 outside = BackdropPixel(state, nil, (int)ink.left - 20, middle);
+    assert(Near(deep.x, width / 2.0, 3) && deep.y == 0);
+    assert(shallow.x > 1 && shallow.x < 4.5 && outside.x == 0 && Near(outside.y, 20, 2));
+  }
+}
+
+// The whole text's pose moves what every layer draws alike whether its glyph
+// inputs are drawn at rest and read through the pose, as an even scale and
+// turn allows, or drawn posed, as a turn about an axis needs: a tenth of a
+// degree about x is too little to see but forces the posed way. Glyphs drawn
+// turned antialias a little differently from glyphs drawn upright and read
+// turned, so the two match in where the ink sits and how much there is, not
+// pixel for pixel.
+static void testWholePoseReadsInputsAtRest(void) {
+  NSDictionary *(^posed)(double) = ^NSDictionary *(double tilt) {
+    NSArray *tracks = @[
+      @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.9}, @{@"atMs" : @10000, @"value" : @0.9} ]},
+      @{@"property" : @"rotate", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @12}, @{@"atMs" : @10000, @"value" : @12} ]},
+      @{@"property" : @"offsetX", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.6}, @{@"atMs" : @10000, @"value" : @0.6} ]},
+      @{@"property" : @"rotateX", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @(tilt)}, @{@"atMs" : @10000, @"value" : @(tilt)} ]}
+    ];
+    return @{
+      @"layers" : @[ @{@"shader" : @"glow"}, @{@"shader" : @"outline", @"values" : @{@"uWidth" : @0.06}}, @{@"shader" : @"face"} ],
+      @"motion" : @{@"in" : @{@"whole" : tracks, @"word" : @[]}, @"out" : @{@"whole" : @[], @"word" : @[]}}
+    };
+  };
+  TextTiming partway = {1, 5, {YES, YES}, 0};
+  TextScene *atRest = [TextScene sceneWithState:MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre),
+                                                          [TextLook lookWithJSONObject:posed(0)], partway)
+                                          frame:Frame.size];
+  TextScene *drawnPosed = [TextScene sceneWithState:MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre),
+                                                              [TextLook lookWithJSONObject:posed(0.1)], partway)
+                                              frame:Frame.size];
+  assert(CGAffineTransformIsIdentity(atRest.inputTransform) && !CGAffineTransformIsIdentity(drawnPosed.inputTransform));
+  float *renders[2] = {Render(atRest, Frame, Frame), Render(drawnPosed, Frame, Frame)};
+  double mass[2] = {0, 0}, x[2] = {0, 0}, y[2] = {0, 0};
+  for (int k = 0; k < 2; ++k) {
+    for (size_t row = 0; row < 1080; ++row)
+      for (size_t column = 0; column < 1920; ++column) {
+        float alpha = renders[k][(row * 1920 + column) * 4 + 3];
+        mass[k] += alpha;
+        x[k] += alpha * column;
+        y[k] += alpha * row;
+      }
+    free(renders[k]);
+  }
+  assert(mass[1] > 1000 && fabs(mass[0] - mass[1]) < 0.05 * mass[1]);
+  assert(Near(x[0] / mass[0], x[1] / mass[1], 0.5) && Near(y[0] / mass[0], y[1] / mass[1], 0.5));
 }
 
 int main(void) {
@@ -482,6 +530,7 @@ int main(void) {
     testSmearsMatchBlends();
     testLayersSampleTheBackdrop();
     testTextDistancesAreSigned();
+    testWholePoseReadsInputsAtRest();
     puts("ShaderLayerTests passed");
   }
   return 0;

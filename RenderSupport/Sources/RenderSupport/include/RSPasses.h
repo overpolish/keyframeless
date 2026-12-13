@@ -15,9 +15,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Encodes into `field`, an RGBA16Float or RGBA32Float texture the size of
 // `coverage`, how far each pixel lies, in pixels, from the shape in
 // `coverage`'s channel `channels.x` (into red) and `channels.y` (into blue):
-// 0 inside it, under half a pixel across a partly covered edge pixel, and the
-// distance from the nearest pixel at least half covered beyond it, up to
-// `reach`, which a pixel further away or a channel with no shape reads. Green
+// 0 inside it, under half a pixel across a partly covered edge pixel, and
+// beyond it the distance to the edge of the nearest pixel at least half
+// covered, which lies past that pixel's centre by its coverage less half a
+// pixel, up to `reach`, which a pixel further away or a channel with no shape
+// reads. Green
 // and alpha take what `values`, the same size, holds in the same channels at
 // that nearest shape pixel, 0 with no shape, so whatever is drawn around a
 // shape can take on a property of the part it surrounds. Jump flooding finds
@@ -70,12 +72,31 @@ BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
                         float weight, BOOL first);
 
+// How RSEncodeDownsample gathers a block of pixels into one.
+typedef NS_ENUM(uint32_t, RSDownsampleMode) {
+  RSDownsampleAverage,
+  RSDownsampleMax,
+  RSDownsampleCentre,
+};
+
+// Encodes `source` reduced by a whole `factor` into `destination`: destination
+// pixel (x, y) gathers the factor-by-factor block of source pixels from
+// `origin` + (x, y) * factor, which may start before the source or run past
+// it, where it reads nothing. Averaging suits coverage, the largest value
+// opacity, and the centre pixel labels such as word numbers, which do not
+// average.
+BOOL RSEncodeDownsample(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, simd_int2 origin,
+                        uint32_t factor, RSDownsampleMode mode, id<MTLTexture> destination);
+
 // Where a picture's pixels sit for RSEncodeSmear: pixel (x, y) covers the
-// place (x + 0.5, y + 0.5) * pixel + origin, and the owners texture spans
-// `ownerFrame` (x, y, width, height) of the same space.
+// place (x + 0.5, y + 0.5) * pixel + origin. The owners texture spans
+// `ownerFrame` (x, y, width, height) of the space `ownerMap` and `ownerShift`
+// move a place into, an affine map as (a, b, c, d) and (tx, ty, 0, 0); the
+// identity when the owners lie in the picture's own space.
 typedef struct {
   simd_float2 pixel, origin;
   simd_float4 ownerFrame;
+  simd_float4 ownerMap, ownerShift;
 } RSSmearPlacement;
 
 // Encodes `source` smeared into `destination`, the same size, along how its

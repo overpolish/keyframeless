@@ -58,9 +58,21 @@ typedef struct {
 // The whole text's pose as a transform of frame space, and its opacity.
 @property(nonatomic, readonly) CGAffineTransform wholeTransform;
 @property(nonatomic, readonly) CGFloat wholeOpacity;
-// Where the glyphs land in their poses, in frame space: each word's box moved
-// as it is, for every word that shows. Null when none does.
-@property(nonatomic, readonly) CGRect glyphBounds;
+// How the glyph inputs are drawn. Through the whole text's pose, or at rest,
+// with no pose, when the pose only moves, turns and evenly scales the text a
+// little: the shaders then read the inputs through the pose, so a whole-text
+// move draws and measures one set of inputs for all its frames. Inputs drawn
+// at rest leave out the whole text's opacity too, which the shaders apply;
+// `inputOpacity` is what is drawn into them, 1 at rest.
+@property(nonatomic, readonly) CGAffineTransform inputTransform;
+@property(nonatomic, readonly) CGFloat inputOpacity;
+// Where a point of the inputs shows in the frame: the whole text's pose for
+// inputs drawn at rest, else none.
+@property(nonatomic, readonly) CGAffineTransform inputsToFrame;
+// Where the glyphs land in the inputs, in frame space through inputTransform:
+// each word's box moved as it is, for every word that shows. Null when none
+// does.
+@property(nonatomic, readonly) CGRect inputGlyphBounds;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
 // Whether every word shows at full opacity, so what shows of the glyphs is

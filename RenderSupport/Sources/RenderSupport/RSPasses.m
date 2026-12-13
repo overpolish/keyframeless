@@ -163,17 +163,37 @@ BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTex
   return YES;
 }
 
+BOOL RSEncodeDownsample(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, simd_int2 origin,
+                        uint32_t factor, RSDownsampleMode mode, id<MTLTexture> destination) {
+  id<MTLComputePipelineState> downsample = factor ? [metal computePipelineWithFunction:@"RSDownsample"] : nil;
+  id<MTLComputeCommandEncoder> encoder = downsample ? [commands computeCommandEncoder] : nil;
+  if (!encoder) return NO;
+  // Matches RSDownsampleSettings in RenderSupport.metal.
+  struct {
+    simd_int2 origin;
+    uint32_t factor, mode;
+  } settings = {origin, factor, mode};
+  encoder.label = @"Downsample";
+  [encoder setTexture:source atIndex:0];
+  [encoder setTexture:destination atIndex:1];
+  [encoder setBytes:&settings length:sizeof settings atIndex:0];
+  RSDispatch(encoder, downsample, destination);
+  [encoder endEncoding];
+  return YES;
+}
+
 BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
                    RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination) {
   NSUInteger count = motions.length / (2 * sizeof(simd_float4));
   id<MTLComputePipelineState> smear = count ? [metal computePipelineWithFunction:@"RSSmear"] : nil;
   id<MTLComputeCommandEncoder> encoder = smear ? [commands computeCommandEncoder] : nil;
   if (!encoder) return NO;
+  // Matches RSSmearSettings in RenderSupport.metal.
   struct {
     simd_float2 pixel, origin;
-    simd_float4 ownerFrame;
+    simd_float4 ownerFrame, ownerMap, ownerShift;
     uint32_t motions;
-  } settings = {placement.pixel, placement.origin, placement.ownerFrame, (uint32_t)count};
+  } settings = {placement.pixel, placement.origin, placement.ownerFrame, placement.ownerMap, placement.ownerShift, (uint32_t)count};
   encoder.label = @"Smear";
   [encoder setComputePipelineState:smear];
   [encoder setTexture:source atIndex:0];

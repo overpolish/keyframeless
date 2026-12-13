@@ -41,17 +41,25 @@ static NSString *const TextPrelude =
      "vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }\n"
      "vec4 premultiplied(vec4 c) { return vec4(c.rgb * c.a, c.a); }\n"
      "vec4 below(vec2 p) { return texture(iChannel0, (p - ssLanes[16].zw) / ssLanes[16].xy / ssLanes[17].xy); }\n"
-     "vec2 ssInputUV(vec2 p) { return (p - ssLanes[15].xy) / ssLanes[15].zw; }\n"
+     "vec2 ssMove(vec4 m, vec4 t, vec2 p) { return vec2(m.x * p.x + m.z * p.y + t.x, m.y * p.x + m.w * p.y + t.y); }\n"
+     // The inputs may be drawn at rest and read through the whole text's pose:
+     // lanes 37 and 38 move a point into them, and lane 39 scales what they
+     // measure back to the frame, gives the opacity they leave out and how
+     // many glyph pixels a distance field's pixel spans. The fields cover
+     // lane 40, the glyphs lane 15.
+     "vec2 ssInputUV(vec2 p) { return (ssMove(ssLanes[37], ssLanes[38], p) - ssLanes[15].xy) / ssLanes[15].zw; }\n"
+     "vec2 ssFieldUV(vec2 p) { return (ssMove(ssLanes[37], ssLanes[38], p) - ssLanes[40].xy) / ssLanes[40].zw; }\n"
+     "float ssFieldScale() { return iPixel * ssLanes[39].x * ssLanes[39].z; }\n"
      "bool ssInInput(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }\n"
      "vec4 textMasks(vec2 p) {\n"
      "  vec2 uv = ssInputUV(p);\n"
-     "  return ssInInput(uv) ? texture(iTextShape, uv) * texture(iTextOpacity, uv) : vec4(0.0);\n"
+     "  return ssInInput(uv) ? texture(iTextShape, uv) * texture(iTextOpacity, uv) * ssLanes[39].y : vec4(0.0);\n"
      "}\n"
      "vec4 ssField(sampler2D field, vec2 p) {\n"
-     "  vec2 uv = ssInputUV(p);\n"
+     "  vec2 uv = ssFieldUV(p);\n"
      "  if (!ssInInput(uv)) return vec4(ssFar, 0.0, ssFar, 0.0);\n"
      "  vec4 f = texture(field, uv);\n"
-     "  return vec4(f.x * iPixel, f.y, f.z * iPixel, f.w);\n"
+     "  return vec4(f.x * ssFieldScale(), f.y * ssLanes[39].y, f.z * ssFieldScale(), f.w * ssLanes[39].y);\n"
      "}\n"
      "int textWord(vec2 p) {\n"
      "  vec2 uv = ssInputUV(p);\n"
@@ -65,7 +73,7 @@ static NSString *const TextPrelude =
      "  return mix(mix(random(i), random(i + vec2(1.0, 0.0)), u.x), mix(random(i + vec2(0.0, 1.0)), random(i + 1.0), u.x), u.y);\n"
      "}\n"
      "vec4 backdrop(vec2 p) { return texture(iBackdrop, (p - ssLanes[36].xy) / ssLanes[36].zw); }\n"
-     "float ssInside(vec2 p) { vec2 uv = ssInputUV(p); return ssInInput(uv) ? texture(iTextInside, uv).x * iPixel : 0.0; }\n"
+     "float ssInside(vec2 p) { vec2 uv = ssFieldUV(p); return ssInInput(uv) ? texture(iTextInside, uv).x * ssFieldScale() : 0.0; }\n"
      "float textDistance(vec2 p) { return ssField(iTextDistance, p).x - ssInside(p); }\n"
      "float textNearOpacity(vec2 p) { return ssField(iTextDistance, p).y; }\n"
      "float accentDistance(vec2 p) { return ssField(iTextDistance, p).z; }\n"
@@ -74,7 +82,6 @@ static NSString *const TextPrelude =
      "float previousDistance(vec2 p) { return ssField(iSaidDistance, p).z; }\n"
      "float previousNearOpacity(vec2 p) { return ssField(iSaidDistance, p).w; }\n"
      "float edge(float d) { return clamp(0.5 - d / iPixel, 0.0, 1.0); }\n"
-     "vec2 ssMove(vec4 m, vec4 t, vec2 p) { return vec2(m.x * p.x + m.z * p.y + t.x, m.y * p.x + m.w * p.y + t.y); }\n"
      "vec2 wholeRest(vec2 p) { return ssMove(ssLanes[11], ssLanes[12], p); }\n"
      "vec2 saidRest(vec2 p) { return ssMove(ssLanes[13], ssLanes[14], p); }\n"
      "vec4 grow(vec4 box, float by) { return vec4(box.xy - by, box.zw + 2.0 * by); }\n"
@@ -241,4 +248,9 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   // shader's lookups divide by a size and read the empty stand-in.
   lanes[36] = backdrop ? TextRectLane(placement.backdropFrame) : (simd_float4){0, 0, 1, 1};
   lanes[35] = (simd_float4){(float)MIN(geometry.sinceOpened, TextHostFarSeconds), 0, 0, 0};
+  CGAffineTransform input = scene.inputsToFrame;
+  TextInverseLanes(input, &lanes[37], &lanes[38]);
+  lanes[39] = (simd_float4){(float)hypot(input.a, input.b), (float)(scene.wholeOpacity / MAX(scene.inputOpacity, 1e-6)),
+                            (float)MAX(placement.fieldFactor, 1), 0};
+  lanes[40] = TextRectLane(placement.fieldFrame);
 }

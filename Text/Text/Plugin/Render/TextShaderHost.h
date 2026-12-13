@@ -103,7 +103,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The host's lanes, ahead of a shader's own.
-enum { TextHostLaneCount = 37, TextHostLineLimit = 16 };
+enum { TextHostLaneCount = 41, TextHostLineLimit = 16 };
 
 // Where one render's pixels and inputs sit in frame space.
 typedef struct {
@@ -113,10 +113,14 @@ typedef struct {
   CGSize pixel;
   CGPoint outputOrigin;
   CGSize outputPixels;
-  // The frame rect the glyph inputs and their distance fields cover, and
-  // their size in pixels.
+  // The rect the glyph inputs and their distance fields cover, in their own
+  // space (TextScene's inputsToFrame), and their size in pixels.
   CGRect inputFrame;
   CGSize inputPixels;
+  // The rect the distance fields cover in the same space, and how many glyph
+  // pixels each of theirs spans each way.
+  CGRect fieldFrame;
+  CGFloat fieldFactor;
   // The frame rect the picture under the title covers, CGRectNull without one.
   CGRect backdropFrame;
 } TextRenderPlacement;

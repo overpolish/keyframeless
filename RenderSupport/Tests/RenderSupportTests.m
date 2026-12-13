@@ -57,7 +57,8 @@ static void testDistanceFieldsMeasureEachChannel(RSMetal *metal) {
   [field getBytes:distances bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
   assert(distances[10][10][0] == 0 && Near(distances[14][13][0], 4.5, 1e-4) && Near(distances[14][13][1], 0.2, 1e-3));
   assert(Near(distances[20][5][0], 0.5 - 64 / 255.0, 1e-3) && distances[23][31][0] == 8);
-  assert(distances[5][20][2] == 0 && Near(distances[8][20][2], 2.5, 1e-4) && Near(distances[8][20][3], 0.8, 1e-3));
+  // The half-covered pixel's edge runs through its centre, three pixels off.
+  assert(distances[5][20][2] == 0 && Near(distances[8][20][2], 3.5 - 128 / 255.0, 1e-4) && Near(distances[8][20][3], 0.8, 1e-3));
   assert(distances[10][10][2] > 4);
   id<MTLTexture> empty = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
@@ -86,6 +87,27 @@ static void testInsideDistancesRunFromTheEdge(RSMetal *metal) {
   [field getBytes:distances bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
   assert(Near(distances[4][10][0], 0.5, 1e-4) && Near(distances[11][11][0], 7.5, 1e-4) && distances[11][11][0] > distances[6][11][0]);
   assert(Near(distances[10][20][0], 191 / 255.0 - 0.5, 1e-3) && distances[2][2][0] == 0 && distances[10][25][0] == 0);
+}
+
+// A reduced picture gathers each block of the source, reading nothing past its
+// edges: the mean, the largest value or the block's centre. Each source pixel
+// holds x + 10 y, and the blocks start a pixel before the source.
+static void testDownsamplesGatherEachBlock(RSMetal *metal) {
+  id<MTLTexture> source = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  float values[Height][Width][4] = {{{0}}};
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width; ++x) values[y][x][0] = (float)(x + 10 * y);
+  [source replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:values bytesPerRow:Width * 16];
+  id<MTLTexture> reduced = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderWrite);
+  float out[Height][Width][4];
+  float expected[3][2] = {{2.5f, 6.5f}, {10, 12}, {10, 12}};
+  for (uint32_t mode = RSDownsampleAverage; mode <= RSDownsampleCentre; ++mode) {
+    Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+      return RSEncodeDownsample(metal, commands, source, (simd_int2){-1, 0}, 2, (RSDownsampleMode)mode, reduced);
+    });
+    [reduced getBytes:out bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+    assert(Near(out[0][0][0], expected[mode][0], 1e-4) && Near(out[0][1][0], expected[mode][1], 1e-4));
+  }
 }
 
 // A copy lands pixel for pixel in a float output and an sRGB-format one; a
@@ -294,7 +316,7 @@ static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
   [owners replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:owned bytesPerRow:Width * 16];
   // Motion 0 came eight pixels from the left; motion 1 held still.
   const simd_float4 motions[4] = {{1, 0, 0, 1}, {-8, 0, 0, 0}, {1, 0, 0, 1}, {0, 0, 0, 0}};
-  RSSmearPlacement placement = {{1, 1}, {0, 0}, {0, 0, Width, Height}};
+  RSSmearPlacement placement = {{1, 1}, {0, 0}, {0, 0, Width, Height}, {1, 0, 0, 1}, {0, 0, 0, 0}};
   NSData *motionData = [NSData dataWithBytes:motions length:sizeof motions];
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
     return RSEncodeSmear(metal, commands, source, owners, placement, motionData, smeared);
@@ -305,6 +327,19 @@ static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
   // copies through, and the trail just before it takes none of it.
   assert(out[5][11][3] > 0.2f && out[5][11][3] < 0.45f && Near(out[5][4][3], 0, 1e-4));
   assert(Near(out[5][29][3], 1, 1e-4) && Near(out[5][24][3], 0, 1e-4));
+  // The same owners laid out ten pixels to the left, reached through the
+  // owners' own map, smear the same.
+  float shifted[Height][Width][4] = {{{0}}};
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 16; x < Width - 10; ++x) shifted[y][x][1] = 1.0f / 255;
+  [owners replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:shifted bytesPerRow:Width * 16];
+  placement.ownerShift = (simd_float4){-10, 0, 0, 0};
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeSmear(metal, commands, source, owners, placement, motionData, smeared);
+  });
+  float moved[Height][Width][4];
+  [smeared getBytes:moved bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  for (NSUInteger x = 0; x < Width - 10; ++x) assert(Near(moved[5][x][3], out[5][x][3], 1e-5));
 }
 
 int main(int argc, const char *argv[]) {
@@ -320,6 +355,7 @@ int main(int argc, const char *argv[]) {
     assert(metal);
     testDistanceFieldsMeasureEachChannel(metal);
     testInsideDistancesRunFromTheEdge(metal);
+    testDownsamplesGatherEachBlock(metal);
     testCopiesLandInAnyFormat(metal);
     testCopiesLandAtTheirOrigin(metal);
     testPicturesLayOverTheHostsImage(metal);

@@ -107,3 +107,16 @@ BOOL TextRasterizeInputs(TextScene *scene, CGSize frame, CGRect image, CGRect re
   }
   return YES;
 }
+
+id<MTLTexture> TextUploadedTexture(id<MTLDevice> device, const void *bytes, NSUInteger width, NSUInteger height,
+                                   MTLPixelFormat format, NSUInteger bytesPerPixel) {
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
+                                                                                       width:width
+                                                                                      height:height
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
+  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:bytes bytesPerRow:width * bytesPerPixel];
+  return texture;
+}
