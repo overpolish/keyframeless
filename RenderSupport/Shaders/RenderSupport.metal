@@ -119,3 +119,14 @@ kernel void RSJumpFloodDistance(texture2d<ushort, access::read> seeds [[texture(
                      RSNearestValue(values, seed.zw, pixel, covered[second], second)),
               pixel);
 }
+
+// Adds `source` times `weight` into `sum`, or replaces what `sum` held when
+// `first`, so several renders of one picture average into it.
+kernel void RSAccumulate(texture2d<float, access::read> source [[texture(0)]],
+                         texture2d<float, access::read_write> sum [[texture(1)]],
+                         constant float2 &settings [[buffer(0)]],
+                         uint2 at [[thread_position_in_grid]]) {
+  if (at.x >= sum.get_width() || at.y >= sum.get_height()) return;
+  float4 added = source.read(at) * settings.x;
+  sum.write(settings.y > 0.5 ? added : sum.read(at) + added, at);
+}

@@ -8,6 +8,7 @@
 @import RenderSupport;
 
 #import "TextChain.h"
+#import "TextMotionBlur.h"
 
 static NSError *TextRenderError(NSString *description) {
   return [NSError errorWithDomain:FxPlugErrorDomain
@@ -43,7 +44,7 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, NSError **error)
   // Parameter colours arrive in the output's colour space, so they go to the
   // GPU unconverted (docs/host/parameters.md).
   NSError *problem = nil;
-  if (!TextRenderScene([TextScene sceneWithState:state frame:frame], frame, imageRect, tileRect, metal, output, &problem)) {
+  if (!TextRenderExposed(state, frame, imageRect, tileRect, metal, output, &problem)) {
     if (error) *error = TextRenderError(problem.localizedDescription ?: @"The GPU could not draw the text.");
     return NO;
   }

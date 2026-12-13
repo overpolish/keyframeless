@@ -5,6 +5,7 @@
 #import "SceneSupport.h"
 #import "TextInputs.h"
 #import "TextLookJSON.h"
+#import "TextMotionBlur.h"
 
 static TextScene *LayersScene(NSString *text, NSArray *layers, TextTiming timing) {
   NSDictionary *json = @{@"layers" : layers};
@@ -30,7 +31,7 @@ static void testControlsAndTimeArrive(void) {
                    "void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n"
                    "  fragColor = vec4(iTime / 4.0) * step(distance(fragCoord, uTip), 6.0);\n"
                    "}\n";
-  TextScene *scene = LayersScene(@"Text", @[ @{@"source" : dot} ], (TextTiming){1, 4, (TextMotionPlay){YES, YES}});
+  TextScene *scene = LayersScene(@"Text", @[ @{@"source" : dot} ], (TextTiming){1, 4, (TextMotionPlay){YES, YES}, 0});
   float *pixels = Render(scene, Frame, Frame);
   CGRect box = scene.layout.box;
   int x = (int)(CGRectGetMidX(box) + 2 * 108), y = (int)CGRectGetMidY(box);
@@ -38,7 +39,7 @@ static void testControlsAndTimeArrive(void) {
   free(pixels);
   // A value stored on the layer moves it.
   NSDictionary *moved = @{@"source" : dot, @"values" : @{@"uTip" : @[ @0, @1 ]}};
-  pixels = Render(LayersScene(@"Text", @[ moved ], (TextTiming){1, 4, (TextMotionPlay){YES, YES}}), Frame, Frame);
+  pixels = Render(LayersScene(@"Text", @[ moved ], (TextTiming){1, 4, (TextMotionPlay){YES, YES}, 0}), Frame, Frame);
   assert(PixelAt(pixels, (int)CGRectGetMidX(box), (int)(CGRectGetMidY(box) + 108)).w > 0.2);
   free(pixels);
 }
@@ -63,7 +64,7 @@ static void testOutlinesFadeWithTheirWord(void) {
     @"motion" : @{@"in" : @{@"word" : @[ @{@"property" : @"opacity", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @1000, @"value" : @1} ]} ]}}
   };
   TextState *state = MakeState(@"oo oo", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
-                               (TextTiming){1.5, 2, (TextMotionPlay){YES, NO}});
+                               (TextTiming){1.5, 2, (TextMotionPlay){YES, NO}, 0});
   TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
   NSArray<TextWord *> *words = scene.layout.words;
   float *pixels = Render(scene, Frame, Frame);
@@ -137,13 +138,13 @@ static void testLabelTailsDrawOutAndBack(void) {
     return SceneInk([TextScene sceneWithState:state frame:Frame.size]);
   };
   TextMotionPlay both = {YES, YES};
-  Ink whole = at(TextTimingStill), arrived = at((TextTiming){0.2, 4, both}), drawing = at((TextTiming){0.27, 4, both});
-  Ink out = at((TextTiming){1, 4, both}), leaving = at((TextTiming){3.84, 4, both});
+  Ink whole = at(TextTimingStill), arrived = at((TextTiming){0.2, 4, both, 0}), drawing = at((TextTiming){0.27, 4, both, 0});
+  Ink out = at((TextTiming){1, 4, both, 0}), leaving = at((TextTiming){3.84, 4, both, 0});
   // The tail runs down from the box, so it reaches lower rows as it draws out.
   assert(arrived.lowRow > whole.lowRow + 60 && drawing.lowRow < arrived.lowRow - 10 && drawing.lowRow > whole.lowRow + 5);
   assert(Near((double)out.lowRow, whole.lowRow, 1) && leaving.lowRow > whole.lowRow + 60);
   // With the in motion off it is out from the start.
-  assert(Near((double)at((TextTiming){0, 4, {NO, YES}}).lowRow, whole.lowRow, 1));
+  assert(Near((double)at((TextTiming){0, 4, {NO, YES}, 0}).lowRow, whole.lowRow, 1));
 }
 
 // The control's box holds a background drawn around the text: its padding
@@ -167,7 +168,7 @@ static void testStillFramesShareTheirInputs(void) {
   NSDictionary *json = @{@"layers" : @[ @{@"shader" : @"outline"}, @{@"shader" : @"face"} ], @"motion" : @{@"in" : @{@"word" : @[ rise ]}}};
   TextScene *(^at)(double) = ^TextScene *(double elapsed) {
     TextState *state = MakeState(@"Hold still", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
-                                 (TextTiming){elapsed, 4, {YES, YES}});
+                                 (TextTiming){elapsed, 4, {YES, YES}, 0});
     return [TextScene sceneWithState:state frame:Frame.size];
   };
   RSMetal *metal = TestMetal();
@@ -193,7 +194,7 @@ static void testStillFramesShareTheirInputs(void) {
   // them the second time; the third uses the kept ones, and all give the same
   // picture.
   TextState *other = MakeState(@"Kept inputs", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:json],
-                               (TextTiming){2.5, 4, {YES, YES}});
+                               (TextTiming){2.5, 4, {YES, YES}, 0});
   TextScene *scene = [TextScene sceneWithState:other frame:Frame.size];
   free(Render(scene, Frame, Frame));
   float *drawn = Render(scene, Frame, Frame), *kept = Render(scene, Frame, Frame);
@@ -242,12 +243,67 @@ static void testWritingRevealsInReadingOrder(void) {
     return SceneInk([TextScene sceneWithState:state frame:Frame.size]);
   };
   TextMotionPlay both = {YES, YES};
-  Ink whole = at(TextTimingStill), partway = at((TextTiming){0.4, 4, both}), written = at((TextTiming){1.5, 4, both});
+  Ink whole = at(TextTimingStill), partway = at((TextTiming){0.4, 4, both, 0}), written = at((TextTiming){1.5, 4, both, 0});
   assert(!whole.empty && !partway.empty);
   assert(Near(partway.left, whole.left, 2) && partway.right < whole.right - 100);
   assert(Near(written.left, whole.left, 1) && Near(written.right, whole.right, 1));
-  assert(at((TextTiming){0.02, 4, both}).empty || at((TextTiming){0.02, 4, both}).right < whole.left + 60);
-  assert(Near(at((TextTiming){0.4, 4, {NO, YES}}).right, whole.right, 1));
+  assert(at((TextTiming){0.02, 4, both, 0}).empty || at((TextTiming){0.02, 4, both, 0}).right < whole.left + 60);
+  assert(Near(at((TextTiming){0.4, 4, {NO, YES}, 0}).right, whole.right, 1));
+}
+
+// The coverage of `state` rendered with motion blur over a 1920 by 1080 frame.
+static uint8_t *ExposedCoverage(TextState *state) {
+  RSMetal *metal = TestMetal();
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
+                                                                                       width:1920
+                                                                                      height:1080
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageRenderTarget;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
+  assert(TextRenderExposed(state, Frame.size, Frame, Frame, metal, output, NULL));
+  float *pixels = malloc(1920 * 1080 * 4 * sizeof(float));
+  [output getBytes:pixels bytesPerRow:1920 * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, 1920, 1080) mipmapLevel:0];
+  uint8_t *coverage = malloc(1920 * 1080);
+  for (size_t i = 0; i < 1920 * 1080; ++i) coverage[i] = (uint8_t)lroundf(fminf(fmaxf(pixels[i * 4 + 3], 0), 1) * 255);
+  free(pixels);
+  return coverage;
+}
+
+static size_t Partial(const uint8_t *coverage) {
+  size_t count = 0;
+  for (size_t i = 0; i < 1920 * 1080; ++i) count += coverage[i] > 12 && coverage[i] < 230;
+  return count;
+}
+
+// Text that moves while the shutter is open is blurred along its path: a
+// word sliding across smears wider than it is drawn sharp, with more of its
+// edge see-through, while a frame where it holds still, and a still, need no
+// samples and draw sharp.
+static void testMovingTextBlurs(void) {
+  TextLook *slide = [TextLook lookWithJSONObject:@{
+    @"motion" : @{@"in" : @{@"whole" : @[ @{@"property" : @"offsetX", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @-2}, @{@"atMs" : @400, @"value" : @0} ]} ]}}
+  }];
+  TextState *(^at)(double, double) = ^TextState *(double elapsed, double exposure) {
+    return MakeState(@"Slide", MakeStyle(@"Helvetica Neue", 108), At(Centre), slide, (TextTiming){elapsed, 3, {YES, YES}, exposure});
+  };
+  const double frame = 1.0 / 30;
+  TextScene *(^scene)(TextState *) = ^TextScene *(TextState *state) {
+    return [TextScene sceneWithState:state frame:Frame.size];
+  };
+  // Two ems at 108 pixels in 0.4 seconds is 18 pixels a frame.
+  NSUInteger moving = TextExposureSamples(scene(at(0.2 - frame, 0)), scene(at(0.2, frame)), 1);
+  assert(moving >= 24 && moving <= TextExposureSamplesMost);
+  assert(TextExposureSamples(scene(at(1 - frame, 0)), scene(at(1, frame)), 1) == 0);
+  uint8_t *blurred = ExposedCoverage(at(0.2, frame)), *sharp = ExposedCoverage(at(0.2, 0));
+  Ink smear = InkBounds(blurred, 1920, 1080), crisp = InkBounds(sharp, 1920, 1080);
+  assert(crisp.right - crisp.left + 12 < smear.right - smear.left && Partial(blurred) > 2 * Partial(sharp));
+  free(blurred);
+  free(sharp);
+  uint8_t *held = ExposedCoverage(at(1, frame)), *heldSharp = ExposedCoverage(at(1, 0));
+  assert(memcmp(held, heldSharp, 1920 * 1080) == 0);
+  free(held);
+  free(heldSharp);
 }
 
 int main(void) {
@@ -265,6 +321,7 @@ int main(void) {
     testControlsAndTimeArrive();
     testBrokenLayersArePassedOver();
     testOutlinesFadeWithTheirWord();
+    testMovingTextBlurs();
     puts("ShaderLayerTests passed");
   }
   return 0;

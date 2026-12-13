@@ -6,6 +6,7 @@
 #import "TextPreview.h"
 
 #import "TextChain.h"
+#import "TextMotionBlur.h"
 #import "TextMarkup.h"
 #import "TextMotion.h"
 
@@ -20,6 +21,9 @@ TextState *TextPreviewState(TextTemplate *textTemplate, NSString *text, CGFloat 
 }
 
 static const double TextPreviewHold = 1.2, TextPreviewWordPace = 0.4, TextPreviewPause = 0.4;
+// Previews play at 30 frames a second, each exposed since the one before, so
+// a moving preview is blurred as a render in Final Cut Pro is.
+static const double TextPreviewExposure = 1.0 / 30;
 
 TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds) {
   NSUInteger words = [TextMarkup markupWithString:text].wordCount;
@@ -28,7 +32,7 @@ TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds)
   // alongside the in motion.
   double in = MAX(look.motion.in.duration, look.introDuration);
   double duration = in + hold + look.motion.out.duration;
-  return (TextTiming){fmod(MAX(seconds, 0), duration + TextPreviewPause), duration, {YES, YES}};
+  return (TextTiming){fmod(MAX(seconds, 0), duration + TextPreviewPause), duration, {YES, YES}, TextPreviewExposure};
 }
 
 TextState *TextPreviewAtTiming(TextState *state, TextTiming timing) {
@@ -98,7 +102,7 @@ CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels)
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
   CGRect image = CGRectMake(0, 0, width, height);
-  if (!output || !TextRenderScene([TextScene sceneWithState:state frame:frame], frame, image, image, metal, output, NULL))
+  if (!output || !TextRenderExposed(state, frame, image, image, metal, output, NULL))
     return NULL;
   // The render stores its bottom row first and images their top row.
   size_t bytesPerRow = width * 4;

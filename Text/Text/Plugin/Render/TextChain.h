@@ -33,4 +33,14 @@ static const CGFloat TextInputReach = 2;
 BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
                      id<MTLTexture> output, NSError **error);
 
+@class TextInputs;
+
+// The same render encoded into `commands` without committing it, for a
+// caller that runs several in turn on one queue. `fresh` receives inputs
+// drawn anew, which TextInputsKeep may keep once `commands` has completed,
+// and nil when the inputs were kept from before.
+BOOL TextEncodeScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs *_Nullable *_Nonnull fresh,
+                     NSError **error);
+
 NS_ASSUME_NONNULL_END

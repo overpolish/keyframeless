@@ -78,14 +78,13 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
   return CGRectIntersection(host, tile);
 }
 
-BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
-                     NSError **error) {
-  id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
-  if (!commands || frame.width <= 0 || frame.height <= 0) {
+BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs **fresh, NSError **error) {
+  *fresh = nil;
+  if (frame.width <= 0 || frame.height <= 0) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;
   }
-  commands.label = @"Text Render";
   // Shapes are measured only for the layers that read them.
   NSMutableArray<SSShader *> *shaders = [NSMutableArray array];
   BOOL measureText = NO, measureSaid = NO, measureStrokes = NO;
@@ -99,8 +98,8 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                       [shader textureIndexForName:@"iTextStrokeOwner"] != NSNotFound;
   }
   TextInputs *inputs = nil;
-  BOOL fresh = NO;
-  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, measureText, measureSaid, measureStrokes, &fresh))) {
+  BOOL drawn = NO;
+  if (scene && !(inputs = TextInputsFor(scene, frame, image, tile, metal, commands, measureText, measureSaid, measureStrokes, &drawn))) {
     if (error) *error = TextChainError(@"The text's glyphs could not be drawn and measured.");
     return NO;
   }
@@ -168,13 +167,27 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     if (error) *error = TextChainError(@"The GPU could not draw into the output.");
     return NO;
   }
+  if (drawn) *fresh = inputs;
+  TextInputsNoteRender(metal);
+  return YES;
+}
+
+BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
+                     NSError **error) {
+  id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
+  if (!commands) {
+    if (error) *error = TextChainError(@"The GPU could not make room for the text.");
+    return NO;
+  }
+  commands.label = @"Text Render";
+  TextInputs *fresh = nil;
+  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, &fresh, error)) return NO;
   [commands commit];
   [commands waitUntilCompleted];
   if (commands.status != MTLCommandBufferStatusCompleted) {
     if (error) *error = TextChainError(@"The GPU could not draw the text.");
     return NO;
   }
-  if (fresh) TextInputsKeep(inputs);
-  TextInputsNoteRender(metal);
+  if (fresh) TextInputsKeep(fresh);
   return YES;
 }

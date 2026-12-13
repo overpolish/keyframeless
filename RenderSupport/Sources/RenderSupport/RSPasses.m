@@ -94,3 +94,21 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
   [encoder endEncoding];
   return YES;
 }
+
+BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
+                        float weight, BOOL first) {
+  if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2) return NO;
+  id<MTLComputePipelineState> accumulate = [metal computePipelineWithFunction:@"RSAccumulate"];
+  id<MTLComputeCommandEncoder> encoder = accumulate ? [commands computeCommandEncoder] : nil;
+  if (!encoder) return NO;
+  encoder.label = @"Accumulate";
+  simd_float2 settings = {weight, first ? 1 : 0};
+  [encoder setComputePipelineState:accumulate];
+  [encoder setTexture:source atIndex:0];
+  [encoder setTexture:sum atIndex:1];
+  [encoder setBytes:&settings length:sizeof settings atIndex:0];
+  RSDispatch(encoder, accumulate, sum);
+  [encoder endEncoding];
+  return YES;
+}
+

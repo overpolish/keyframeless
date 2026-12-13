@@ -14,21 +14,25 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Where a frame falls in its clip, in seconds, and which of the look's
-// motion phases the clip plays.
+// Where a frame falls in its clip, in seconds, which of the look's motion
+// phases the clip plays, and how long the frame's exposure ran up to
+// `elapsed`: the time since the frame before, as a video frame is exposed,
+// or 0 for a frame drawn sharp, as a still is.
 typedef struct {
   double elapsed, duration;
   TextMotionPlay play;
+  double exposure;
 } TextTiming;
 
 // A clip with no motion playing, as a still preview shows it.
-static const TextTiming TextTimingStill = {0, 0, {NO, NO}};
+static const TextTiming TextTimingStill = {0, 0, {NO, NO}, 0};
 
 // Where a frame `elapsed` seconds into a clip `length` seconds long falls,
-// with frames `frame` seconds apart. Final Cut Pro shows a clip's last frame
-// one frame before its out point, so the clip is taken to end there and the
-// out motion finishes on a frame that is shown; a frame of 0, or one no
-// shorter than the clip, leaves the length as it is.
+// with frames `frame` seconds apart, each exposed for that long. Final Cut
+// Pro shows a clip's last frame one frame before its out point, so the clip
+// is taken to end there and the out motion finishes on a frame that is
+// shown; a frame of 0, or one no shorter than the clip, leaves the length as
+// it is.
 TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMotionPlay play);
 
 // Everything the render and the on-screen control need from the parameters at
@@ -70,6 +74,8 @@ TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMot
 @property(nonatomic, readonly) TextLook *look;
 @property(nonatomic, readonly) TextTiming timing;
 @property(nonatomic, readonly) NSData *data;
+// The same clip `elapsed` seconds in, drawn sharp, for motion blur's samples.
+- (TextState *)stateAtElapsed:(double)elapsed;
 @end
 
 // `layout`'s box grown by the look's padding at `state`'s type size, so it

@@ -5,6 +5,7 @@
 // optimised and without sanitisers by `KF_TEST_SUITES=Benchmark run.sh`.
 #import "SceneSupport.h"
 #import "TextFonts.h"
+#import "TextMotionBlur.h"
 #import "TextTemplate.h"
 
 #import <mach/mach.h>
@@ -25,7 +26,9 @@ static double FootprintMB(void) {
 
 static TextState *StateAt(TextTemplate *textTemplate, double elapsed) {
   TextState *still = TextPreviewState(textTemplate, @"Benchmark *title* text", 160);
-  return TextPreviewAtTiming(still, (TextTiming){elapsed, 3, {YES, YES}});
+  // Exposed as a 60 fps frame is, so frames that move are motion blurred as
+  // Final Cut Pro renders them.
+  return TextPreviewAtTiming(still, (TextTiming){elapsed, 3, {YES, YES}, 1.0 / 60});
 }
 
 int main(void) {
@@ -59,9 +62,9 @@ int main(void) {
       for (int i = 0; i < Warm + Timed; ++i) {
         @autoreleasepool {
           double elapsed = 3.0 * i / (Warm + Timed), started = Now();
-          TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, elapsed) frame:Frame4K];
+          TextState *state = StateAt(textTemplate, elapsed);
           double posed = Now();
-          if (!TextRenderScene(scene, Frame4K, whole, whole, metal, output, NULL)) return 1;
+          if (!TextRenderExposed(state, Frame4K, whole, whole, metal, output, NULL)) return 1;
           double rendered = Now();
           if (i < Warm) continue;
           poseTotal += posed - started;
@@ -72,8 +75,7 @@ int main(void) {
       double before = FootprintMB();
       for (int i = 0; i < Soak; ++i) {
         @autoreleasepool {
-          TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, 3.0 * i / Soak) frame:Frame4K];
-          TextRenderScene(scene, Frame4K, whole, whole, metal, output, NULL);
+          TextRenderExposed(StateAt(textTemplate, 3.0 * i / Soak), Frame4K, whole, whole, metal, output, NULL);
         }
       }
       double pose = poseTotal / Timed * 1000, render = renderTotal / Timed * 1000;
@@ -93,8 +95,7 @@ int main(void) {
         dispatch_apply(Titles, DISPATCH_APPLY_AUTO, ^(size_t title) {
           @autoreleasepool {
             TextTemplate *textTemplate = bundled[title % bundled.count];
-            TextScene *scene = [TextScene sceneWithState:StateAt(textTemplate, 1.5 + frame / 60.0) frame:Frame4K];
-            TextRenderScene(scene, Frame4K, whole, whole, metal, outputs[title], NULL);
+            TextRenderExposed(StateAt(textTemplate, 1.5 + frame / 60.0), Frame4K, whole, whole, metal, outputs[title], NULL);
           }
         });
       }

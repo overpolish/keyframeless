@@ -21,7 +21,7 @@ static NSInteger TextChoice(double value) {
 TextTiming TextTimingInClip(double elapsed, double length, double frame, TextMotionPlay play) {
   if (!isfinite(elapsed) || !isfinite(length) || length <= 0) return TextTimingStill;
   if (frame > 0 && frame < length) length -= frame;
-  return (TextTiming){elapsed, length, play};
+  return (TextTiming){elapsed, length, play, frame > 0 && frame < length ? frame : 0};
 }
 
 static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, TextMotionPlay play) {
@@ -126,9 +126,12 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
                              [plist[@"width"] doubleValue],
                              TextChoice([plist[@"alignment"] doubleValue]),
                              TextChoice([plist[@"anchor"] doubleValue])};
+  // State written before exposures were kept reads as a sharp frame.
+  NSNumber *exposure = [plist[@"exposure"] isKindOfClass:NSNumber.class] ? plist[@"exposure"] : @0;
   TextTiming timing = {[plist[@"elapsed"] doubleValue],
                        [plist[@"duration"] doubleValue],
-                       {[plist[@"animateIn"] boolValue], [plist[@"animateOut"] boolValue]}};
+                       {[plist[@"animateIn"] boolValue], [plist[@"animateOut"] boolValue]},
+                       exposure.doubleValue};
   NSArray *seconds = plist[@"wordSeconds"], *words = plist[@"words"];
   TextWordTimes *wordTimes = [seconds isKindOfClass:NSArray.class] && [words isKindOfClass:NSArray.class]
                                  ? [TextWordTimes timesWithSeconds:seconds words:words]
@@ -205,6 +208,18 @@ static NSCache<NSString *, TextLayout *> *TextLayoutsKept(void) {
   return layout;
 }
 
+- (TextState *)stateAtElapsed:(double)elapsed {
+  TextTiming timing = self.timing;
+  timing.elapsed = elapsed;
+  timing.exposure = 0;
+  return [[TextState alloc] initWithText:self.markup.string
+                                   style:self.style
+                               placement:self.placement
+                                    look:self.look
+                                  timing:timing
+                               wordTimes:self.wordTimes];
+}
+
 - (NSData *)data {
   TextColour colour = self.style.colour;
   NSMutableDictionary *plist = [@{
@@ -224,6 +239,7 @@ static NSCache<NSString *, TextLayout *> *TextLayoutsKept(void) {
     @"duration" : @(self.timing.duration),
     @"animateIn" : @(self.timing.play.in),
     @"animateOut" : @(self.timing.play.out),
+    @"exposure" : @(self.timing.exposure),
   } mutableCopy];
   if (self.wordTimes) {
     plist[@"wordSeconds"] = self.wordTimes.seconds;

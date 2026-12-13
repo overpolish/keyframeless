@@ -150,6 +150,11 @@ static CGPoint TextCentre(CGRect rect) {
   return YES;
 }
 
+- (CGFloat)opacityOfWord:(NSUInteger)index {
+  if ((index + 1) * sizeof(CGFloat) > _alphas.length) return 0;
+  return ((const CGFloat *)_alphas.bytes)[index];
+}
+
 - (CGAffineTransform)transformOfWord:(NSUInteger)index {
   if (index == NSNotFound || (index + 1) * sizeof(CGAffineTransform) > _transforms.length) return CGAffineTransformIdentity;
   return ((const CGAffineTransform *)_transforms.bytes)[index];

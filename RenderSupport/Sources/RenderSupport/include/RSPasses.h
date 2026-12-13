@@ -38,4 +38,13 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
 // Whether RSEncodeCopy encodes into a destination of `format`.
 BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 
+// Encodes adding `source` times `weight` into `sum`, the same size, or
+// replacing what `sum` held when `first`: renders of one picture at several
+// moments, each weighed 1 / count, average into `sum`, as motion blur does.
+// `sum` is written in place, so its format must allow reading and writing in
+// one kernel, as RGBA16Float does on GPUs with read-write texture tier 2. NO
+// when the GPU cannot.
+BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
+                        float weight, BOOL first);
+
 NS_ASSUME_NONNULL_END

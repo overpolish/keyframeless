@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The package's passes on the GPU: distance fields measured from coverage,
-// copies into any output format, and pipelines built once.
+// copies into any output format, pictures averaged, and pipelines built once.
 #import "RenderSupport.h"
 
 #import <assert.h>
@@ -176,6 +176,37 @@ static void testPipelinesAreBuiltOnce(RSMetal *metal) {
   assert(![metal computePipelineWithFunction:@"Missing"]);
 }
 
+// Pictures added with a weight each average into the sum, the first
+// replacing whatever the sum held.
+static void testAccumulatedPicturesAverage(RSMetal *metal) {
+  id<MTLTexture> sum = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
+  __fp16 stale[Height][Width][4];
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width; ++x)
+      for (int c = 0; c < 4; ++c) stale[y][x][c] = 9;
+  [sum replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:stale bytesPerRow:Width * 8];
+  NSMutableArray<id<MTLTexture>> *pictures = [NSMutableArray array];
+  const float levels[3] = {0.2f, 0.4f, 0.9f};
+  for (int i = 0; i < 3; ++i) {
+    id<MTLTexture> picture = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+    float values[Height][Width][4];
+    for (NSUInteger y = 0; y < Height; ++y)
+      for (NSUInteger x = 0; x < Width; ++x)
+        for (int c = 0; c < 4; ++c) values[y][x][c] = levels[i];
+    [picture replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:values bytesPerRow:Width * 16];
+    [pictures addObject:picture];
+  }
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    BOOL encoded = YES;
+    for (NSUInteger i = 0; i < pictures.count; ++i)
+      encoded &= RSEncodeAccumulate(metal, commands, pictures[i], sum, 1.0f / 3, i == 0);
+    return encoded;
+  });
+  __fp16 averaged[Height][Width][4];
+  [sum getBytes:averaged bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(averaged[0][0][0], 0.5, 2e-3) && Near(averaged[23][31][3], 0.5, 2e-3));
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -192,6 +223,7 @@ int main(int argc, const char *argv[]) {
     testCopiesLandAtTheirOrigin(metal);
     testScratchTexturesAreReused(metal);
     testPipelinesAreBuiltOnce(metal);
+    testAccumulatedPicturesAverage(metal);
   }
   puts("RenderSupportTests passed");
   return 0;

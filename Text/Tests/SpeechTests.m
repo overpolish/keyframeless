@@ -58,9 +58,9 @@ static void testWordsAreSaidEvenly(void) {
 static void testSpeechStopsWhereTheOutMotionStarts(void) {
   NSString *pill = @"{\"layers\": [{\"shader\": \"pill\"}, {\"shader\": \"face\"}], \"motion\": {\"out\": {\"whole\":"
                     " [{\"property\": \"opacity\", \"keyframes\": [{\"atMs\": 0, \"value\": 1}, {\"atMs\": 1000, \"value\": 0}]}]}}}";
-  assert(SpeechScene(@"one two three", pill, (TextTiming){1.1, 4, Both}).said.word == 1);
-  assert(SpeechScene(@"one two three", pill, (TextTiming){1.1, 4, (TextMotionPlay){YES, NO}}).said.word == 0);
-  assert(SpeechScene(@"one two three", @"{}", (TextTiming){1.1, 4, Both}).said.word == NSNotFound);
+  assert(SpeechScene(@"one two three", pill, (TextTiming){1.1, 4, Both, 0}).said.word == 1);
+  assert(SpeechScene(@"one two three", pill, (TextTiming){1.1, 4, (TextMotionPlay){YES, NO}, 0}).said.word == 0);
+  assert(SpeechScene(@"one two three", @"{}", (TextTiming){1.1, 4, Both, 0}).said.word == NSNotFound);
 }
 
 // A pill sits over the said word, padded past it, and slides from the word
@@ -68,19 +68,19 @@ static void testSpeechStopsWhereTheOutMotionStarts(void) {
 // has not reached yet keeps the face's colour.
 static void testPillsSlideToTheSaidWord(void) {
   NSString *pill = @"{\"layers\": [{\"shader\": \"pill\", \"values\": {\"uPadding\": 0.1}}]}";
-  TextScene *scene = SpeechScene(@"one two three", pill, (TextTiming){1.5, 3, Both});
+  TextScene *scene = SpeechScene(@"one two three", pill, (TextTiming){1.5, 3, Both, 0});
   NSArray<TextWord *> *words = scene.layout.words;
   CGRect box = InkRect(scene), word = words[1].bounds;
   assert(Near(CGRectGetMinX(box), CGRectGetMinX(word) - 10.8, 2) && Near(CGRectGetMaxX(box), CGRectGetMaxX(word) + 10.8, 2));
-  TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1 + TextSaidSlide / 2, 3, Both});
+  TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1 + TextSaidSlide / 2, 3, Both, 0});
   CGRect moving = InkRect(sliding);
   assert(CGRectGetMinX(moving) > CGRectGetMinX(words[0].bounds) && CGRectGetMinX(moving) < CGRectGetMinX(box) - 5);
   NSString *onPill = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\"}]}";
-  TextScene *both = SpeechScene(@"one two three", onPill, (TextTiming){1.5, 3, Both});
+  TextScene *both = SpeechScene(@"one two three", onPill, (TextTiming){1.5, 3, Both, 0});
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   simd_float4 said = SolidColour(both, plain, word), other = SolidColour(both, plain, words[2].bounds);
   assert(Near(said.x, 0, 0.01) && Near(said.w, 1, 0.01) && Near(other.x, 1, 0.01));
-  TextTiming halfway = {1 + TextSaidSlide / 2, 3, Both};
+  TextTiming halfway = {1 + TextSaidSlide / 2, 3, Both, 0};
   CGFloat reach = CGRectGetMaxX(InkRect(SpeechScene(@"one two three", pill, halfway))) + 3;
   assert(reach < CGRectGetMaxX(word) - 6);
   CGRect ahead = CGRectMake(reach, CGRectGetMinY(word), CGRectGetMaxX(word) - reach, CGRectGetHeight(word));
@@ -91,7 +91,7 @@ static void testPillsSlideToTheSaidWord(void) {
 // as wide as the word.
 static void testUnderlinesSitUnderTheSaidWord(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"underline\", \"values\": {\"uThickness\": 0.08, \"uBelow\": 0.17}}]}";
-  TextScene *scene = SpeechScene(@"one two three", look, (TextTiming){2.5, 3, Both});
+  TextScene *scene = SpeechScene(@"one two three", look, (TextTiming){2.5, 3, Both, 0});
   CGRect line = InkRect(scene), word = scene.layout.words[2].bounds;
   assert(Near(CGRectGetMidY(line), scene.layout.lines[0].baseline.y - 0.17 * 108, 1.5));
   assert(Near(CGRectGetHeight(line), 0.08 * 108, 2));
@@ -100,7 +100,7 @@ static void testUnderlinesSitUnderTheSaidWord(void) {
 
 // A said colour paints the said word in it, the rest in the face's.
 static void testSaidWordsTakeTheirColour(void) {
-  TextScene *scene = SpeechScene(@"one two three", @"{\"words\": {\"color\": \"#00ff00\"}}", (TextTiming){0.2, 3, Both});
+  TextScene *scene = SpeechScene(@"one two three", @"{\"words\": {\"color\": \"#00ff00\"}}", (TextTiming){0.2, 3, Both, 0});
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   simd_float4 said = SolidColour(scene, plain, scene.layout.words[0].bounds);
   simd_float4 other = SolidColour(scene, plain, scene.layout.words[1].bounds);
@@ -111,11 +111,11 @@ static void testSaidWordsTakeTheirColour(void) {
 // dies away, leaving the said word alone.
 static void testWordGlowsHandOver(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"wordGlow\", \"values\": {\"uRadius\": 0.2}}]}";
-  TextScene *fading = SpeechScene(@"one two three", look, (TextTiming){1 + TextSaidFade / 2, 3, Both});
+  TextScene *fading = SpeechScene(@"one two three", look, (TextTiming){1 + TextSaidFade / 2, 3, Both, 0});
   NSArray<TextWord *> *words = fading.layout.words;
   CGRect both = InkRect(fading);
   assert(CGRectGetMinX(both) < CGRectGetMinX(words[0].bounds) && CGRectGetMaxX(both) > CGRectGetMaxX(words[1].bounds));
-  CGRect alone = InkRect(SpeechScene(@"one two three", look, (TextTiming){1.5, 3, Both}));
+  CGRect alone = InkRect(SpeechScene(@"one two three", look, (TextTiming){1.5, 3, Both, 0}));
   assert(CGRectGetMinX(alone) > CGRectGetMaxX(words[0].bounds) && CGRectGetMaxX(alone) < CGRectGetMinX(words[2].bounds));
 }
 
@@ -124,19 +124,19 @@ static void testWordGlowsHandOver(void) {
 // still preview shows every word.
 static void testRevealedWordsComeAndGo(void) {
   NSString *reveal = @"{\"words\": {\"reveal\": true}}";
-  TextScene *first = SpeechScene(@"(one) two three", reveal, (TextTiming){0.5, 3, Both});
+  TextScene *first = SpeechScene(@"(one) two three", reveal, (TextTiming){0.5, 3, Both, 0});
   NSArray<TextWord *> *words = first.layout.words;
   CGRect shown = InkRect(first);
   assert(NSEqualRanges(words[0].range, NSMakeRange(0, 5)) && NSEqualRanges(words[1].range, NSMakeRange(6, 3)));
   // The box runs to the bracket's advance, a little past its ink.
   assert(CGRectGetMaxX(shown) <= CGRectGetMaxX(words[0].bounds) + 1 && CGRectGetMaxX(shown) > CGRectGetMaxX(words[0].bounds) - 12);
   NSString *latest = @"{\"words\": {\"reveal\": true, \"visible\": 1}}";
-  CGRect last = InkRect(SpeechScene(@"(one) two three", latest, (TextTiming){2.5, 3, Both}));
+  CGRect last = InkRect(SpeechScene(@"(one) two three", latest, (TextTiming){2.5, 3, Both, 0}));
   assert(CGRectGetMinX(last) >= CGRectGetMinX(words[2].bounds) - 1);
   CGRect still = InkRect(SpeechScene(@"(one) two three", latest, TextTimingStill));
   assert(CGRectGetMinX(still) < CGRectGetMaxX(words[0].bounds) && CGRectGetMaxX(still) > CGRectGetMinX(words[2].bounds));
   // Turning Animate In off shows every word from the start.
-  CGRect allOn = InkRect(SpeechScene(@"(one) two three", reveal, (TextTiming){0.5, 3, (TextMotionPlay){NO, YES}}));
+  CGRect allOn = InkRect(SpeechScene(@"(one) two three", reveal, (TextTiming){0.5, 3, (TextMotionPlay){NO, YES}, 0}));
   assert(CGRectGetMaxX(allOn) > CGRectGetMinX(words[2].bounds));
 }
 
@@ -146,7 +146,7 @@ static void testRevealedWordsComeAndGo(void) {
 static void testWordByWordPlaysTheEntranceOnce(void) {
   NSString *fading = @"{\"motion\": {\"in\": {\"word\": [{\"property\": \"opacity\", \"keyframes\":"
                      @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 400, \"value\": 1}]}]}}}";
-  TextScene *together = SpeechScene(@"one two three", fading, (TextTiming){0.2, 3, Both});
+  TextScene *together = SpeechScene(@"one two three", fading, (TextTiming){0.2, 3, Both, 0});
   CGRect partway = InkRect(together);
   NSArray<TextWord *> *words = together.layout.words;
   assert(CGRectGetMinX(partway) < CGRectGetMaxX(words[0].bounds) && CGRectGetMaxX(partway) > CGRectGetMinX(words[2].bounds));
@@ -154,9 +154,9 @@ static void testWordByWordPlaysTheEntranceOnce(void) {
   NSString *held = @"\"motion\": {\"in\": {\"whole\": [{\"property\": \"offsetY\", \"keyframes\":"
                    @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]}}";
   CGRect still = InkRect(SpeechScene(@"one two three", @"{}", TextTimingStill));
-  CGRect whole = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{%@}", held], (TextTiming){2.9, 3, Both}));
+  CGRect whole = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{%@}", held], (TextTiming){2.9, 3, Both, 0}));
   CGRect each = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{\"words\": {\"reveal\": true}, %@}", held],
-                                    (TextTiming){2.9, 3, Both}));
+                                    (TextTiming){2.9, 3, Both, 0}));
   double wholeDrop = CGRectGetMinY(still) - CGRectGetMinY(whole), eachDrop = CGRectGetMinY(still) - CGRectGetMinY(each);
   assert(wholeDrop > 5 && Near(eachDrop, wholeDrop, 2));
 }
@@ -198,7 +198,7 @@ static void testTimedWordsDriveTheMarks(void) {
                                                style:MakeStyle(@"Helvetica Neue", 108)
                                            placement:At(Centre)
                                                 look:[TextLook lookWithJSONString:pill]
-                                              timing:(TextTiming){1.2, 3, Both}
+                                              timing:(TextTiming){1.2, 3, Both, 0}
                                            wordTimes:times];
   TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
   assert(scene.said.word == 2);
@@ -210,7 +210,7 @@ static void testTimedWordsDriveTheMarks(void) {
                                                   style:MakeStyle(@"Helvetica Neue", 108)
                                               placement:At(Centre)
                                                    look:[TextLook lookWithJSONString:reveal]
-                                                 timing:(TextTiming){1.2, 3, Both}
+                                                 timing:(TextTiming){1.2, 3, Both, 0}
                                               wordTimes:times];
   TextScene *shown = [TextScene sceneWithState:revealed frame:Frame.size];
   uint8_t *coverage = Paint(shown, Frame, Frame);

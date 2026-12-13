@@ -106,10 +106,10 @@ static void testMotionMovesTheType(void) {
                     " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 200, \"value\": 0}]},"
                     " {\"property\": \"opacity\", \"keyframes\": [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 100, \"value\": 1}]}]}}}";
   TextMotionPlay play = {YES, YES};
-  uint8_t *start = Paint(LookScene(@"Text", rise, (TextTiming){0, 4, play}), Frame, Frame);
+  uint8_t *start = Paint(LookScene(@"Text", rise, (TextTiming){0, 4, play, 0}), Frame, Frame);
   assert(InkBounds(start, 1920, 1080).empty);
-  uint8_t *partWay = Paint(LookScene(@"Text", rise, (TextTiming){0.1, 4, play}), Frame, Frame);
-  uint8_t *rest = Paint(LookScene(@"Text", rise, (TextTiming){1, 4, play}), Frame, Frame);
+  uint8_t *partWay = Paint(LookScene(@"Text", rise, (TextTiming){0.1, 4, play, 0}), Frame, Frame);
+  uint8_t *rest = Paint(LookScene(@"Text", rise, (TextTiming){1, 4, play, 0}), Frame, Frame);
   Ink moving = InkBounds(partWay, 1920, 1080), still = InkBounds(rest, 1920, 1080);
   assert(Near((double)still.lowRow - moving.lowRow, 0.25 * 108, 2));
   free(start);
@@ -123,7 +123,7 @@ static void testTurnsNarrowTheWord(void) {
   NSString *turn = @"{\"motion\": {\"in\": {\"word\": [{\"property\": \"rotateY\", \"keyframes\":"
                     " [{\"atMs\": 0, \"value\": 60}, {\"atMs\": 1000, \"value\": 60}]}]}}}";
   TextMotionPlay play = {YES, NO};
-  uint8_t *turned = Paint(LookScene(@"Wide", turn, (TextTiming){0.5, 4, play}), Frame, Frame);
+  uint8_t *turned = Paint(LookScene(@"Wide", turn, (TextTiming){0.5, 4, play, 0}), Frame, Frame);
   uint8_t *flat = Paint(LookScene(@"Wide", @"{}", TextTimingStill), Frame, Frame);
   Ink turnedInk = InkBounds(turned, 1920, 1080), flatInk = InkBounds(flat, 1920, 1080);
   assert(Near(turnedInk.right - turnedInk.left, (flatInk.right - flatInk.left) / 2.0, 3));
