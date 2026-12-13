@@ -93,6 +93,13 @@ static TextMotionPhase *TextPhaseFromJSON(id object, BOOL hold) {
                                            word:TextTracksOfJSON(json[@"word"], hold, NO)];
 }
 
+// A value as JSON writes it shortest: a double such as 0.8 would otherwise
+// come out with all seventeen digits, 0.80000000000000004.
+static NSNumber *TextJSONNumber(double value) {
+  return [NSDecimalNumber decimalNumberWithString:[NSString stringWithFormat:@"%.15g", value]
+                                           locale:@{NSLocaleDecimalSeparator : @"."}];
+}
+
 NSArray *TextTracksJSON(NSArray<TextMotionTrack *> *tracks) {
   NSMutableArray *json = [NSMutableArray array];
   for (TextMotionTrack *track in tracks) {
@@ -101,16 +108,17 @@ NSArray *TextTracksJSON(NSArray<TextMotionTrack *> *tracks) {
     else entry[@"property"] = TextPropertyNames[track.property];
     TextWave wave = track.wave;
     if (wave.shape != TextWaveNone) {
-      NSMutableDictionary *waveJSON = [@{@"shape" : TextWaveShapeNames[wave.shape], @"amplitude" : @(wave.amplitude),
+      NSMutableDictionary *waveJSON = [@{@"shape" : TextWaveShapeNames[wave.shape], @"amplitude" : TextJSONNumber(wave.amplitude),
                                          @"periodMs" : @(round(wave.period * 1000))} mutableCopy];
       if (wave.stagger > 0) waveJSON[@"staggerMs"] = @(round(wave.stagger * 1000));
       entry[@"wave"] = waveJSON;
     } else {
       NSMutableArray *keyframes = [NSMutableArray array];
       for (TextKeyframe *keyframe in track.keyframes) {
-        NSMutableDictionary *key = [@{@"atMs" : @(round(keyframe.time * 1000)), @"value" : @(keyframe.value)} mutableCopy];
+        NSMutableDictionary *key =
+            [@{@"atMs" : @(round(keyframe.time * 1000)), @"value" : TextJSONNumber(keyframe.value)} mutableCopy];
         if (keyframe.easing != TextEasingLinear) key[@"easing"] = TextEasingNames[keyframe.easing];
-        if (keyframe.easing == TextEasingBackOut) key[@"overshoot"] = @(keyframe.overshoot);
+        if (keyframe.easing == TextEasingBackOut) key[@"overshoot"] = TextJSONNumber(keyframe.overshoot);
         [keyframes addObject:key];
       }
       entry[@"keyframes"] = keyframes;

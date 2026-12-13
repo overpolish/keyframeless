@@ -105,12 +105,12 @@ static void testPosesCombine(void) {
 // Every preset is found again by name from its own phase, "None" is the
 // empty phase, and a phase no preset makes has no name.
 static void testPresetsRoundTrip(void) {
-  for (int out = 0; out < 2; ++out)
-    for (NSString *name in TextMotionPresetNames(out))
-      assert([TextMotionPresetName(TextMotionPreset(name, out), out) isEqualToString:name]);
-  assert(TextMotionPreset(@"None", NO).isEmpty);
+  for (TextMotionPhaseKind kind = TextMotionPhaseIn; kind <= TextMotionPhaseOut; ++kind)
+    for (NSString *name in TextMotionPresetNames(kind))
+      assert([TextMotionPresetName(TextMotionPreset(name, kind), kind) isEqualToString:name]);
+  assert(TextMotionPreset(@"None", TextMotionPhaseIn).isEmpty && !TextMotionPreset(@"Wobble", TextMotionPhaseHold).isEmpty);
   TextMotion *odd = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 333) ]}});
-  assert(!TextMotionPresetName(odd.in, NO));
+  assert(!TextMotionPresetName(odd.in, TextMotionPhaseIn));
 }
 
 // Sine and triangle waves swing to their amplitude a quarter of a period in

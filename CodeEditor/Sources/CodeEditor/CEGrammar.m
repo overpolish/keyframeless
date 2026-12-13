@@ -60,6 +60,30 @@ NSRange CERangeOfLine(NSString *text, NSInteger line) {
   return self;
 }
 
+- (void)colourJSONInStorage:(NSTextStorage *)storage {
+  static NSRegularExpression *tokens;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    tokens = CEPattern(@"(\"(?:[^\"\\\\]|\\\\.)*\")(\\s*:)?"   // 1 string, 2 a key's colon
+                        "|(-?\\d+\\.?\\d*(?:[eE][+-]?\\d+)?)"           // 3 number
+                        "|\\b(true|false|null)\\b");                       // 4 literal
+  });
+  NSString *source = storage.string;
+  for (NSTextCheckingResult *match in [tokens matchesInString:source options:0 range:NSMakeRange(0, source.length)]) {
+    NSRange range = [match rangeAtIndex:1];
+    NSColor *colour = [match rangeAtIndex:2].location != NSNotFound ? CEName() : CEString();
+    if (range.location == NSNotFound) {
+      range = [match rangeAtIndex:3];
+      colour = CENumber();
+    }
+    if (range.location == NSNotFound) {
+      range = [match rangeAtIndex:4];
+      colour = CEKeyword();
+    }
+    [storage addAttribute:NSForegroundColorAttributeName value:colour range:range];
+  }
+}
+
 - (void)colourStorage:(NSTextStorage *)storage errorLine:(NSInteger)errorLine {
   static NSRegularExpression *tokens;
   static dispatch_once_t once;
@@ -78,6 +102,11 @@ NSRange CERangeOfLine(NSString *text, NSInteger line) {
   NSRange marked = CERangeOfLine(source, errorLine);
   if (marked.location != NSNotFound)
     [storage addAttribute:NSBackgroundColorAttributeName value:[CEError() colorWithAlphaComponent:0.16] range:marked];
+  if (self.language == CELanguageJSON) {
+    [self colourJSONInStorage:storage];
+    [storage endEditing];
+    return;
+  }
   NSCharacterSet *space = NSCharacterSet.whitespaceCharacterSet;
   for (NSTextCheckingResult *match in [tokens matchesInString:source options:0 range:whole]) {
     NSColor *colour = nil;

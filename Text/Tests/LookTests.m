@@ -6,6 +6,7 @@
 #import "TestSupport.h"
 #import "TextAuthoringGuide.h"
 #import "TextCreatorModel.h"
+#import "TextCreatorMotion.h"
 #import "TextShaderHost.h"
 #import "TextShaderVocabulary.h"
 #import "TextStyleExchange.h"
@@ -305,6 +306,37 @@ static void testCreatorModelRoundTrip(void) {
   assert(TextNewTemplateNumber() >= 1000);
 }
 
+// The Creator's Motion tab holds the style's phases and an entry for each
+// layer: taken back unchanged it leaves the style as it was, an edit lands in
+// the model, and a document that is not JSON or lists the wrong number of
+// layers changes nothing and says why.
+static void testCreatorMotionDocument(void) {
+  NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
+  TextTemplate *extrude = nil;
+  for (TextTemplate *each in [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil].templates)
+    if ([each.identifier isEqualToString:@"extrude"]) extrude = each;
+  TextCreatorModel *model = [[TextCreatorModel alloc] initWithTemplate:extrude];
+  NSDictionary *before = [model templateWithIdentifier:@"extrude" number:20].manifest;
+  NSString *text = TextCreatorMotionText(model);
+  NSDictionary *json = [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+  assert(json[@"in"] && json[@"hold"] && json[@"out"] && [json[@"layers"] count] == model.layers.count);
+  assert([json[@"layers"][0][@"layer"] isEqualToString:@"Extrude"] && json[@"layers"][0][@"hold"]);
+  NSString *problem = nil;
+  NSInteger line = 0;
+  assert(TextCreatorTakeMotion(text, model, &problem, &line) && !problem);
+  assert([[model templateWithIdentifier:@"extrude" number:20].manifest isEqual:before]);
+  NSMutableDictionary *edited = [json mutableCopy];
+  edited[@"hold"] = @{@"whole" : @[ @{@"property" : @"rotate", @"wave" : @{@"shape" : @"sine", @"amplitude" : @2, @"periodMs" : @1000}} ]};
+  NSData *data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
+  assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
+  assert(model.holdPhase.whole.count == 1 && model.holdPhase.whole[0].wave.amplitude == 2 && model.layers[0].motion.in.count == 1);
+  edited[@"layers"] = @[];
+  data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
+  assert(!TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
+  assert([problem containsString:@"2 layers"] && model.layers[0].motion.in.count == 1);
+  assert(!TextCreatorTakeMotion(@"{\n  \"in\": {,\n}", model, &problem, &line) && problem && line == 2);
+}
+
 // A style written out for an assistant comes back whole, its own shaders
 // in sections and the bundled ones by name, even from inside a reply's code
 // fence and chat; code with no `// #look` is not a style, and a style whose
@@ -363,6 +395,7 @@ int main(void) {
     testSavedTemplatesReload();
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
+    testCreatorMotionDocument();
     testStylesTravelAsText();
     testAuthoringSchemaCoversTheHost();
   }

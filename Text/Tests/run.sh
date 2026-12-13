@@ -93,7 +93,7 @@ for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTest
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
-    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" \
+    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" \
     "$sources/Creator/TextStyleExchange.m" "$sources/Creator/TextAuthoringGuide.m" "$sources/Creator/TextShaderVocabulary.m" \
     "$editor/CECompletion.m" \
     $layout_sources $render_sources $look_sources $shader_support \

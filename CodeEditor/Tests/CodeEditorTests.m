@@ -68,6 +68,18 @@ static void testColoursTellCodeApart(void) {
   assert([ColourAt(editor, @"\"Amount\"") isEqual:CEString()] && [ColourAt(editor, @"2\n") isEqual:CENumber()]);
 }
 
+// JSON colours its keys, strings, numbers and literals, and none of GLSL's
+// words.
+static void testJSONColoursItsParts(void) {
+  CEEditorView *editor = Editor();
+  editor.language = CELanguageJSON;
+  editor.text = @"{\"shape\": \"sine\", \"amplitude\": -2.5, \"on\": true, \"float\": null}\n";
+  Settle(0.05);
+  assert([ColourAt(editor, @"\"shape\"") isEqual:CEName()] && [ColourAt(editor, @"\"sine\"") isEqual:CEString()]);
+  assert([ColourAt(editor, @"-2.5") isEqual:CENumber()] && [ColourAt(editor, @"true") isEqual:CEKeyword()]);
+  assert([ColourAt(editor, @"\"float\"") isEqual:CEName()] && [ColourAt(editor, @"null") isEqual:CEKeyword()]);
+}
+
 // Typing shows the completions for the word; the arrows move through them,
 // Return inserts the pick in place of the word, and Escape hides the list.
 static void testCompletingTheWord(void) {
@@ -202,6 +214,7 @@ int main(void) {
     [NSApplication sharedApplication];
     testCompletionsMatchTheWord();
     testColoursTellCodeApart();
+    testJSONColoursItsParts();
     testCompletingTheWord();
     testIndentKeepsItsPlace();
     testEditsAndErrors();

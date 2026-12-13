@@ -6,6 +6,8 @@
 #import "TextCreatorView_Private.h"
 
 #import "TextAuthoringGuide.h"
+#import "TextCreatorMotion.h"
+#import "TextMotionPresets.h"
 #import "TextShaderHost.h"
 #import "TextShaderVocabulary.h"
 #import "TextStyleExchange.h"
@@ -63,7 +65,15 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   NSArray<TextLayer *> *layers = [self tabLayers];
   NSMutableArray<NSString *> *titles = [NSMutableArray array];
   for (TextLayer *layer in layers) [titles addObject:layer.title];
+  [titles addObject:@"Motion"];
   _editor.tabTitles = titles;
+  if (_editingMotion) {
+    // The panel's pop-ups change the motion too; its text follows them.
+    NSString *motion = TextCreatorMotionText(_model);
+    if (![motion isEqualToString:_editor.text]) _editor.text = motion;
+    _editor.selectedTab = layers.count;
+    return;
+  }
   NSUInteger index = _editing ? [layers indexOfObjectIdenticalTo:_editing] : NSNotFound;
   if (index == NSNotFound) {
     [self showLayer:layers.firstObject];
@@ -83,13 +93,52 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
 - (void)pickTab:(NSUInteger)index {
   NSArray<TextLayer *> *layers = [self tabLayers];
   if (index < layers.count) [self showLayer:layers[index]];
+  else [self showMotion];
 }
 
 - (void)showLayer:(nullable TextLayer *)layer {
   _editing = layer;
+  _editingMotion = NO;
   _declared = layer ? TextDeclaredNames(layer) : @[];
+  _editor.language = CELanguageGLSL;
+  _editor.names = TextShaderNames();
+  _editor.completions = TextShaderCompletions();
   _editor.text = layer.source ?: @"";
   [self checkCode:_editor.text];
+}
+
+- (void)showMotion {
+  _editing = nil;
+  _editingMotion = YES;
+  _editor.language = CELanguageJSON;
+  _editor.names = [NSSet set];
+  _editor.completions = @[];
+  _editor.text = TextCreatorMotionText(_model);
+  [_editor showError:nil line:0];
+}
+
+// The motion's presets as the panel names them, to rebuild the panel only
+// when they change.
+static NSArray<NSString *> *TextPresetNames(TextCreatorModel *model) {
+  return @[
+    TextMotionPresetName(model.inPhase, TextMotionPhaseIn) ?: @"Custom",
+    TextMotionPresetName(model.holdPhase, TextMotionPhaseHold) ?: @"Custom",
+    TextMotionPresetName(model.outPhase, TextMotionPhaseOut) ?: @"Custom"
+  ];
+}
+
+- (void)motionChanged:(NSString *)text {
+  NSArray<NSString *> *before = TextPresetNames(_model);
+  NSString *problem = nil;
+  NSInteger line = 0;
+  if (!TextCreatorTakeMotion(text, _model, &problem, &line)) {
+    [_editor showError:problem line:line];
+    return;
+  }
+  [_editor showError:nil line:0];
+  [self forgetPaste];
+  if (![TextPresetNames(_model) isEqualToArray:before]) [_panel reload];
+  [self refreshPreview];
 }
 
 // The style being made, as a template that goes no further than the clipboard.
@@ -147,6 +196,7 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
 // The panel, code and preview follow a style that replaced the one showing.
 - (void)styleReplaced {
   _editing = nil;
+  _editingMotion = NO;
   [_panel reload];
   [self refreshCodeTabs];
   [self refreshPreview];
@@ -167,6 +217,10 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
 // the controls it declares change, so typing in the body keeps the panel
 // still.
 - (void)codeChanged:(NSString *)text {
+  if (_editingMotion) {
+    [self motionChanged:text];
+    return;
+  }
   TextLayer *layer = _editing;
   if (!layer || ![self checkCode:text] || [text isEqualToString:layer.source]) return;
   [layer setOwnSource:text];

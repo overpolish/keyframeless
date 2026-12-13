@@ -200,6 +200,15 @@ static const NSTimeInterval CEPause = 0.4;
   [_grammar colourStorage:_text.textStorage errorLine:_errorLine];
 }
 
+- (CELanguage)language {
+  return _grammar.language;
+}
+
+- (void)setLanguage:(CELanguage)language {
+  _grammar.language = language;
+  [_grammar colourStorage:_text.textStorage errorLine:_errorLine];
+}
+
 - (void)setDirectiveKinds:(NSSet<NSString *> *)directiveKinds {
   _directiveKinds = [directiveKinds copy];
   _grammar.directiveKinds = _directiveKinds;

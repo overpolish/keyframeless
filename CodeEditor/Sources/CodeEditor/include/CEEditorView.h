@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 #import "CECompletion.h"
+#import "CEGrammar.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -26,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSSet<NSString *> *names;
 // The directive kinds the host reads, which colour green; nil colours any.
 @property(nonatomic, copy, nullable) NSSet<NSString *> *directiveKinds;
+// What the text is written in, which sets its colouring; GLSL by default.
+@property(nonatomic) CELanguage language;
 // What the completion list offers, matched against the word being typed.
 @property(nonatomic, copy) NSArray<CECompletion *> *completions;
 // Shows `message` in the error bar, naming `line` (from 1, 0 for none) and

@@ -34,9 +34,11 @@ NS_ASSUME_NONNULL_BEGIN
   TextCreatorPanel *_panel;
   NSTimer *_timer;
   CFTimeInterval _playStart;
-  // The layer whose code shows, the editor, and the controls its source
-  // declared when the panel was last built.
+  // The layer whose code shows, or the motion when `_editingMotion`, the
+  // editor, and the controls the layer's source declared when the panel was
+  // last built.
   TextLayer *_Nullable _editing;
+  BOOL _editingMotion;
   CEEditorView *_editor;
   NSArray<NSString *> *_declared;
 }
@@ -45,9 +47,11 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The layers' shaders, always showing under the preview: a tab for each
-// layer, front first as the panel lists them. The code is checked as typing
+// layer, front first as the panel lists them, then a Motion tab holding the
+// style's motion as JSON (TextCreatorMotion.h). The code is checked as typing
 // pauses, the first error marked on its line, and code that compiles becomes
-// the layer's own, so the preview and the panel's controls follow.
+// the layer's own, as motion that reads becomes the style's, so the preview
+// and the panel follow.
 @interface TextCreatorView (Code)
 - (void)addCodeEditor;
 // Shows `layer`'s code, picking its tab.
