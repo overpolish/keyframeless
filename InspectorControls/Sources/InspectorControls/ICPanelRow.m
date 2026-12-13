@@ -32,8 +32,11 @@ static const CGFloat ICPanelButtonWidth = 30;
   return self;
 }
 
+// At the end of the content column, where the Font row's menus end, short of
+// the host's keyframe gutter.
 - (void)layOutControls {
-  _button.frame = NSMakeRect(self.controlX, (ICInspectorRowHeight - 22) / 2, ICPanelButtonWidth, 22);
+  CGFloat end = MAX(self.controlX + ICPanelButtonWidth, NSWidth(self.bounds) - ICInspectorHostGutter);
+  _button.frame = NSMakeRect(end - ICPanelButtonWidth, (ICInspectorRowHeight - 22) / 2, ICPanelButtonWidth, 22);
 }
 
 - (void)buttonPressed:(id)__unused sender {

@@ -10,8 +10,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// A labelled icon button that opens and closes a floating panel
-// (ICFloatingPanel.h) beside the row, the button showing on while it is open.
+// A labelled icon button, at the end of the inspector's content column, that
+// opens and closes a floating panel (ICFloatingPanel.h) beside the row, the
+// button showing on while it is open.
 // The panel closes when the row leaves its window, as when the host shows
 // another clip. Where the user last left the panel is the host's to keep:
 // the row asks for it on each open and reports each move.
