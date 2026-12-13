@@ -15,4 +15,6 @@
 // how many times one was set.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *sliderMaximums;
 @property(nonatomic) NSInteger rangeChanges;
+// Flags set through the parameter setting API, by parameter ID.
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *flags;
 @end

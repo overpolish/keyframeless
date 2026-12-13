@@ -12,8 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 // How text comes on and goes off, as data: tracks of keyframes over the
 // properties of a pose, for the whole text and for each word. The in phase
-// runs from the clip's start; the out phase is timed to finish at its end.
-// Words follow one another by `wordDelay`, since a title has no word timings.
+// runs from the clip's start, on the whole text and on every word at once,
+// or, where words come on as they are said, on each word as it is said; the
+// out phase is timed to finish at the clip's end.
 // Times are in seconds; offsets are in ems of the type, positive across and
 // down; rotation is in degrees, clockwise. `rotateX` and `rotateY` turn a
 // piece about its horizontal and vertical axes as a card flips, its top or
@@ -86,15 +87,12 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 
 // The tracks for the whole text and for each word in one phase.
 @interface TextMotionPhase : NSObject
-- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole
-                         word:(NSArray<TextMotionTrack *> *)word
-                    wordDelay:(double)wordDelay;
+- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole word:(NSArray<TextMotionTrack *> *)word;
 @property(nonatomic, readonly, copy) NSArray<TextMotionTrack *> *whole;
 @property(nonatomic, readonly, copy) NSArray<TextMotionTrack *> *word;
-@property(nonatomic, readonly) double wordDelay;
 @property(nonatomic, readonly) BOOL isEmpty;
-// How long the phase runs for `wordCount` words.
-- (double)durationForWords:(NSUInteger)wordCount;
+// How long the phase runs: its longest track.
+@property(nonatomic, readonly) double duration;
 @end
 
 // Which phases play: a clip can turn either off.
@@ -110,15 +108,14 @@ typedef struct {
 @property(nonatomic, readonly) TextMotionPhase *out;
 // The whole text's pose `elapsed` seconds into a clip `duration` long.
 - (TextPose)wholePoseAt:(double)elapsed duration:(double)duration play:(TextMotionPlay)play;
-// Word `index` of `count`'s own pose, on top of the whole text's.
-- (TextPose)poseOfWord:(NSUInteger)index
-                    of:(NSUInteger)count
-                    at:(double)elapsed
-              duration:(double)duration
-                  play:(TextMotionPlay)play;
+// Each word's own pose, on top of the whole text's: every word moves
+// together, each about its own middle.
+- (TextPose)wordPoseAt:(double)elapsed duration:(double)duration play:(TextMotionPlay)play;
 // A word's in or out phase `since` seconds after it starts, for words that
-// come on as they are said or go off as later ones are (TextSpeech.h). With
-// no word tracks a word comes on or goes off at once.
+// come on as they are said or go off as later ones are (TextSpeech.h). A
+// word comes on by the word tracks, or by the whole text's where there are
+// none, so any in phase can play word by word; with neither it comes on at
+// once, and with no word tracks it goes off at once.
 - (TextPose)wordInPoseAt:(double)since;
 - (TextPose)wordOutPoseAt:(double)since;
 @end

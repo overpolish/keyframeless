@@ -93,6 +93,25 @@ static void testSaidWordFitsTheWords(void) {
   assert(host.sliderMaximums[@(TextParameterWord)].intValue == 2 && host.rangeChanges == 2);
 }
 
+// Said Word is dimmed while the clip ignores which word is said, and comes
+// back with Word by Word on, or with a template that marks the said word.
+static void testSaidWordDimsWhenIgnored(void) {
+  InspectorHost *host = [InspectorHost new];
+  TextTextRow *row = [[TextTextRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
+  host.values[@(TextParameterString)] = @"Hello world";
+  host.values[@(TextParameterLook)] = @"{}";
+  host.values[@(TextParameterWordByWord)] = @NO;
+  [row refreshInspectorValuesInAction:host];
+  assert(host.flags[@(TextParameterWord)].intValue == kFxParameterFlag_DISABLED);
+  host.values[@(TextParameterWordByWord)] = @YES;
+  [row refreshInspectorValuesInAction:host];
+  assert(host.flags[@(TextParameterWord)].intValue == kFxParameterFlag_DEFAULT);
+  host.values[@(TextParameterWordByWord)] = @NO;
+  host.values[@(TextParameterLook)] = @"{\"words\": {\"coloured\": true, \"color\": \"#ffcc00\"}}";
+  [row refreshInspectorValuesInAction:host];
+  assert(host.flags[@(TextParameterWord)].intValue == kFxParameterFlag_DEFAULT);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -100,6 +119,7 @@ int main(void) {
     testTypingKeepsAccents();
     testMenuAccentsWords();
     testSaidWordFitsTheWords();
+    testSaidWordDimsWhenIgnored();
   }
   puts("TextRowTests passed");
   return 0;

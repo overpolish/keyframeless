@@ -39,7 +39,13 @@ static CGPoint TextCentre(CGRect rect) {
   TextTiming timing = state.timing;
   TextLook *look = state.look;
   TextMotion *motion = look.motion;
-  TextPose whole = [motion wholePoseAt:timing.elapsed duration:timing.duration play:timing.play];
+  TextWords *settings = look.words;
+  // Words that come on as they are said each play the in phase themselves,
+  // so the whole text plays none of it.
+  BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
+  TextPose whole = [motion wholePoseAt:timing.elapsed
+                              duration:timing.duration
+                                  play:(TextMotionPlay){timing.play.in && !reveal, timing.play.out}];
   _wholeTransform = TextPoseTransform(whole, TextCentre(layout.box), _em);
   _wholeOpacity = whole.opacity;
   NSArray<TextWord *> *words = layout.words;
@@ -48,12 +54,10 @@ static CGPoint TextCentre(CGRect rect) {
   // The words are said when the clip's word timings say, or else one after
   // another over the clip up to where its out motion starts.
   TextWordTimes *times = state.wordTimes;
-  double span = timing.duration - (timing.play.out ? [motion.out durationForWords:count] : 0);
+  double span = timing.duration - (timing.play.out ? motion.out.duration : 0);
   if (span <= 0) span = timing.duration;
   TextSaid said = times ? [times saidAt:timing.elapsed count:count] : TextSaidAt(timing.elapsed, count, span);
   _said = look.followsSpeech ? said : (TextSaid){NSNotFound, 0};
-  TextWords *settings = look.words;
-  BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
   NSUInteger visible = timing.duration > 0 ? settings.visible : 0;
   _transforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
   _alphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
@@ -66,9 +70,9 @@ static CGPoint TextCentre(CGRect rect) {
       double start = times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
       pose = [motion wordInPoseAt:timing.elapsed - start];
       TextMotionPlay outOnly = {NO, timing.play.out};
-      pose = TextPoseCombined(pose, [motion poseOfWord:i of:count at:timing.elapsed duration:timing.duration play:outOnly]);
+      pose = TextPoseCombined(pose, [motion wordPoseAt:timing.elapsed duration:timing.duration play:outOnly]);
     } else {
-      pose = [motion poseOfWord:i of:count at:timing.elapsed duration:timing.duration play:timing.play];
+      pose = [motion wordPoseAt:timing.elapsed duration:timing.duration play:timing.play];
     }
     // Showing only the latest words, each goes off as the word `visible`
     // after it is said.

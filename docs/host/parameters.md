@@ -74,3 +74,10 @@ Reading past the clip's end returns the value at its end, so a plugin cannot und
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12). `scripts/word-timing-hold.fcpxml`, with times scaled this way, held the first word on a 6-second Highlight title until 4.3 seconds and then stepped through the rest, reaching the last word at 5.2 seconds.
 
 Said Word is an integer slider, so the word between two keyframes depends on how FCP fills in an integer between them. Text reads it rounded down by `getIntValue:`, which holds each word until the next keyframe if FCP steps or truncates. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12); with Said Word keyframed to 1 and then 3, each word held until the next keyframe rather than moving on halfway.
+
+## Dimming a parameter from the inspector
+
+A parameter's flags change through `FxParameterSettingAPI_v5`'s `setParameterFlags:toParameter:`, and `kFxParameterFlag_DISABLED` dims the control. Text dims Said Word while the clip's look ignores it, from the Text row's inspector refresh, which runs inside a custom parameter action (`Text/Text/Plugin/Inspector/TextTextRow.m`).
+
+From the SDK: `FxParameterAPI.h` documents the call and the flag, without saying whether a host accepts it from a custom view's refresh or whether it records an undo step. Unverified: that FCP dims Said Word as Word by Word or the template changes, and that doing so adds nothing to Edit > Undo.
+

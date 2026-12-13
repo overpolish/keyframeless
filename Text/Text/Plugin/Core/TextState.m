@@ -63,7 +63,7 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   NSString *text = nil, *font = nil, *look = nil;
   double size = 0, width = 0, x = 0.5, y = 0.5, red = 1, green = 1, blue = 1, alpha = 1, spacing = 0, tracking = 0;
   int alignment = TextAlignmentCentre, anchor = TextAnchorMiddle;
-  BOOL animateIn = YES, animateOut = YES;
+  BOOL animateIn = YES, animateOut = YES, wordByWord = NO;
   if (!get || ![get getStringParameterValue:&text fromParameter:TextParameterString] ||
       ![get getStringParameterValue:&font fromParameter:TextParameterFontName] ||
       ![get getStringParameterValue:&look fromParameter:TextParameterLook] ||
@@ -87,6 +87,9 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
                                                 tracking:tracking];
   TextPlacement placement = {{x, y}, width, TextChoice(alignment), TextChoice(anchor)};
   TextLook *parsedLook = [TextLook lookWithJSONString:look];
+  // A clip whose host cannot read Word by Word keeps the look's own choice.
+  if ([get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:time])
+    parsedLook = [parsedLook lookRevealingWords:wordByWord];
   return [[self alloc] initWithText:text ?: @""
                               style:style
                           placement:placement

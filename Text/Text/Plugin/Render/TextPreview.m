@@ -26,8 +26,8 @@ TextTiming TextPreviewLoopTiming(TextLook *look, NSString *text, double seconds)
   double hold = look.followsSpeech ? MAX(TextPreviewHold, words * TextPreviewWordPace) : TextPreviewHold;
   // A layer that plays in by itself, such as Pen writing the text, plays in
   // alongside the in motion.
-  double in = MAX([look.motion.in durationForWords:words], look.introDuration);
-  double duration = in + hold + [look.motion.out durationForWords:words];
+  double in = MAX(look.motion.in.duration, look.introDuration);
+  double duration = in + hold + look.motion.out.duration;
   return (TextTiming){fmod(MAX(seconds, 0), duration + TextPreviewPause), duration, {YES, YES}};
 }
 

@@ -19,8 +19,8 @@ static NSDictionary *EasedKey(double atMs, double value, NSString *easing) {
   return @{@"atMs" : @(atMs), @"value" : @(value), @"easing" : easing};
 }
 
-static NSDictionary *Phase(NSArray *whole, NSArray *word, double wordDelayMs) {
-  return @{@"whole" : whole, @"word" : word, @"wordDelayMs" : @(wordDelayMs)};
+static NSDictionary *Phase(NSArray *whole, NSArray *word) {
+  return @{@"whole" : whole, @"word" : word};
 }
 
 // In order of the pop-up. Each is a phase in TextLookJSON.h's form.
@@ -28,13 +28,12 @@ static NSArray<NSArray *> *TextPresets(BOOL out) {
   if (out) {
     NSDictionary *fade = Track(@"opacity", @[ Key(0, 1), Key(150, 0) ]);
     return @[
-      @[ @"Fade", Phase(@[ fade ], @[], 0) ],
-      @[ @"Sink", Phase(@[ fade, Track(@"offsetY", @[ Key(0, 0), EasedKey(150, 0.3, @"ease-in") ]) ], @[], 0) ],
-      @[ @"Lift", Phase(@[ fade, Track(@"offsetY", @[ Key(0, 0), EasedKey(150, -0.25, @"ease-in") ]) ], @[], 0) ],
-      @[ @"Shrink", Phase(@[ fade, Track(@"scale", @[ Key(0, 1), EasedKey(150, 0.8, @"ease-in") ]) ], @[], 0) ],
-      @[ @"Words", Phase(@[], @[ Track(@"opacity", @[ Key(0, 1), Key(90, 0) ]) ], 50) ],
+      @[ @"Fade", Phase(@[ fade ], @[]) ],
+      @[ @"Sink", Phase(@[ fade, Track(@"offsetY", @[ Key(0, 0), EasedKey(150, 0.3, @"ease-in") ]) ], @[]) ],
+      @[ @"Lift", Phase(@[ fade, Track(@"offsetY", @[ Key(0, 0), EasedKey(150, -0.25, @"ease-in") ]) ], @[]) ],
+      @[ @"Shrink", Phase(@[ fade, Track(@"scale", @[ Key(0, 1), EasedKey(150, 0.8, @"ease-in") ]) ], @[]) ],
       @[ @"Flip", Phase(@[ Track(@"rotateY", @[ Key(0, 0), EasedKey(200, -90, @"ease-in") ]),
-                           Track(@"opacity", @[ Key(140, 1), Key(200, 0) ]) ], @[], 0) ],
+                           Track(@"opacity", @[ Key(140, 1), Key(200, 0) ]) ], @[]) ],
     ];
   }
   NSArray *rise = @[
@@ -45,13 +44,12 @@ static NSArray<NSArray *> *TextPresets(BOOL out) {
   NSDictionary *turn = Track(@"rotateY", @[ Key(0, 90), @{@"atMs" : @320, @"value" : @0, @"easing" : @"back-out", @"overshoot" : @1.2} ]);
   NSArray *flip = @[ turn, Track(@"opacity", @[ Key(0, 0), Key(60, 1) ]) ];
   return @[
-    @[ @"Fade", Phase(@[ Track(@"opacity", @[ Key(0, 0), Key(200, 1) ]) ], @[], 0) ],
-    @[ @"Words", Phase(@[], @[ Track(@"opacity", @[ Key(0, 0), Key(90, 1) ]) ], 70) ],
-    @[ @"Rise", Phase(rise, rise, 80) ],
-    @[ @"Pop", Phase(pop, pop, 60) ],
-    @[ @"Flip", Phase(flip, flip, 80) ],
+    @[ @"Fade", Phase(@[ Track(@"opacity", @[ Key(0, 0), Key(200, 1) ]) ], @[]) ],
+    @[ @"Rise", Phase(@[], rise) ],
+    @[ @"Pop", Phase(@[], pop) ],
+    @[ @"Flip", Phase(@[], flip) ],
     @[ @"Slide", Phase(@[ Track(@"offsetX", @[ Key(0, -0.6), EasedKey(250, 0, @"ease-out") ]),
-                          Track(@"opacity", @[ Key(0, 0), Key(150, 1) ]) ], @[], 0) ],
+                          Track(@"opacity", @[ Key(0, 0), Key(150, 1) ]) ], @[]) ],
   ];
 }
 

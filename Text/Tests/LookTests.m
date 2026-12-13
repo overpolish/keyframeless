@@ -21,8 +21,7 @@ static NSString *const FullLook =
      " \"accent\": {\"font\": \"Anton-Regular\", \"scale\": 1.8, \"color\": \"#ffd60a\"},"
      " \"arrangement\": \"staircase\", \"step\": 0.75,"
      " \"motion\": {\"in\": {\"whole\": [], \"word\": [{\"property\": \"scale\", \"keyframes\":"
-     " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 220, \"value\": 1, \"easing\": \"back-out\", \"overshoot\": 2}]}],"
-     " \"wordDelayMs\": 60}}}";
+     " [{\"atMs\": 0, \"value\": 0.5}, {\"atMs\": 220, \"value\": 1, \"easing\": \"back-out\", \"overshoot\": 2}]}]}}}";
 
 // Hex colours read in either case, with or without alpha, and write back
 // with it.
@@ -57,7 +56,7 @@ static void testLooksRoundTrip(void) {
   TextLook *uncoloured = [TextLook lookWithJSONString:@"{\"accent\": {\"font\": \"X\"}}"];
   assert(uncoloured.accent && !uncoloured.accent.coloured && uncoloured.arrangement == TextArrangementLines);
   assert(![TextLook lookWithJSONString:@"{}"].accent);
-  assert(look.motion.in.word.count == 1 && Near(look.motion.in.wordDelay, 0.06, 1e-9));
+  assert(look.motion.in.word.count == 1 && look.motion.in.whole.count == 0);
   TextKeyframe *settle = look.motion.in.word.firstObject.keyframes.lastObject;
   assert(settle.easing == TextEasingBackOut && settle.overshoot == 2);
   TextLook *again = [TextLook lookWithJSONString:look.JSONString];

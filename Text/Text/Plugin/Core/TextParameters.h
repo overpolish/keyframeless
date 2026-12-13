@@ -25,7 +25,11 @@
 // - Word (Said Word in the inspector) is keyframed, by FCPXML or by hand, with
 //   when each word is said, counting the words: below 1 before the first,
 //   each word's number from 1 as it starts, one past the last once the marks
-//   clear (Core/TextState.m).
+//   clear (Core/TextState.m). It is disabled while the clip's look ignores it.
+// - Word by Word makes each word come on as it is said, playing the look's
+//   entrance word by word; off, the text comes on whole. A template sets it,
+//   and it takes the place of the look's own choice (TextLook's
+//   lookRevealingWords:).
 //
 // Retired IDs stay unused so an old project's value is never read as
 // something else: 3 was a font menu, which crashes FCPXML import and export
@@ -50,6 +54,7 @@ enum {
   TextParameterAnimateOut = 19,
   TextParameterTextRow = 20,
   TextParameterWord = 21,
+  TextParameterWordByWord = 22,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

@@ -56,7 +56,7 @@
   heading.frame = NSMakeRect(ICInspectorLabelInset, 0, TextCreatorPanelWidth - ICInspectorLabelInset, 20);
   [self add:heading];
   TextCreatorModel *model = self.model;
-  [self switchNamed:@"Come On as Said" value:model.revealWords change:^(TextCreatorModel *m, BOOL on) { m.revealWords = on; }];
+  [self switchNamed:@"Word by Word" value:model.revealWords change:^(TextCreatorModel *m, BOOL on) { m.revealWords = on; }];
   // 0 shows every word.
   [self slider:@"Showing" minimum:0 maximum:TextWordsVisibleLimit suffix:@"" digits:0 value:model.visibleWords
         change:^(TextCreatorModel *m, double v) { m.visibleWords = (NSUInteger)lround(MAX(v, 0)); }];

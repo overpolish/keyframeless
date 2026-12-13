@@ -43,28 +43,30 @@ static void testTracksHoldTheirEnds(void) {
   assert(Near([track valueAtTime:0.1], 0.2, 1e-9));
 }
 
-// The in phase runs from the clip's start, each word a delay after the one
-// before, and leaves everything at rest once done.
-static void testWordsComeOnInTurn(void) {
-  TextMotion *motion = Motion(@{@"in" : @{@"word" : @[ Fade(0, 1, 100) ], @"wordDelayMs" : @50}});
-  TextPose first = [motion poseOfWord:0 of:3 at:0.05 duration:4 play:Both];
-  TextPose third = [motion poseOfWord:2 of:3 at:0.05 duration:4 play:Both];
-  assert(Near(first.opacity, 0.5, 1e-9) && Near(third.opacity, 0, 1e-9));
-  assert(TextPoseIsRest([motion poseOfWord:2 of:3 at:0.3 duration:4 play:Both]));
+// The in phase runs from the clip's start on every word at once, and leaves
+// everything at rest once done; a word coming on as it is said plays the
+// word tracks, or the whole text's where there are none.
+static void testWordsComeOnTogether(void) {
+  TextMotion *motion = Motion(@{@"in" : @{@"word" : @[ Fade(0, 1, 100) ]}});
+  assert(Near([motion wordPoseAt:0.05 duration:4 play:Both].opacity, 0.5, 1e-9));
+  assert(TextPoseIsRest([motion wordPoseAt:0.3 duration:4 play:Both]));
   assert(TextPoseIsRest([motion wholePoseAt:0 duration:4 play:Both]));
-  assert(Near([motion.in durationForWords:3], 0.2, 1e-9));
+  assert(Near(motion.in.duration, 0.1, 1e-9));
+  TextMotion *whole = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 200) ]}});
+  assert(Near([whole wordInPoseAt:0.1].opacity, 0.5, 1e-9) && TextPoseIsRest([whole wordInPoseAt:1]));
+  assert([[TextMotion still] wordInPoseAt:-0.1].opacity == 0 && TextPoseIsRest([[TextMotion still] wordInPoseAt:0]));
 }
 
 // The out phase is timed to finish as the clip does: before it the text is
-// at rest, and at the clip's end it has gone. Words go off in reading order.
+// at rest, and at the clip's end it has gone, every word together.
 static void testOutFinishesWithTheClip(void) {
-  TextMotion *motion = Motion(@{@"out" : @{@"whole" : @[ Fade(1, 0, 200) ], @"word" : @[ Fade(1, 0, 100) ], @"wordDelayMs" : @100}});
+  TextMotion *motion = Motion(@{@"out" : @{@"whole" : @[ Fade(1, 0, 200) ], @"word" : @[ Fade(1, 0, 100) ]}});
   assert(TextPoseIsRest([motion wholePoseAt:3 duration:4 play:Both]));
   assert(Near([motion wholePoseAt:3.9 duration:4 play:Both].opacity, 0.5, 1e-9));
   assert(Near([motion wholePoseAt:4 duration:4 play:Both].opacity, 0, 1e-9));
-  // Two words: the first goes from 3.8 to 3.9, the second from 3.9 to 4.
-  assert(Near([motion poseOfWord:0 of:2 at:3.9 duration:4 play:Both].opacity, 0, 1e-9));
-  assert(Near([motion poseOfWord:1 of:2 at:3.9 duration:4 play:Both].opacity, 1, 1e-9));
+  // The words go from 3.9 to 4.
+  assert(Near([motion wordPoseAt:3.9 duration:4 play:Both].opacity, 1, 1e-9));
+  assert(Near([motion wordPoseAt:3.95 duration:4 play:Both].opacity, 0.5, 1e-9));
 }
 
 // A clip's last shown frame is a frame before its out point, so the out
@@ -115,7 +117,7 @@ int main(void) {
   @autoreleasepool {
     testEasings();
     testTracksHoldTheirEnds();
-    testWordsComeOnInTurn();
+    testWordsComeOnTogether();
     testOutFinishesWithTheClip();
     testOutFinishesOnTheLastShownFrame();
     testPhasesCanBeTurnedOff();

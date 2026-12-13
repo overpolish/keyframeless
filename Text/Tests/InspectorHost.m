@@ -6,6 +6,7 @@
   if ((self = [super init])) {
     _values = [NSMutableDictionary dictionary];
     _sliderMaximums = [NSMutableDictionary dictionary];
+    _flags = [NSMutableDictionary dictionary];
   }
   return self;
 }
@@ -55,6 +56,16 @@
 }
 - (BOOL)setIntValue:(int)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
   return [self write:@(value) to:parameterID];
+}
+- (BOOL)getBoolValue:(BOOL *)value fromParameter:(UInt32)parameterID atTime:(CMTime)time {
+  id stored = self.values[@(parameterID)];
+  if (![stored isKindOfClass:NSNumber.class]) return NO;
+  *value = [stored boolValue];
+  return YES;
+}
+- (BOOL)setParameterFlags:(FxParameterFlags)flags toParameter:(UInt32)parameterID {
+  self.flags[@(parameterID)] = @(flags);
+  return YES;
 }
 - (NSError *)setParameter:(UInt32)parameterID
                intMinimum:(int)min

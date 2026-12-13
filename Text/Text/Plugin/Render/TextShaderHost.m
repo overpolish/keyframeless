@@ -186,9 +186,8 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   // A still, or a clip whose motion is switched off, puts the ends far away,
   // so what a layer draws once the text has arrived shows whole.
   TextTiming timing = state.timing;
-  NSUInteger words = scene.layout.words.count;
   BOOL moving = timing.duration > 0;
-  double inEnd = moving && timing.play.in ? [look.motion.in durationForWords:words] : -TextHostFarSeconds;
-  double outStart = moving && timing.play.out ? timing.duration - [look.motion.out durationForWords:words] : TextHostFarSeconds;
+  double inEnd = moving && timing.play.in ? look.motion.in.duration : -TextHostFarSeconds;
+  double outStart = moving && timing.play.out ? timing.duration - look.motion.out.duration : TextHostFarSeconds;
   lanes[34] = (simd_float4){(float)inEnd, (float)outStart, 0, 0};
 }

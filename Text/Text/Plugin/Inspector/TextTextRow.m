@@ -21,6 +21,8 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   TextLook *_look;
   // The word count Said Word's slider was last fitted to.
   NSUInteger _fittedWords;
+  // Whether Said Word was last set enabled, once it has been set at all.
+  BOOL _saidWordShown, _saidWordEnabled;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -82,6 +84,9 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   [get getStringParameterValue:&look fromParameter:TextParameterLook];
   [self fitSaidWordTo:[TextMarkup markupWithString:text ?: @""].wordCount];
   TextLook *read = [TextLook lookWithJSONString:look];
+  BOOL wordByWord = read.words.reveal;
+  [get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:action.currentTime];
+  [self enableSaidWord:[read lookRevealingWords:wordByWord].followsSpeech];
   BOOL changed = ![text ?: @"" isEqualToString:_markup.string] || (read.accent != nil) != (_look.accent != nil) ||
                  read.accent.coloured != _look.accent.coloured;
   _look = read;
@@ -104,6 +109,17 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
                           sliderMinimum:0
                           sliderMaximum:(int)words + 1])
     _fittedWords = words;
+}
+
+// Said Word is dimmed while the clip's look ignores which word is said: Word
+// by Word off and nothing in the template marking the said word.
+- (void)enableSaidWord:(BOOL)follows {
+  if (_saidWordShown && _saidWordEnabled == follows) return;
+  id<FxParameterSettingAPI_v5> set = [_apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+  if (![set setParameterFlags:follows ? kFxParameterFlag_DEFAULT : kFxParameterFlag_DISABLED toParameter:TextParameterWord])
+    return;
+  _saidWordShown = YES;
+  _saidWordEnabled = follows;
 }
 
 - (NSView *)inspectorRefreshView {

@@ -28,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 // A look without "layers" has the face alone; one without "accent" sets no
 // words apart; an accent without "color" takes the clip's Color.
 //
-// PHASE is {"whole": [TRACK], "word": [TRACK], "wordDelayMs": 60}, and TRACK is
+// PHASE is {"whole": [TRACK], "word": [TRACK]}, and TRACK is
 // {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate" | "rotateX" | "rotateY",
 //  "keyframes": [{"atMs": 0, "value": 0, "easing": "ease-out", "overshoot": 2}]},
 // easing one of linear, ease-in, ease-out, ease-in-out and back-out.

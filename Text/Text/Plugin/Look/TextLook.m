@@ -91,6 +91,21 @@
                                     motion:self.motion];
 }
 
+- (instancetype)lookRevealingWords:(BOOL)reveal {
+  TextWords *words = self.words;
+  if (words.reveal == reveal) return self;
+  return [[TextLook alloc] initWithAllCaps:self.allCaps
+                                    accent:self.accent
+                               arrangement:self.arrangement
+                                      step:self.step
+                                     words:[[TextWords alloc] initWithReveal:reveal
+                                                                     visible:words.visible
+                                                                    coloured:words.coloured
+                                                                      colour:words.colour]
+                                    layers:self.layers
+                                    motion:self.motion];
+}
+
 - (CGFloat)outlineWidth {
   CGFloat width = 0;
   for (TextLayer *layer in self.layers)

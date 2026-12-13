@@ -67,6 +67,9 @@ typedef NS_ENUM(NSInteger, TextArrangement) {
 + (instancetype)plain;
 // This look with `layers` in place of its own.
 - (instancetype)lookWithLayers:(NSArray<TextLayer *> *)layers;
+// This look with its words coming on as they are said, or not: a clip's Word
+// by Word switch in place of the template's choice.
+- (instancetype)lookRevealingWords:(BOOL)reveal;
 @property(nonatomic, readonly) BOOL allCaps;
 // Nil when the look sets no words apart, so a clip's choice of words shows
 // nothing and the Creator offers no accent.

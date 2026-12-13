@@ -56,9 +56,7 @@ static NSArray<TextMotionTrack *> *TextTracksFromJSON(id object) {
 
 static TextMotionPhase *TextPhaseFromJSON(id object) {
   NSDictionary *json = [object isKindOfClass:NSDictionary.class] ? object : @{};
-  return [[TextMotionPhase alloc] initWithWhole:TextTracksFromJSON(json[@"whole"])
-                                           word:TextTracksFromJSON(json[@"word"])
-                                      wordDelay:TextFinite(json[@"wordDelayMs"], 0, 1000, 0) / 1000];
+  return [[TextMotionPhase alloc] initWithWhole:TextTracksFromJSON(json[@"whole"]) word:TextTracksFromJSON(json[@"word"])];
 }
 
 static NSArray *TextTracksJSON(NSArray<TextMotionTrack *> *tracks) {
@@ -78,11 +76,7 @@ static NSArray *TextTracksJSON(NSArray<TextMotionTrack *> *tracks) {
 }
 
 static NSDictionary *TextPhaseJSON(TextMotionPhase *phase) {
-  return @{
-    @"whole" : TextTracksJSON(phase.whole),
-    @"word" : TextTracksJSON(phase.word),
-    @"wordDelayMs" : @(round(phase.wordDelay * 1000))
-  };
+  return @{@"whole" : TextTracksJSON(phase.whole), @"word" : TextTracksJSON(phase.word)};
 }
 
 @implementation TextMotion (JSON)

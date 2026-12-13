@@ -60,8 +60,9 @@ static TextTemplate *TextDefaultTemplate(void) {
   return box ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
 }
 
-// Everything but the Template row, Text, the Font row and the motion switches
-// is hidden: a template or the Creator sets it (TextParameters.h).
+// Everything but the Template row, Text, the Font row, the motion switches
+// and Said Word is hidden: a template or the Creator sets it
+// (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
   if (!creation) {
@@ -81,6 +82,10 @@ static TextTemplate *TextDefaultTemplate(void) {
          [creation addToggleButtonWithName:@"Animate Out"
                                parameterID:TextParameterAnimateOut
                               defaultValue:YES
+                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+         [creation addToggleButtonWithName:@"Word by Word"
+                               parameterID:TextParameterWordByWord
+                              defaultValue:initial.look.words.reveal
                             parameterFlags:kFxParameterFlag_DEFAULT] &&
          KFAddHiddenString(creation, @"Text", TextParameterString, @"Text") &&
          KFAddHiddenString(creation, @"Font Name", TextParameterFontName, initial.fontName) &&

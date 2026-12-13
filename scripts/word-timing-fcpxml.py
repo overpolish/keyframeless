@@ -10,7 +10,10 @@ it starts, and one past the last word once the marks clear. Import it into
 Final Cut Pro with Text's Motion template installed (scripts/motion-template.py install Text).
 
     scripts/word-timing-fcpxml.py [--out FILE] [--text TEXT] [--times SECONDS,...]
-                                  [--templates ID,...]
+                                  [--templates ID,...] [--word-by-word]
+
+Each title's Word by Word is its template's own, or on for every title with
+--word-by-word.
 """
 
 import argparse
@@ -26,7 +29,9 @@ TEMPLATES = ROOT / "Text/Text/Plugin/Resources/Templates"
 KEY = "9999/103028/103006/2/1/{}"
 UID = "~/Titles.localized/Keyframeless/Text/Text.moti"
 SOURCE = Path.home() / "Movies/Motion Templates.localized/Titles.localized/Keyframeless/Text/Text.moti"
-PARAMETERS = {"Text": 1, "Size": 4, "Color": 5, "Font Name": 7, "Look": 15, "Template": 17, "Said Word": 21}
+PARAMETERS = {
+    "Text": 1, "Size": 4, "Color": 5, "Font Name": 7, "Look": 15, "Template": 17, "Said Word": 21, "Word by Word": 22,
+}
 # What a template's style holds beyond its look, which lives in its own
 # parameters.
 STYLE_ONLY = {"font", "textColor", "alignment", "anchor", "lineSpacing", "tracking"}
@@ -66,8 +71,9 @@ def param(name, value):
     return f'<param name="{name}" key="{KEY.format(PARAMETERS[name])}" value={quoteattr(str(value))}/>'
 
 
-def title(manifest, text, times, offset):
+def title(manifest, text, times, offset, word_by_word):
     style = manifest.get("style", {})
+    reveal = word_by_word if word_by_word is not None else bool(style.get("words", {}).get("reveal"))
     look = {key: value for key, value in style.items() if key not in STYLE_ONLY}
     keyframes = [(0, 0)] + [(seconds, index + 1) for index, seconds in enumerate(times)]
     keyframes.append((times[-1] + 0.8, len(times) + 1))
@@ -84,6 +90,7 @@ def title(manifest, text, times, offset):
         + param("Color", colour(style.get("textColor", "#ffffff")))
         + param("Look", json.dumps(look, separators=(",", ":")))
         + param("Template", manifest["number"])
+        + param("Word by Word", int(reveal))
         + param("Size", 90)
         + f'<param name="Said Word" key="{KEY.format(PARAMETERS["Said Word"])}" value="0">'
         + f"<keyframeAnimation>{word}</keyframeAnimation></param>"
@@ -97,6 +104,8 @@ def main():
     parser.add_argument("--text", default=TEXT)
     parser.add_argument("--times", default=TIMES, help="seconds into each clip at which each word starts")
     parser.add_argument("--templates", default=DEFAULT_TEMPLATES)
+    parser.add_argument("--word-by-word", action="store_true", default=None,
+                        help="turn Word by Word on for every title, not only where its template does")
     arguments = parser.parse_args()
     times = [float(value) for value in arguments.times.split(",")]
     if len(times) != len(arguments.text.split()):
@@ -105,7 +114,7 @@ def main():
     identifiers = arguments.templates.split(",")
     for index, identifier in enumerate(identifiers):
         manifest = json.loads((TEMPLATES / f"{identifier}.kftemplate").read_text())
-        titles.append(title(manifest, arguments.text, times, index * CLIP_SECONDS))
+        titles.append(title(manifest, arguments.text, times, index * CLIP_SECONDS, arguments.word_by_word))
     total = CLIP_SECONDS * len(identifiers)
     document = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fcpxml>

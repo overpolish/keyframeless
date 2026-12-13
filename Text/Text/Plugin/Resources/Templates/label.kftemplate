@@ -47,8 +47,7 @@
             ]
           }
         ],
-        "word": [],
-        "wordDelayMs": 0
+        "word": []
       },
       "out": {
         "whole": [
@@ -66,8 +65,7 @@
             ]
           }
         ],
-        "word": [],
-        "wordDelayMs": 0
+        "word": []
       }
     }
   }

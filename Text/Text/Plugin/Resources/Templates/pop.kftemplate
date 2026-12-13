@@ -21,36 +21,7 @@
     ],
     "motion": {
       "in": {
-        "whole": [
-          {
-            "property": "scale",
-            "keyframes": [
-              {
-                "atMs": 0,
-                "value": 0.75
-              },
-              {
-                "atMs": 220,
-                "value": 1,
-                "easing": "back-out",
-                "overshoot": 2.5
-              }
-            ]
-          },
-          {
-            "property": "opacity",
-            "keyframes": [
-              {
-                "atMs": 0,
-                "value": 0
-              },
-              {
-                "atMs": 50,
-                "value": 1
-              }
-            ]
-          }
-        ],
+        "whole": [],
         "word": [
           {
             "property": "scale",
@@ -80,8 +51,7 @@
               }
             ]
           }
-        ],
-        "wordDelayMs": 60
+        ]
       },
       "out": {
         "whole": [
@@ -99,8 +69,7 @@
             ]
           }
         ],
-        "word": [],
-        "wordDelayMs": 0
+        "word": []
       }
     }
   }

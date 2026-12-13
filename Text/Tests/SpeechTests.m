@@ -140,6 +140,27 @@ static void testRevealedWordsComeAndGo(void) {
   assert(CGRectGetMaxX(allOn) > CGRectGetMinX(words[2].bounds));
 }
 
+// With Word by Word off a look's word entrance plays on every word at once,
+// and on, a whole-text entrance moves each word as it is said instead, never
+// the text and its words both.
+static void testWordByWordPlaysTheEntranceOnce(void) {
+  NSString *fading = @"{\"motion\": {\"in\": {\"word\": [{\"property\": \"opacity\", \"keyframes\":"
+                     @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 400, \"value\": 1}]}]}}}";
+  TextScene *together = SpeechScene(@"one two three", fading, (TextTiming){0.2, 3, Both});
+  CGRect partway = InkRect(together);
+  NSArray<TextWord *> *words = together.layout.words;
+  assert(CGRectGetMinX(partway) < CGRectGetMaxX(words[0].bounds) && CGRectGetMaxX(partway) > CGRectGetMinX(words[2].bounds));
+  // Held a quarter em low for ten seconds, so every word has settled there.
+  NSString *held = @"\"motion\": {\"in\": {\"whole\": [{\"property\": \"offsetY\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]}}";
+  CGRect still = InkRect(SpeechScene(@"one two three", @"{}", TextTimingStill));
+  CGRect whole = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{%@}", held], (TextTiming){2.9, 3, Both}));
+  CGRect each = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{\"words\": {\"reveal\": true}, %@}", held],
+                                    (TextTiming){2.9, 3, Both}));
+  double wholeDrop = CGRectGetMinY(still) - CGRectGetMinY(whole), eachDrop = CGRectGetMinY(still) - CGRectGetMinY(each);
+  assert(wholeDrop > 5 && Near(eachDrop, wholeDrop, 2));
+}
+
 // The words settings and the marking layers keep what they set through JSON,
 // a control with no value taking its shader's default.
 static void testWordsRoundTrip(void) {
@@ -242,6 +263,7 @@ int main(void) {
     testSaidWordsTakeTheirColour();
     testWordGlowsHandOver();
     testRevealedWordsComeAndGo();
+    testWordByWordPlaysTheEntranceOnce();
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();

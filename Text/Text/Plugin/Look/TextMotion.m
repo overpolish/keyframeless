@@ -106,13 +106,10 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 }
 
 @implementation TextMotionPhase
-- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole
-                         word:(NSArray<TextMotionTrack *> *)word
-                    wordDelay:(double)wordDelay {
+- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole word:(NSArray<TextMotionTrack *> *)word {
   if ((self = [super init])) {
     _whole = [whole copy];
     _word = [word copy];
-    _wordDelay = MAX(wordDelay, 0);
   }
   return self;
 }
@@ -121,9 +118,8 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
   return !self.whole.count && !self.word.count;
 }
 
-- (double)durationForWords:(NSUInteger)wordCount {
-  double words = self.word.count && wordCount ? self.wordDelay * (wordCount - 1) + TextTracksDuration(self.word) : 0;
-  return MAX(TextTracksDuration(self.whole), words);
+- (double)duration {
+  return MAX(TextTracksDuration(self.whole), TextTracksDuration(self.word));
 }
 @end
 
@@ -137,7 +133,7 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 }
 
 + (instancetype)still {
-  TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[] wordDelay:0];
+  TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[]];
   return [[self alloc] initWithIn:none out:none];
 }
 
@@ -153,6 +149,7 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 
 - (TextPose)wordInPoseAt:(double)since {
   if (self.in.word.count) return TextPoseOfTracks(self.in.word, since);
+  if (self.in.whole.count) return TextPoseOfTracks(self.in.whole, since);
   TextPose pose = TextPoseRest;
   if (since < 0) pose.opacity = 0;
   return pose;
@@ -165,17 +162,11 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
   return pose;
 }
 
-// Words go off in the order they came on, the last finishing with the clip.
-- (TextPose)poseOfWord:(NSUInteger)index
-                    of:(NSUInteger)count
-                    at:(double)elapsed
-              duration:(double)duration
-                  play:(TextMotionPlay)play {
-  TextPose pose = play.in ? TextPoseOfTracks(self.in.word, elapsed - self.in.wordDelay * index) : TextPoseRest;
-  if (play.out && self.out.word.count && count) {
-    double start = duration - (self.out.wordDelay * (count - 1) + TextTracksDuration(self.out.word));
-    pose = TextPoseCombined(pose, TextPoseOfTracks(self.out.word, elapsed - start - self.out.wordDelay * index));
-  }
+// The words' out phase finishes as the clip does.
+- (TextPose)wordPoseAt:(double)elapsed duration:(double)duration play:(TextMotionPlay)play {
+  TextPose pose = play.in ? TextPoseOfTracks(self.in.word, elapsed) : TextPoseRest;
+  if (play.out && self.out.word.count)
+    pose = TextPoseCombined(pose, TextPoseOfTracks(self.out.word, elapsed - (duration - TextTracksDuration(self.out.word))));
   return pose;
 }
 @end

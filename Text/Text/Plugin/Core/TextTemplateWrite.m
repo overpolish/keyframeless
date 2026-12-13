@@ -46,5 +46,6 @@ BOOL TextWriteTemplate(TextTemplate *textTemplate, id<PROAPIAccessing> manager, 
   wrote &= [set setFloatValue:textTemplate.tracking toParameter:TextParameterTracking atTime:time];
   wrote &= [set setStringParameterValue:textTemplate.look.JSONString toParameter:TextParameterLook];
   wrote &= [set setIntValue:(int)textTemplate.number toParameter:TextParameterTemplate atTime:time];
+  wrote &= [set setBoolValue:textTemplate.look.words.reveal toParameter:TextParameterWordByWord atTime:time];
   return wrote;
 }
