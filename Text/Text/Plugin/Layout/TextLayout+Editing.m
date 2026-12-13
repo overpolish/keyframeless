@@ -28,7 +28,7 @@
 // The empty line after a final break: one advance below the last, with the
 // caret where the alignment starts a line.
 - (CGRect)emptyLastLine {
-  CGRect last = self.lines.lastObject.bounds;
+  CGRect last = self.lines.lastObject.typographicBounds;
   CGFloat x = self.alignment == TextAlignmentLeft    ? CGRectGetMinX(self.box)
               : self.alignment == TextAlignmentRight ? CGRectGetMaxX(self.box)
                                                      : CGRectGetMidX(self.box);
@@ -40,7 +40,8 @@
   NSUInteger line = [self lineIndexForIndex:index];
   if (line == self.lines.count) return [self emptyLastLine];
   TextLine *laid = self.lines[line];
-  return CGRectMake([laid offsetForIndex:index], laid.bounds.origin.y, 0, laid.bounds.size.height);
+  CGRect band = laid.typographicBounds;
+  return CGRectMake([laid offsetForIndex:index], band.origin.y, 0, band.size.height);
 }
 
 static CGFloat DistanceToBand(CGFloat y, CGRect band) {
@@ -51,7 +52,7 @@ static CGFloat DistanceToBand(CGFloat y, CGRect band) {
   NSUInteger nearest = 0;
   CGFloat best = CGFLOAT_MAX;
   for (NSUInteger i = 0; i < self.lines.count; ++i) {
-    CGFloat distance = DistanceToBand(point.y, self.lines[i].bounds);
+    CGFloat distance = DistanceToBand(point.y, self.lines[i].typographicBounds);
     if (distance < best) {
       best = distance;
       nearest = i;
@@ -69,7 +70,7 @@ static CGFloat DistanceToBand(CGFloat y, CGRect band) {
     if (start >= end) continue;
     CGFloat from = [line offsetForIndex:start], to = [line offsetForIndex:MIN(end, line.insertionEnd)];
     if (end > line.insertionEnd) to = MAX(from, to) + self.breakWidth;
-    CGRect bounds = line.bounds;
+    CGRect bounds = line.typographicBounds;
     [rects addObject:@(CGRectMake(MIN(from, to), bounds.origin.y, fabs(to - from), bounds.size.height))];
   }
   return rects;

@@ -56,20 +56,24 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 
 // One word of a line: its characters in the text with the punctuation beside
 // it, and its box in frame space from the start of its first glyph to the end
-// of its last, line high.
+// of its last, as high as its line's letters reach.
 @interface TextWord : NSObject
 @property(nonatomic, readonly) NSRange range;
 @property(nonatomic, readonly) CGRect bounds;
 @end
 
 // One laid-out line: its characters, its baseline's start in frame space, its
-// typographic box (ascent to descent, start to end of its glyphs), and words.
+// box, and words. The box runs from the start to the end of its glyphs and
+// from cap height to the baseline, out to the glyphs where descenders or
+// accents pass those, so capitals sit centred in it in any font. The
+// typographic box runs from ascent to descent, the room a caret takes.
 // `insertionEnd` is the last place a caret can stand on it: before the line
 // break or wrapping space that ends it, if any.
 @interface TextLine : NSObject
 @property(nonatomic, readonly) NSRange range;
 @property(nonatomic, readonly) CGPoint baseline;
 @property(nonatomic, readonly) CGRect bounds;
+@property(nonatomic, readonly) CGRect typographicBounds;
 @property(nonatomic, readonly, copy) NSArray<TextWord *> *words;
 @property(nonatomic, readonly) NSUInteger insertionEnd;
 // The frame x of a caret before the character at `index`.
@@ -106,7 +110,7 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 // Whether the character at `index` is in an accent span.
 - (BOOL)isAccentedAtIndex:(NSUInteger)index;
 // As wide as `placement.width`, or as the longest line when that is 0, and as
-// tall as the lines, placed by the anchor.
+// tall as the lines' letters reach, placed by the anchor.
 @property(nonatomic, readonly) CGRect box;
 // The box grown by enough for glyphs that overhang their typographic bounds,
 // for anti-aliasing, and for tracking past the last glyph.

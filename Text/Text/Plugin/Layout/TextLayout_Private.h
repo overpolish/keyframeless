@@ -12,7 +12,13 @@ NS_ASSUME_NONNULL_BEGIN
 // What editing in place needs from a layout beyond its lines.
 @interface TextLine ()
 @property(nonatomic, readonly) CTLineRef line;
-- (instancetype)initWithLine:(CTLineRef)line baseline:(CGPoint)baseline text:(NSString *)text;
+- (instancetype)initWithLine:(CTLineRef)line
+                    baseline:(CGPoint)baseline
+                        text:(NSString *)text
+                   capHeight:(CGFloat)capHeight
+                       slack:(CGFloat)slack;
+// The same line set from another baseline.
+- (TextLine *)lineAtBaseline:(CGPoint)baseline text:(NSString *)text;
 @end
 
 @interface TextLayout ()

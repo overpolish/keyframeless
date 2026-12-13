@@ -48,6 +48,7 @@ uniform vec2 uLight;
 - Write one `mainImage`; helper functions and constants are fine. Do not write `#version`, `precision` or declarations of the host's inputs: they are already there.
 - Do not name anything `out`, `in`, `inout`, `half`, `input`, `output`, `filter` or `sample`; they are reserved.
 - Read the layers behind with `below(p)`, the footage with `backdrop(p)`, the glyphs with `textMasks(p)` and the distance fields with the helpers below, never with `texture` on the host's own textures.
+- The text's box (`iBox`), each line's (`iLine(i)`) and each word's span what the letters reach rather than the font's line height: from cap height down to the baseline, out to descenders and accents on lines that have them. Capitals sit centred in them in any font, so a background drawn around a box with even padding looks even.
 - `textDistance(p)` is a signed distance in frame pixels: positive outside the type, negative inside it (down to half an em in), smooth across the edge. Its slope points out of the letter, so a bevel or a dome can be shaped from it: `clamp(-textDistance(p) / bevel, 0.0, 1.0)` runs from 0 at the edge to 1 a bevel's width in.
 - Keep a bundled shader by name where it does the job, giving only the values that differ from its defaults.
 

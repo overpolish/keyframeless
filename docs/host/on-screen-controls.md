@@ -26,6 +26,12 @@ Verified: Text in Motion 7.0 on macOS 27.2.1 (2026-12-11). With premultiplied ou
 
 Verified: MagicMove, through `OSCBoxObjectFromPixel` and the conversions in `OSCViewerControl.m` on the `magicmove-next` branch. Point parameters: from the SDK, `FxParameterAPI.h`.
 
+## A filter's frame is its input
+
+For a filter, `objectWidth:height:pixelAspectRatio:` and `objectBounds` give the size of the layer the filter sits on, which need not be the frame the render works in. `inputWidth:height:pixelAspectRatio:` gives the input frame's size, the full-resolution frame the render's pixel transform describes, so geometry laid out for the render uses it.
+
+Verified: Text, a filter on the Title Background of its title template, in FCP 13.0 on macOS 27.2.1 (2026-12-13), in a 3840×2160 project. The render's tiles were 3840×2160 with a pixel transform of scale 2, a 1920×1080 frame, the template's own size. The control reported the object as 3840×2160 with `objectBounds` −1920,−1080 3840×2160, and the input as 1920×1080. Laid out in the object's size, the box on the picture was half the size of the text; laid out in the input's, it matched. Unverified: what `inputWidth` reports for a generator.
+
 ## Host API objects last one callback
 
 `apiForProtocol:` returns a proxy that is only good for the callback it was fetched in. Fetch it again in each callback; Motion crashed closing an undo group through a proxy kept from an earlier one.

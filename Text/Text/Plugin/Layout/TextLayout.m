@@ -8,6 +8,10 @@
 // Overhang allowance as a share of the type size: room for italics, swashes
 // and accents that reach past the typographic box, and for anti-aliasing.
 static const CGFloat TextOverhangOfTypeSize = 0.25;
+// How far past cap height or the baseline glyphs must reach, as a share of the
+// type size, before a line's box takes them in: more than round letters
+// overshoot, less than any descender or accent.
+static const CGFloat TextLetterSlackOfTypeSize = 0.05;
 
 @implementation TextWord
 - (instancetype)initWithRange:(NSRange)range bounds:(CGRect)bounds {
@@ -19,12 +23,32 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
 }
 @end
 
+// How far the letters reach from the baseline: up to cap height and down to the
+// baseline, out to the glyphs only where they pass those by more than `slack`,
+// as descenders and accents do, so capitals sit centred in what a line spans
+// whatever room the font leaves above and below them.
+static void TextLetterBand(CTLineRef line, CGFloat capHeight, CGFloat slack, CGFloat *bottom, CGFloat *top) {
+  CGRect ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+  *bottom = 0;
+  *top = capHeight;
+  if (CGRectIsNull(ink) || CGRectIsEmpty(ink)) return;
+  if (CGRectGetMinY(ink) < -slack) *bottom = CGRectGetMinY(ink);
+  if (CGRectGetMaxY(ink) > capHeight + slack) *top = CGRectGetMaxY(ink);
+}
+
 @implementation TextLine {
   CTLineRef _line;
+  CGFloat _capHeight, _slack;
 }
-- (instancetype)initWithLine:(CTLineRef)line baseline:(CGPoint)baseline text:(NSString *)text {
+- (instancetype)initWithLine:(CTLineRef)line
+                    baseline:(CGPoint)baseline
+                        text:(NSString *)text
+                   capHeight:(CGFloat)capHeight
+                       slack:(CGFloat)slack {
   if (!(self = [super init])) return nil;
   _line = (CTLineRef)CFRetain(line);
+  _capHeight = capHeight;
+  _slack = slack;
   CFRange range = CTLineGetStringRange(line);
   _range = NSMakeRange((NSUInteger)range.location, (NSUInteger)range.length);
   // A caret after a line's break or wrapping space would stand at the start
@@ -39,7 +63,10 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
   _baseline = baseline;
   CGFloat ascent = 0, descent = 0;
   double width = CTLineGetTypographicBounds(line, &ascent, &descent, NULL) - CTLineGetTrailingWhitespaceWidth(line);
-  _bounds = CGRectMake(baseline.x, baseline.y - descent, fmax(width, 0), ascent + descent);
+  _typographicBounds = CGRectMake(baseline.x, baseline.y - descent, fmax(width, 0), ascent + descent);
+  CGFloat bottom = 0, top = 0;
+  TextLetterBand(line, capHeight, slack, &bottom, &top);
+  _bounds = CGRectMake(baseline.x, baseline.y + bottom, fmax(width, 0), top - bottom);
   NSMutableArray<NSValue *> *found = [NSMutableArray array];
   [text enumerateSubstringsInRange:_range
                            options:NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
@@ -62,11 +89,14 @@ static const CGFloat TextOverhangOfTypeSize = 0.25;
     claimed = end;
     CGFloat start = CTLineGetOffsetForStringIndex(line, (CFIndex)first, NULL);
     CGFloat stop = CTLineGetOffsetForStringIndex(line, (CFIndex)end, NULL);
-    CGRect bounds = CGRectMake(baseline.x + fmin(start, stop), baseline.y - descent, fabs(stop - start), ascent + descent);
+    CGRect bounds = CGRectMake(baseline.x + fmin(start, stop), _bounds.origin.y, fabs(stop - start), _bounds.size.height);
     [words addObject:[[TextWord alloc] initWithRange:NSMakeRange(first, end - first) bounds:bounds]];
   }
   _words = [words copy];
   return self;
+}
+- (TextLine *)lineAtBaseline:(CGPoint)baseline text:(NSString *)text {
+  return [[TextLine alloc] initWithLine:_line baseline:baseline text:text capHeight:_capHeight slack:_slack];
 }
 - (void)dealloc {
   CFRelease(_line);
@@ -197,17 +227,25 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
   CGPoint origins[MAX(lines.count, (NSUInteger)1)];
   CTFrameGetLineOrigins(laid, CFRangeMake(0, 0), origins);
   NSMutableArray<TextLine *> *laidLines = [NSMutableArray arrayWithCapacity:lines.count];
+  CTFontRef font = [style createFont];
+  CGFloat capHeight = CTFontGetCapHeight(font), slack = style.size * TextLetterSlackOfTypeSize;
+  CFRelease(font);
   // Line origins are relative to the path's bounds, which is the box.
   for (NSUInteger i = 0; i < lines.count; ++i) {
     CGPoint baseline = CGPointMake(_box.origin.x + origins[i].x, _box.origin.y + origins[i].y);
-    [laidLines addObject:[[TextLine alloc] initWithLine:(__bridge CTLineRef)lines[i] baseline:baseline text:text]];
+    [laidLines addObject:[[TextLine alloc] initWithLine:(__bridge CTLineRef)lines[i]
+                                               baseline:baseline
+                                                   text:text
+                                              capHeight:capHeight
+                                                  slack:slack]];
   }
   [self stepLines:laidLines by:step * style.size placement:placement text:text];
+  [self fitLines:laidLines toLettersAbout:anchor placement:placement text:text overhang:overhang];
   _lines = [laidLines copy];
   // Line Spacing adds to the font's own line height, so one line's advance is
   // that pair when there is no second baseline to measure from.
   _lineAdvance = laidLines.count > 1 ? laidLines[0].baseline.y - laidLines[1].baseline.y
-                                     : laidLines.firstObject.bounds.size.height + style.lineSpacing;
+                                     : laidLines.firstObject.typographicBounds.size.height + style.lineSpacing;
   CFRelease(laid);
   CGPathRelease(path);
   CFRelease(framesetter);
@@ -223,11 +261,34 @@ static NSAttributedString *TextStyledString(NSString *text, TextStyle *style, Te
   for (NSUInteger i = 0; i < lines.count; ++i) {
     CGPoint baseline = lines[i].baseline;
     baseline.x += step * i - total * unit;
-    lines[i] = [[TextLine alloc] initWithLine:lines[i].line baseline:baseline text:text];
+    lines[i] = [lines[i] lineAtBaseline:baseline text:text];
   }
   _box = CGRectMake(_box.origin.x - total * unit, _box.origin.y, _box.size.width + total, _box.size.height);
   _drawBounds = CGRectMake(_drawBounds.origin.x - total * unit, _drawBounds.origin.y, _drawBounds.size.width + total,
                            _drawBounds.size.height);
+}
+
+// The box spans what the letters reach rather than the font's line height,
+// whose room above and below differs from font to font, and the lines move
+// with it so Position holds the letters' edge or middle. Drawing still allows
+// for the whole line height.
+- (void)fitLines:(NSMutableArray<TextLine *> *)lines
+    toLettersAbout:(CGPoint)anchor
+         placement:(TextPlacement)placement
+              text:(NSString *)text
+          overhang:(CGFloat)overhang {
+  if (!lines.count) return;
+  CGFloat bottom = CGFLOAT_MAX, top = -CGFLOAT_MAX;
+  for (TextLine *line in lines) {
+    bottom = fmin(bottom, CGRectGetMinY(line.bounds));
+    top = fmax(top, CGRectGetMaxY(line.bounds));
+  }
+  CGFloat height = top - bottom, placed = anchor.y - TextAnchorUnit(placement).y * height, shift = placed - bottom;
+  for (NSUInteger i = 0; i < lines.count; ++i)
+    lines[i] = [lines[i] lineAtBaseline:CGPointMake(lines[i].baseline.x, lines[i].baseline.y + shift) text:text];
+  CGRect typographic = CGRectOffset(_box, 0, shift);
+  _box = CGRectMake(_box.origin.x, placed, _box.size.width, height);
+  _drawBounds = CGRectInset(CGRectUnion(typographic, _box), -overhang, -overhang);
 }
 
 - (void)drawInContext:(CGContextRef)context {

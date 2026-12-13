@@ -20,7 +20,7 @@ Verified: MagicMove builds its pipeline from the tile's IOSurface pixel format. 
 
 ## Render resolution
 
-A tile's `pixelTransform` maps "idealized, 100% scale, square pixel image units" to the tile's pixels, so its scale along each axis is the render's resolution relative to the full frame. Text divides the rendered image size by that scale to get the full-resolution frame and lays out in it, so a size in pixels looks the same at any preview resolution.
+A tile's `pixelTransform` maps "idealized, 100% scale, square pixel image units" to the tile's pixels, so its scale along each axis is the render's resolution relative to the full frame. Text divides the rendered image size by that scale to get the full-resolution frame and lays out in it, so a size in pixels looks the same at any preview resolution. In Final Cut Pro, a filter in a title template sees that frame at the template's own size, scaled to the project's: in a 3840×2160 project, a 1920×1080 template renders 3840×2160 tiles with a pixel transform of scale 2 (Verified: Text in FCP 13.0, 2026-12-13). The on-screen control must lay out in the same frame (on-screen-controls.md).
 
 From the SDK: `FxImageTile.h`. Verified: in Motion 7.0 on macOS 27.2.1 (2026-12-11), Text's Size scales the text as expected at full resolution. Unverified: that Motion 7.0 and FCP 13.0 put a reduced preview resolution into this transform for a generator, and how non-square pixels show up in it. Check by lowering the canvas's render resolution and confirming the text keeps its size relative to the frame.
 

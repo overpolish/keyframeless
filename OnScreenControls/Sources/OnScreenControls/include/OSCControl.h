@@ -115,6 +115,8 @@ typedef struct {
 // Fetched again on every call: the host's API objects last only the callback
 // they were fetched in (docs/host/on-screen-controls.md).
 - (nullable id<FxOnScreenControlAPI_v4>)oscAPI;
+// The frame the control's geometry is laid out in: the object's size. A
+// subclass whose render lays out in another size overrides it.
 - (CGSize)frameSize;
 - (CGPoint)canvasFromFrame:(CGPoint)point frame:(CGSize)frame;
 - (CGPoint)frameFromCanvas:(CGPoint)canvas frame:(CGSize)frame;

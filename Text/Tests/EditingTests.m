@@ -24,7 +24,7 @@ static void testCaretsAndPressesAgree(void) {
   TextLayout *layout = LeftLayout(ThreeLines, 0);
   for (NSUInteger index = 0; index <= ThreeLines.length; ++index)
     assert([layout indexAtPoint:CaretMiddle(layout, index)] == index);
-  CGRect start = [layout caretRectForIndex:2], line = layout.lines[1].bounds;
+  CGRect start = [layout caretRectForIndex:2], line = layout.lines[1].typographicBounds;
   assert(Near(CGRectGetMinX(start), CGRectGetMinX(line), 0.5));
   assert(Near(CGRectGetMinY(start), CGRectGetMinY(line), 0.01) && Near(CGRectGetHeight(start), CGRectGetHeight(line), 0.01));
   // Presses beyond the text find its nearest insertion point.
@@ -38,7 +38,7 @@ static void testAFinalBreakHasAnEmptyLine(void) {
   TextLayout *layout = LeftLayout(@"Hello\n", 0);
   CGRect empty = [layout caretRectForIndex:6], last = [layout caretRectForIndex:0];
   assert(Near(CGRectGetMinX(empty), CGRectGetMinX(layout.box), 0.01));
-  assert(Near(CGRectGetMinY(last) - CGRectGetMinY(empty), layout.lines[0].bounds.size.height, 0.01));
+  assert(Near(CGRectGetMinY(last) - CGRectGetMinY(empty), layout.lines[0].typographicBounds.size.height, 0.01));
   assert([layout indexAtPoint:CaretMiddle(layout, 6)] == 6);
   assert([layout indexFromIndex:6 movingLines:-1] == 0 && [layout indexFromIndex:0 movingLines:1] == 6);
 }
@@ -63,7 +63,7 @@ static void testSelectionsCoverEachLine(void) {
   TextLine *long_ = layout.lines[1], *last = layout.lines[2];
   assert(Near(CGRectGetMinX(first), [long_ offsetForIndex:4], 0.01));
   assert(Near(CGRectGetMaxX(first), CGRectGetMaxX(long_.bounds) + 20, 0.5));
-  assert(Near(CGRectGetMinY(first), CGRectGetMinY(long_.bounds), 0.01));
+  assert(Near(CGRectGetMinY(first), CGRectGetMinY(long_.typographicBounds), 0.01));
   assert(Near(CGRectGetMinX(second), CGRectGetMinX(last.bounds), 0.5) && CGRectGetWidth(second) > 0);
   assert(Near(CGRectGetMaxX(second), [last offsetForIndex:21], 0.01));
   assert(![layout selectionRectsForRange:NSMakeRange(3, 0)].count);

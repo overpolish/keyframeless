@@ -35,6 +35,30 @@ static void testAlignmentAndAnchorPlaceTheBox(void) {
   assert(Near(CGRectGetHeight(left.box), CGRectGetHeight(right.box), 0.01) && left.lines.count == 3);
 }
 
+// The box spans what the letters reach, not the font's line height: capitals
+// run from the baseline to cap height in any font, so Middle centres them and
+// a word's box sits evenly around them, and a line with descenders reaches
+// down to them. Fonts leave different room above and below their capitals:
+// DIN Condensed's ascent is its cap height, Helvetica's well above it.
+static void testBoxesSpanTheLetters(void) {
+  for (NSString *font in @[ @"DIN Condensed Bold", @"Helvetica Neue Bold" ]) {
+    TextStyle *style = MakeStyle(font, 200);
+    CTFontRef made = [style createFont];
+    CGFloat capHeight = CTFontGetCapHeight(made);
+    CFRelease(made);
+    TextLayout *capitals = Layout(@"TEXT", style, At(Centre));
+    TextLine *line = capitals.lines[0];
+    assert(Near(CGRectGetMinY(capitals.box), line.baseline.y, 0.01) && Near(CGRectGetHeight(capitals.box), capHeight, 0.01));
+    assert(Near(CGRectGetMidY(capitals.box), 540, 0.01));
+    assert(Near(CGRectGetMinY(line.words[0].bounds), line.baseline.y, 0.01) &&
+           Near(CGRectGetHeight(line.words[0].bounds), capHeight, 0.01));
+    assert(CGRectGetHeight(line.typographicBounds) > capHeight);
+    TextLine *descending = Layout(@"Text gym", style, At(Centre)).lines[0];
+    assert(CGRectGetMinY(descending.bounds) < descending.baseline.y - 0.15 * 200);
+    assert(CGRectGetMinY(descending.bounds) >= CGRectGetMinY(descending.typographicBounds) - 1);
+  }
+}
+
 // Lines run from the top down, first line first, each with its own baseline.
 static void testLinesRunDownTheBox(void) {
   TextLayout *layout = Layout(ThreeLines, MakeStyle(@"Helvetica Neue", 80), At(Centre));
@@ -148,6 +172,7 @@ int main(void) {
     testBoxIsCentredOnThePosition();
     testAlignmentAndAnchorPlaceTheBox();
     testLinesRunDownTheBox();
+    testBoxesSpanTheLetters();
     testWordsHaveTheirOwnBoxes();
     testSpacingAndTracking();
     testWidthWrapsTheLines();

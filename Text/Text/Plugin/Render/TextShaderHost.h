@@ -37,8 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    `from` to `upTo`
 //   iEm, iOutline, iPixel            the type size; the look's outline width; frame pixels per output pixel
 //   iOpacity                         the whole text's opacity
-//   iBox                             the text's box at rest: x, y, width, height
-//   iLineCount, iLine(i)             the lines' boxes at rest, at most 16
+//   iBox                             the text's box at rest: x, y, width, height, from
+//                                    cap height to the baseline, out to descenders and
+//                                    accents where a line has them
+//   iLineCount, iLine(i)             the lines' boxes at rest, the same way, at most 16
 //   iTextColor, iAccentColor, iSaidColor, iAccentApart, iSaidApart
 //                                    the face's colours, straight alpha, and whether
 //                                    accented and said words take their own

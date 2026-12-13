@@ -21,6 +21,17 @@
   if (self == TextOSC.class) TextRegisterBundledFonts();
 }
 
+// The frame the render lays the text out in. Text is a filter on the title's
+// background, and Final Cut Pro renders that in the title template's own size,
+// scaled to the project's, while the object is the project-sized layer under
+// it; the input is the template-sized frame (docs/host/on-screen-controls.md).
+- (CGSize)frameSize {
+  NSUInteger width = 0, height = 0;
+  double aspect = 1;
+  [[self oscAPI] inputWidth:&width height:&height pixelAspectRatio:&aspect];
+  return width && height ? CGSizeMake(width, height) : [super frameSize];
+}
+
 // The box surrounds what a background draws around the text too, so the
 // handles sit on its edge and a press on it takes the text. While editing,
 // the handles hide and the box is the text's own, so every press on the text
