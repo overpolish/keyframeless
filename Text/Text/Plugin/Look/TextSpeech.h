@@ -57,20 +57,20 @@ TextWordTimes *_Nullable TextWordTimesCounted(double (^countAt)(double seconds),
 
 // How far a mark has moved from the word before to the said word `since`
 // seconds after it was said, from 0 to 1: eased out over `TextSaidSlide`, as
-// Screenwide's underline moves.
+// Screenwide's underline moves but at half its pace, which read as a jump.
 CGFloat TextSaidSlideAt(double since);
-static const double TextSaidSlide = 0.15;
+static const double TextSaidSlide = 0.3;
 
 // How far the said word's glow has come up, from 0 to 1, rising evenly over
 // `TextSaidFade` while the word before's dies away.
 CGFloat TextSaidFadeAt(double since);
-static const double TextSaidFade = 0.12;
+static const double TextSaidFade = 0.3;
 
 // How far a mark has crossed over to a said word on another line `since`
 // seconds after it was said, from 0 to 1: it fades in there while it fades out
 // on the word before, eased in and out over `TextSaidCross`, as long as a
 // slide along a line takes, so it never pops from line to line.
 CGFloat TextSaidCrossAt(double since);
-static const double TextSaidCross = 0.15;
+static const double TextSaidCross = 0.3;
 
 NS_ASSUME_NONNULL_END
