@@ -53,6 +53,20 @@ CHANNEL_PREFIX = {"Effects": "./", "Titles": "./2/1/", "Generators": "./2/1/"}
 # The FxPlug protocol a template of each kind hosts.
 PLUGIN_PROTOCOL = {"Effects": "FxFilter", "Titles": "FxGenerator", "Generators": "FxGenerator"}
 
+# A title can host a filter on its Title Background, the layer Final Cut Pro
+# fills with what lies under the title, instead of a generator: the filter
+# then receives that picture as its source, as an effect on an adjustment
+# layer does, and its parameters sit directly under it.
+TITLE_BACKGROUND = "titleBackground"
+
+
+def plugin_protocol(manifest):
+    return "FxFilter" if manifest.get("host") == TITLE_BACKGROUND else PLUGIN_PROTOCOL.get(manifest["kind"])
+
+
+def channel_prefix(manifest):
+    return "./" if manifest.get("host") == TITLE_BACKGROUND else CHANNEL_PREFIX[manifest["kind"]]
+
 # FCP 11 reads Motion 6.2 documents. A newer Motion silently writes 5.15/6.3 on
 # save, which drops FCP 11 support, so the floor is pinned and checked.
 OZML_VERSION = "5.14"
@@ -103,7 +117,7 @@ def plugin_identity(manifest, directory):
     with plist_path.open("rb") as handle:
         plist = plistlib.load(handle)
     entries = plist["ProPlugPlugInList"]
-    protocol = PLUGIN_PROTOCOL.get(manifest["kind"])
+    protocol = plugin_protocol(manifest)
     if not protocol:
         raise Failure(f"unknown template kind {manifest['kind']!r}")
     plugins = [e for e in entries if protocol in e.get("protocolNames", [])]
@@ -153,7 +167,7 @@ def render(manifest, directory, parameters):
     targets = "\n\t\t".join(
         # Motion publishes a control under its own name; a custom view's is
         # empty because the view draws its own label.
-        f'<target object="{PLUGIN_NODE_ID}" channel="{CHANNEL_PREFIX[manifest["kind"]]}{p["id"]}" '
+        f'<target object="{PLUGIN_NODE_ID}" channel="{channel_prefix(manifest)}{p["id"]}" '
         f'name="{escape(p["name"])}"/>'
         for p in published(parameters)
     )

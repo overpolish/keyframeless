@@ -98,6 +98,42 @@ static void testCopiesLandInAnyFormat(RSMetal *metal) {
   assert(Near(halves[23][31][0], 31 / 32.0, 1e-3) && Near(halves[23][31][1], 23 / 24.0, 1e-3));
 }
 
+// A picture laid over the host's image mixes in linear light: half-covering
+// black over mid-grey footage lands at a quarter, encoded again in a byte
+// output, and the footage shows through where the picture is clear.
+static void testPicturesLayOverTheHostsImage(RSMetal *metal) {
+  id<MTLTexture> top = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  float over[Height][Width][4] = {{{0}}};
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width / 2; ++x) over[y][x][3] = 0.5f;
+  [top replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:over bytesPerRow:Width * 16];
+  id<MTLTexture> footage = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
+  uint8_t grey[Height][Width][4];
+  memset(grey, 188, sizeof grey);
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width; ++x) grey[y][x][3] = 255;
+  [footage replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:grey bytesPerRow:Width * 4];
+  id<MTLTexture> linearFootage = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
+  float half[Height][Width][4];
+  for (NSUInteger y = 0; y < Height; ++y)
+    for (NSUInteger x = 0; x < Width; ++x) {
+      half[y][x][0] = half[y][x][1] = half[y][x][2] = 0.5f;
+      half[y][x][3] = 1;
+    }
+  [linearFootage replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:half bytesPerRow:Width * 16];
+  id<MTLTexture> bytes = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageRenderTarget);
+  id<MTLTexture> floats = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeOver(metal, commands, top, footage, bytes) && RSEncodeOver(metal, commands, top, linearFootage, floats);
+  });
+  uint8_t mixed[Height][Width][4];
+  [bytes getBytes:mixed bytesPerRow:Width * 4 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(mixed[4][3][0], 137, 1) && mixed[4][3][3] == 255 && Near(mixed[4][30][0], 188, 1));
+  __fp16 halves[Height][Width][4];
+  [floats getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(halves[4][3][0], 0.25, 1e-3) && Near(halves[4][30][0], 0.5, 1e-3) && Near(halves[4][3][3], 1, 1e-3));
+}
+
 // A smaller source copied in at an origin lands there pixel for pixel, and the
 // rest of the destination is cleared, whatever it held.
 static void testCopiesLandAtTheirOrigin(RSMetal *metal) {
@@ -254,6 +290,7 @@ int main(int argc, const char *argv[]) {
     testDistanceFieldsMeasureEachChannel(metal);
     testCopiesLandInAnyFormat(metal);
     testCopiesLandAtTheirOrigin(metal);
+    testPicturesLayOverTheHostsImage(metal);
     testScratchTexturesAreReused(metal);
     testPipelinesAreBuiltOnce(metal);
     testAccumulatedPicturesAverage(metal);

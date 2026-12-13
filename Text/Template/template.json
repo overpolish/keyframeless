@@ -3,7 +3,8 @@
   "kind": "Titles",
   "category": "Keyframeless",
   "document": "title.moti",
-  "skeleton": "title.moti.in",
+  "skeleton": "title-background.moti.in",
+  "host": "titleBackground",
   "appInfoPlist": "Text/Text/Wrapper Application/Info.plist",
   "plugin": {
     "infoPlist": "Text/Text/Plugin/Info.plist",

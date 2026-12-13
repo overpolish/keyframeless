@@ -4,7 +4,7 @@ Motion graphics plugins for Final Cut Pro and Motion.
 
 ## Components
 
-- [Text](Text/README.md): a generator that draws its own text, the base for Keyframeless titles and captions.
+- [Text](Text/README.md): a title that draws its own text over the picture beneath it, the base for Keyframeless titles and captions.
 - [OnScreenControls](OnScreenControls/README.md): the base class, drawing and look every plugin's viewer controls share.
 - [InspectorControls](InspectorControls/README.md): AppKit rows and controls styled for the FCP and Motion inspectors, including the font picker.
 - [PluginHost](PluginHost/README.md): host actions, the refresh clock and parameter shapes for a plugin's own inspector views.

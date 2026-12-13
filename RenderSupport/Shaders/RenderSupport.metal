@@ -37,6 +37,38 @@ fragment float4 RSCopySRGBFragment(RSVertexOut in [[stage_in]], texture2d<float,
   return float4(encoded * alpha, alpha);
 }
 
+// The sRGB curve each way, for colour taken out of its coverage.
+static float3 RSEncodeSRGB(float3 linear) {
+  return select(1.055 * pow(linear, float3(1.0 / 2.4)) - 0.055, linear * 12.92, linear <= 0.0031308);
+}
+
+static float3 RSDecodeSRGB(float3 encoded) {
+  return select(pow((encoded + 0.055) / 1.055, float3(2.4)), encoded / 12.92, encoded <= 0.04045);
+}
+
+// `top`, premultiplied linear, over `under`, as the destination holds it.
+fragment float4 RSOverFragment(RSVertexOut in [[stage_in]], texture2d<float, access::read> top [[texture(0)]],
+                               texture2d<float, access::read> under [[texture(1)]]) {
+  uint2 at = uint2(in.position.xy);
+  float4 over = top.read(at);
+  return over + under.read(at) * (1.0 - over.a);
+}
+
+// The same with `under` and the result premultiplied sRGB, as an 8-bit host
+// buffer holds them: `under` is decoded to linear, `top` laid over it there,
+// and the result encoded again.
+fragment float4 RSOverSRGBFragment(RSVertexOut in [[stage_in]], texture2d<float, access::read> top [[texture(0)]],
+                                   texture2d<float, access::read> under [[texture(1)]]) {
+  uint2 at = uint2(in.position.xy);
+  float4 below = under.read(at), over = top.read(at);
+  float belowAlpha = saturate(below.a);
+  float3 belowLinear = belowAlpha > 0.0 ? RSDecodeSRGB(saturate(below.rgb / belowAlpha)) * belowAlpha : float3(0.0);
+  float4 mixed = over + float4(belowLinear, belowAlpha) * (1.0 - over.a);
+  float alpha = saturate(mixed.a);
+  float3 linear = alpha > 0.0 ? saturate(mixed.rgb / alpha) : float3(0.0);
+  return float4(RSEncodeSRGB(linear) * alpha, alpha);
+}
+
 // Matches RSDistanceUniforms in RSPasses.m.
 struct RSDistanceUniforms {
   uint2 channels;

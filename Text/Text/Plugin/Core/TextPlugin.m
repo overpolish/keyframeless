@@ -218,8 +218,9 @@ static TextTemplate *TextDefaultTemplate(void) {
   return YES;
 }
 
-// A generator has no inputs, so the host never asks; answering with the tile
-// itself keeps the request harmless if it does.
+// The picture under the title, which the host hands the filter on the title's
+// Title Background, is needed just where the tile lands: each pixel of text is
+// laid over the one under it.
 - (BOOL)sourceTileRect:(FxRect *)sourceTileRect
       sourceImageIndex:(NSUInteger)sourceImageIndex
           sourceImages:(NSArray<FxImageTile *> *)sourceImages
@@ -243,7 +244,7 @@ static TextTemplate *TextDefaultTemplate(void) {
     if (outError) *outError = TextPluginError(@"The render received no readable text state.");
     return NO;
   }
-  BOOL rendered = TextRenderTile(state, destinationImage, outError);
+  BOOL rendered = TextRenderTile(state, destinationImage, sourceImages.firstObject, outError);
   TextRenderStatsRecord(TextStatRender, started);
   return rendered;
 }

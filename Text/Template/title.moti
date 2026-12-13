@@ -10,8 +10,8 @@
 	<version>1</version>
 </factory>
 
-<factory id="2" uuid="615c4bf6406511d88802000a95af90f2">
-	<description>Generator</description>
+<factory id="2" uuid="66fc0d6af6a911d6a7a7000393670732">
+	<description>Image</description>
 	<manufacturer>Apple</manufacturer>
 	<version>1</version>
 </factory>
@@ -30,6 +30,12 @@
 
 <factory id="5" uuid="dbca752470fd11d7980100039389b702">
 	<description>Channel</description>
+	<manufacturer>Apple</manufacturer>
+	<version>1</version>
+</factory>
+
+<factory id="6" uuid="deca4859b16011d7a12d0003936f6f92">
+	<description>ProPlugin Filter</description>
 	<manufacturer>Apple</manufacturer>
 	<version>1</version>
 </factory>
@@ -156,14 +162,14 @@
 	</sceneSettings>
 	<publishSettings>
 		<version>2</version>
-		<target object="103006" channel="./2/1/14" name=""/>
-		<target object="103006" channel="./2/1/16" name=""/>
-		<target object="103006" channel="./2/1/20" name=""/>
-		<target object="103006" channel="./2/1/8" name=""/>
-		<target object="103006" channel="./2/1/18" name="Animate In"/>
-		<target object="103006" channel="./2/1/19" name="Animate Out"/>
-		<target object="103006" channel="./2/1/22" name="Word by Word"/>
-		<target object="103006" channel="./2/1/21" name="Said Word"/>
+		<target object="103006" channel="./14" name=""/>
+		<target object="103006" channel="./16" name=""/>
+		<target object="103006" channel="./20" name=""/>
+		<target object="103006" channel="./8" name=""/>
+		<target object="103006" channel="./18" name="Animate In"/>
+		<target object="103006" channel="./19" name="Animate Out"/>
+		<target object="103006" channel="./22" name="Word by Word"/>
+		<target object="103006" channel="./21" name="Said Word"/>
 	</publishSettings>
 	<currentFrame>0 1 1 0</currentFrame>
 	<currentObject>103006</currentObject>
@@ -197,50 +203,72 @@
 		<parameter name="Object" id="2" flags="8589938704"/>
 	</scenenode>
 	<layer name="Group" id="103028">
-		<scenenode name="Text · KF" id="103006" factoryID="2" pluginUUID="210555EE-AA14-4C96-984E-4DE4F64370EE" pluginVersion="1" pluginName="Text · KF" version="5">
+		<scenenode name="Title Background" id="103029" factoryID="2" version="5">
+			<validTracks>1</validTracks>
 			<aspectRatio>0</aspectRatio>
 			<flags>0</flags>
 			<timing in="0 1 1 0" out="596596 120000 1 0" offset="0 1 1 0"/>
-			<foldFlags>0</foldFlags>
-			<baseFlags>524305</baseFlags>
-			<parameter name="Properties" id="1" flags="4112">
-				<parameter name="Transform" id="100" flags="4112">
-					<parameter name="Position" id="101" flags="4112">
-						<foldFlags>1048591</foldFlags>
-						<parameter name="Link Dimensions" id="105" flags="2203335000080" default="0" value="1"/>
-						<parameter name="Can Apply Speed" id="107" flags="2203318222866" default="0" value="1"/>
-						<parameter name="Ease In On First Keyframe" id="106" flags="4294967314" default="0" value="0"/>
-					</parameter>
-					<parameter name="Anchor Point" id="107" flags="4112">
-						<foldFlags>1048591</foldFlags>
-						<parameter name="Link Dimensions" id="105" flags="2203335000080" default="0" value="1"/>
-						<parameter name="Can Apply Speed" id="107" flags="2203318222866" default="0" value="1"/>
-						<parameter name="Ease In On First Keyframe" id="106" flags="4294967314" default="0" value="0"/>
+			<foldFlags>16384</foldFlags>
+			<baseFlags>268959761</baseFlags>
+			<parameter name="Properties" id="1" flags="8589938704">
+				<parameter name="Blending" id="200" flags="8589938704">
+					<parameter name="Opacity" id="202" flags="8606711825" default="1" value="1"/>
+				</parameter>
+				<parameter name="Cinematic" id="344" flags="8589938706">
+					<foldFlags>131076</foldFlags>
+					<parameter name="Depth of Field" id="346" flags="8589934608" default="1.3999999999999999" value="2"/>
+					<parameter name="Focus Point" id="348" flags="8589938706">
+						<foldFlags>15</foldFlags>
 					</parameter>
 				</parameter>
-				<parameter name="Lighting" id="230" flags="4114">
+				<parameter name="Lighting" id="230" flags="8589938706">
 					<foldFlags>15</foldFlags>
 				</parameter>
-				<parameter name="Shadows" id="234" flags="4114">
+				<parameter name="Shadows" id="234" flags="8589938706">
 					<foldFlags>15</foldFlags>
 				</parameter>
-				<parameter name="Reflection" id="223" flags="36882">
+				<parameter name="Reflection" id="223" flags="8589971474">
 					<foldFlags>131087</foldFlags>
 				</parameter>
-				<parameter name="Color" id="243" flags="4096">
-					<parameter name="Hidden Channel" id="245" flags="18" default="1" value="3"/>
-					<parameter name="Conversion Type" id="247" flags="16875536" default="3" value="3"/>
-					<parameter name="PQ Peak (nits)" id="248" flags="16810000" default="1000" value="1000"/>
+				<parameter name="Color" id="243" flags="8589938690">
+					<parameter name="Hidden Channel" id="245" flags="8589934610" default="1" value="3"/>
+					<parameter name="Conversion Type" id="247" flags="8590032912" default="3" value="3"/>
+					<parameter name="PQ Peak (nits)" id="248" flags="8589967376" default="1000" value="1000"/>
 				</parameter>
-			</parameter>
-			<parameter name="Object" id="2" flags="4112">
-				<parameter name="Text · KF" id="1" flags="4112">
-					<parameter name="Width" id="300" flags="4311744528" default="1920" value="1920"/>
-					<parameter name="Height" id="301" flags="4311744528" default="1080" value="1080"/>
-					<parameter name="Flip" id="10002" flags="4316004384" default="0" value="0"/>
-					<parameter name="Publish OSC" id="10005" flags="4311744512" default="0" value="1"/>
+				<parameter name="Media" id="324" flags="8589938704">
+					<foldFlags>4</foldFlags>
+					<parameter name="Source Media" id="300" flags="81621221392" default="103031" value="103031"/>
+					<parameter name="Source Media" id="325" flags="8590000146"/>
 				</parameter>
+				<parameter name="Page Number" id="301" flags="8589934610" default="1" value="1"/>
+				<parameter name="Retime Value" id="304" flags="8590066066" default="1" value="1"/>
+				<parameter name="Retime Value Cache" id="319" flags="8590065810" default="1" value="1"/>
 			</parameter>
+			<parameter name="Object" id="2" flags="8589938704">
+				<parameter name="Drop Zone" id="311" flags="8589934738" default="0" value="1"/>
+				<parameter name="Type" id="321" flags="8590000146" default="0" value="3"/>
+				<parameter name="Pan" id="326" flags="77309415442">
+					<foldFlags>15</foldFlags>
+				</parameter>
+				<parameter name="Scale" id="327" flags="77309415442">
+					<foldFlags>15</foldFlags>
+				</parameter>
+				<parameter name="Fill Opaque" id="328" flags="8606711824" default="0" value="0"/>
+				<parameter name="Fill Color" id="329" flags="8589938704">
+					<foldFlags>15</foldFlags>
+				</parameter>
+				<parameter name="Clear" id="315" flags="8606777360" default="0" value="0"/>
+				<parameter name="Width" id="313" flags="8589934610" default="1" value="1920"/>
+				<parameter name="Height" id="314" flags="8589934610" default="1" value="1080"/>
+			</parameter>
+			<filter name="Text · KF" id="103006" factoryID="6" pluginUUID="210555EE-AA14-4C96-984E-4DE4F64370EE" pluginVersion="1" pluginName="Text · KF" pluginDynamicParams="0">
+				<timing in="0 1 1 0" out="596596 120000 1 0" offset="0 1 1 0"/>
+				<baseFlags>8589934609</baseFlags>
+				<parameter name="Mix" id="10001" flags="12901679104" default="1" value="1"/>
+				<parameter name="Flip" id="10002" flags="12905938976" default="0" value="0"/>
+				<parameter name="Input Points" id="10003" flags="12905938976" default="1" value="1"/>
+				<parameter name="Publish OSC" id="10005" flags="4311744512" default="0" value="1"/>
+			</filter>
 		</scenenode>
 		<aspectRatio>1</aspectRatio>
 		<flags>0</flags>
@@ -288,6 +316,35 @@
 	</layer>
 
 	<footage name="Media Layer" id="103030">
+		<clip name="Title Background" id="103031">
+			<pathURL>Drop Zone.tiff</pathURL>
+			<missingWidth>1200</missingWidth>
+			<missingHeight>1200</missingHeight>
+			<missingDuration>0.033333333333333333</missingDuration>
+			<missingDynamicRangeType>0</missingDynamicRangeType>
+			<creationDuration>1</creationDuration>
+			<mediaID></mediaID>
+			<flags>0</flags>
+			<timing in="0 1 1 0" out="0 153600 1 0" offset="0 1 1 0"/>
+			<foldFlags>0</foldFlags>
+			<baseFlags>524304</baseFlags>
+			<parameter name="Properties" id="1" flags="8589938704"/>
+			<parameter name="Object" id="2" flags="8589938704">
+				<parameter name="Pixel Aspect Ratio" id="104" flags="12884901888" default="1" value="1"/>
+				<parameter name="Frame Rate" id="107" flags="8589934592" default="0" value="30"/>
+				<parameter name="Fixed Width" id="114" flags="12884901888" default="1200" value="1200"/>
+				<parameter name="Fixed Height" id="115" flags="12884901888" default="1200" value="1200"/>
+				<parameter name="Use Background Color" id="116" flags="8589934594" default="0" value="0"/>
+				<parameter name="Background Color" id="117" flags="8589971458">
+					<foldFlags>15</foldFlags>
+					<parameter name="Red" id="1" flags="8589967376" default="1" value="1"/>
+					<parameter name="Green" id="2" flags="8589967376" default="1" value="1"/>
+					<parameter name="Blue" id="3" flags="8589967376" default="1" value="1"/>
+				</parameter>
+				<parameter name="Missing Is Still" id="128" flags="8589934610" default="0" value="1"/>
+				<parameter name="Footage Version" id="131" flags="8589934610" default="1" value="2"/>
+			</parameter>
+		</clip>
 		<flags>0</flags>
 		<timing in="0 1 1 0" out="-4004 120000 1 0" offset="0 1 1 0"/>
 		<foldFlags>0</foldFlags>

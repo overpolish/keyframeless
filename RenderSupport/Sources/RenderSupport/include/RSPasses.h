@@ -35,6 +35,14 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
 BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
                   id<MTLTexture> destination, simd_uint2 origin);
 
+// Encodes `top`, premultiplied linear, laid over `under` into `destination`,
+// all three the same size: a picture drawn over the host's own image. `under`
+// is read as the destination holds colour, so for an 8-bit destination that
+// RSEncodeCopy would encode, it is decoded from sRGB, the two are mixed in
+// linear light, and the result encoded again.
+BOOL RSEncodeOver(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> top, id<MTLTexture> under,
+                  id<MTLTexture> destination);
+
 // Whether RSEncodeCopy encodes into a destination of `format`.
 BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 

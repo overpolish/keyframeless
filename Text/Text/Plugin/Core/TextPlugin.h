@@ -7,7 +7,9 @@
 
 #import <FxPlug/FxPlugSDK.h>
 
-// A generator: it has no image input and draws its whole output itself. Its
-// font row is a custom inspector view.
+// A filter on a title's Title Background: the host hands it the picture under
+// the title, the way an effect on an adjustment layer receives it, and it
+// draws the text over that (TextRenderer.h). Its rows are custom inspector
+// views.
 @interface TextPlugin : NSObject <FxTileableEffect, FxCustomParameterViewHost_v2>
 @end

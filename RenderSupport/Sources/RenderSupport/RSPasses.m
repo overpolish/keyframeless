@@ -95,6 +95,27 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
   return YES;
 }
 
+BOOL RSEncodeOver(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> top, id<MTLTexture> under,
+                  id<MTLTexture> destination) {
+  NSString *fragment = RSCopyEncodesSRGB(destination.pixelFormat) ? @"RSOverSRGBFragment" : @"RSOverFragment";
+  id<MTLRenderPipelineState> pipeline = [metal pipelineWithVertex:@"RSFullScreenVertex"
+                                                         fragment:fragment
+                                                           format:destination.pixelFormat];
+  if (!pipeline) return NO;
+  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+  pass.colorAttachments[0].texture = destination;
+  pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+  pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+  id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+  encoder.label = @"Over";
+  [encoder setRenderPipelineState:pipeline];
+  [encoder setFragmentTexture:top atIndex:0];
+  [encoder setFragmentTexture:under atIndex:1];
+  [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  [encoder endEncoding];
+  return YES;
+}
+
 BOOL RSEncodeAccumulate(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> sum,
                         float weight, BOOL first) {
   if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2) return NO;
