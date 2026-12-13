@@ -7,6 +7,7 @@
 #import "TextAuthoringGuide.h"
 #import "TextCreatorModel.h"
 #import "TextCreatorMotion.h"
+#import "TextMotionCompletions.h"
 #import "TextShaderHost.h"
 #import "TextShaderVocabulary.h"
 #import "TextStyleExchange.h"
@@ -337,6 +338,31 @@ static void testCreatorMotionDocument(void) {
   assert(!TextCreatorTakeMotion(@"{\n  \"in\": {,\n}", model, &problem, &line) && problem && line == 2);
 }
 
+// The Motion tab offers what fits where the caret is: an easing's choices in
+// an emptied easing, the keys of a keyframe, a wave or a layer's entry, a
+// hold track's wave rather than keyframes, a layer's own controls for its
+// track's value, and nothing between values.
+static void testMotionCompletionsFitTheirPlace(void) {
+  NSArray *controls = @[ @[], @[ @[ @"uDepth", @"Depth" ], @[ @"uFront", @"Front" ] ] ];
+  NSArray<NSString *> *(^names)(NSString *) = ^NSArray<NSString *> *(NSString *before) {
+    return [TextMotionCompletionsAt(before, before.length, controls) valueForKey:@"name"];
+  };
+  NSString *keyframe = @"{\n  \"in\": {\"whole\": [{\"property\": \"scale\", \"keyframes\": [{\"atMs\": 0, ";
+  assert([names([keyframe stringByAppendingString:@"\"easing\": \""]) containsObject:@"back-out"]);
+  assert([names([keyframe stringByAppendingString:@"\"easing\": \""]) count] == 5);
+  NSArray *keyframeKeys = names([keyframe stringByAppendingString:@"\""]);
+  assert([keyframeKeys isEqualToArray:(@[ @"atMs", @"value", @"easing", @"overshoot" ])]);
+  assert([names(@"{\"in\": {\"whole\": [{\"property\": \"") containsObject:@"rotateY"]);
+  assert([names(@"{\"hold\": {\"word\": [{\"") containsObject:@"wave"] && ![names(@"{\"hold\": {\"word\": [{\"") containsObject:@"keyframes"]);
+  assert([names(@"{\"hold\": {\"word\": [{\"wave\": {\"shape\": \"") containsObject:@"noise"]);
+  assert([names(@"{\"hold\": {\"word\": [{\"wave\": {\"") containsObject:@"staggerMs"]);
+  NSString *layers = @"{\"layers\": [{\"layer\": \"Face\"}, {\"layer\": \"Extrude\", \"in\": [{\"value\": \"";
+  assert([names(layers) isEqualToArray:(@[ @"uDepth", @"uFront" ])]);
+  assert([names(@"{\"layers\": [{\"") containsObject:@"layer"] && [names(@"{\"") containsObject:@"hold"]);
+  assert(!names(@"{\"in\": {\"whole\": [{\"property\": ").count);
+  assert([names(@"{\"layers\": [{\"layer\": \"Face\", \"hold\": [{\"") containsObject:@"wave"]);
+}
+
 // A style written out for an assistant comes back whole, its own shaders
 // in sections and the bundled ones by name, even from inside a reply's code
 // fence and chat; code with no `// #look` is not a style, and a style whose
@@ -396,6 +422,7 @@ int main(void) {
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
     testCreatorMotionDocument();
+    testMotionCompletionsFitTheirPlace();
     testStylesTravelAsText();
     testAuthoringSchemaCoversTheHost();
   }

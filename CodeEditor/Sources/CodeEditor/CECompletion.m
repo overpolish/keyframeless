@@ -20,12 +20,11 @@
 
 NSArray<CECompletion *> *CECompletionsMatching(NSArray<CECompletion *> *completions, NSString *prefix, NSUInteger limit) {
   NSMutableArray<CECompletion *> *matches = [NSMutableArray array];
-  if (!prefix.length) return matches;
   for (CECompletion *completion in completions) {
     if (matches.count == limit) break;
     NSString *name = completion.name;
-    if (name.length > prefix.length &&
-        [name rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound)
+    if (!prefix.length || (name.length > prefix.length &&
+                           [name rangeOfString:prefix options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound))
       [matches addObject:completion];
   }
   return matches;

@@ -19,7 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The completions whose names start with `prefix`, ignoring case, exact
-// matches dropped, at most `limit` of them in their given order.
+// matches dropped, at most `limit` of them in their given order; every one
+// for an empty prefix.
 NSArray<CECompletion *> *CECompletionsMatching(NSArray<CECompletion *> *completions, NSString *prefix, NSUInteger limit);
 
 NS_ASSUME_NONNULL_END

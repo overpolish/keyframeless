@@ -7,6 +7,7 @@
 
 #import "TextAuthoringGuide.h"
 #import "TextCreatorMotion.h"
+#import "TextMotionCompletions.h"
 #import "TextMotionPresets.h"
 #import "TextShaderHost.h"
 #import "TextShaderVocabulary.h"
@@ -103,6 +104,7 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   _editor.language = CELanguageGLSL;
   _editor.names = TextShaderNames();
   _editor.completions = TextShaderCompletions();
+  _editor.completionsAtCaret = nil;
   _editor.text = layer.source ?: @"";
   [self checkCode:_editor.text];
 }
@@ -113,6 +115,20 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   _editor.language = CELanguageJSON;
   _editor.names = [NSSet set];
   _editor.completions = @[];
+  // Keys and values by their place, a layer's track offering the controls of
+  // its layer that move: numbers, points and colours.
+  TextCreatorModel *model = _model;
+  _editor.completionsAtCaret = ^NSArray<CECompletion *> *(NSString *text, NSUInteger start) {
+    NSMutableArray *layers = [NSMutableArray array];
+    for (TextLayer *layer in model.layers) {
+      NSMutableArray *controls = [NSMutableArray array];
+      for (SSParameter *parameter in layer.parameters)
+        if (parameter.kind == SSParameterFloat || parameter.kind == SSParameterPoint || parameter.kind == SSParameterColor)
+          [controls addObject:@[ parameter.name, parameter.label ]];
+      [layers addObject:controls];
+    }
+    return TextMotionCompletionsAt(text, start, layers);
+  };
   _editor.text = TextCreatorMotionText(_model);
   [_editor showError:nil line:0];
 }

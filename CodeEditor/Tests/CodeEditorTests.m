@@ -33,10 +33,14 @@ static void Type(CEEditorView *editor, NSString *text) {
   [editor.textView insertText:text replacementRange:editor.textView.selectedRange];
 }
 
-static void Key(CEEditorView *editor, unsigned short code) {
-  NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+static void KeyWith(CEEditorView *editor, unsigned short code, NSEventModifierFlags modifiers) {
+  NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0
                                 windowNumber:0 context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:code];
   [editor.textView keyDown:event];
+}
+
+static void Key(CEEditorView *editor, unsigned short code) {
+  KeyWith(editor, code, 0);
 }
 
 // Completions start with the typed word in any case, never repeat it
@@ -50,7 +54,7 @@ static void testCompletionsMatchTheWord(void) {
   NSArray<CECompletion *> *matches = CECompletionsMatching(all, @"IT", 8);
   assert(matches.count == 2 && [matches[0].name isEqualToString:@"iTime"]);
   assert(CECompletionsMatching(all, @"iTime", 8).count == 0 && CECompletionsMatching(all, @"i", 1).count == 1);
-  assert(CECompletionsMatching(all, @"", 8).count == 0);
+  assert(CECompletionsMatching(all, @"", 8).count == 3);
 }
 
 // Keywords, the host's names, the source's own uniforms, function calls and
@@ -97,6 +101,48 @@ static void testCompletingTheWord(void) {
   assert(editor.shownCompletions.count == 2);
   Key(editor, 53);
   assert(!editor.shownCompletions.count && [editor.text hasSuffix:@" text"]);
+}
+
+// With no word started the list stays hidden until asked for: Control-Space
+// or Escape shows everything, and Escape hides it again.
+static void testCompletionsOnRequest(void) {
+  CEEditorView *editor = Editor();
+  editor.completions = @[
+    [[CECompletion alloc] initWithName:@"mix" detail:@"" insert:@"mix("],
+    [[CECompletion alloc] initWithName:@"max" detail:@"" insert:@"max("]
+  ];
+  Type(editor, @"float a = ");
+  assert(!editor.shownCompletions.count);
+  KeyWith(editor, 49, NSEventModifierFlagControl);
+  assert(editor.shownCompletions.count == 2);
+  Key(editor, 53);
+  assert(!editor.shownCompletions.count);
+  Key(editor, 53);
+  assert(editor.shownCompletions.count == 2 && [editor.text isEqualToString:@"float a = "]);
+}
+
+// Completions the host fits to the caret's place show as soon as the caret
+// is there, an empty JSON value listing its choices; a JSON word takes its
+// hyphens, so `ease-` narrows the list and the pick replaces all of it.
+static void testCompletionsFitTheirPlace(void) {
+  CEEditorView *editor = Editor();
+  editor.language = CELanguageJSON;
+  NSArray *easings = @[ @"linear", @"ease-in", @"ease-out", @"ease-in-out", @"back-out" ];
+  editor.completionsAtCaret = ^NSArray<CECompletion *> *(NSString *text, NSUInteger start) {
+    if (![[text substringToIndex:start] hasSuffix:@"\"easing\": \""]) return nil;
+    NSMutableArray *choices = [NSMutableArray array];
+    for (NSString *name in easings) [choices addObject:[[CECompletion alloc] initWithName:name detail:@"" insert:name]];
+    return choices;
+  };
+  Type(editor, @"{\"easing\": \"");
+  assert(editor.shownCompletions.count == 5);
+  Type(editor, @"ease-");
+  assert(editor.shownCompletions.count == 3 && [editor.shownCompletions[1].name isEqualToString:@"ease-out"]);
+  Key(editor, 125);
+  Key(editor, 36);
+  assert([editor.text isEqualToString:@"{\"easing\": \"ease-out"] && !editor.shownCompletions.count);
+  Type(editor, @"\", \"x\": ");
+  assert(!editor.shownCompletions.count);
 }
 
 // Tab indents by two spaces and a new line keeps the indent of the one it
@@ -216,6 +262,8 @@ int main(void) {
     testColoursTellCodeApart();
     testJSONColoursItsParts();
     testCompletingTheWord();
+    testCompletionsOnRequest();
+    testCompletionsFitTheirPlace();
     testIndentKeepsItsPlace();
     testEditsAndErrors();
     testTabsPickSections();

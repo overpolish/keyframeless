@@ -41,6 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 // word.
 @interface CEEditorView (Completion)
 - (void)updateList;
+- (void)updateListAsked:(BOOL)asked;
 - (void)hideList;
 - (BOOL)handleListKey:(NSEvent *)event;
 - (void)accept:(CECompletion *)completion;

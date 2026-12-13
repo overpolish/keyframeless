@@ -30,7 +30,14 @@ NS_ASSUME_NONNULL_BEGIN
 // What the text is written in, which sets its colouring; GLSL by default.
 @property(nonatomic) CELanguage language;
 // What the completion list offers, matched against the word being typed.
+// The list shows once a word is started, or with Control-Space or Escape for
+// everything that fits at the caret.
 @property(nonatomic, copy) NSArray<CECompletion *> *completions;
+// What fits where the word at the caret starts, given the whole text, for
+// text whose words depend on their place, as JSON values depend on their key;
+// nil falls back to `completions`. What it gives shows even before a word is
+// started, so an empty value lists its choices.
+@property(nonatomic, copy, nullable) NSArray<CECompletion *> *_Nullable (^completionsAtCaret)(NSString *text, NSUInteger wordStart);
 // Shows `message` in the error bar, naming `line` (from 1, 0 for none) and
 // marking it, or hides the bar for nil.
 - (void)showError:(nullable NSString *)message line:(NSInteger)line;

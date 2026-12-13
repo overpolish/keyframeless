@@ -10,22 +10,31 @@ static const NSUInteger CECompletionLimit = 8;
 @implementation CEEditorView (Completion)
 
 // The word at the caret: letters, digits and underscores, with a directive's
-// leading `#`.
+// leading `#`; JSON words such as `ease-out` take hyphens too.
 - (NSRange)wordAtCaret {
   NSString *string = _text.string;
   NSUInteger caret = _text.selectedRange.location, start = caret;
   if (_text.selectedRange.length || caret > string.length) return NSMakeRange(NSNotFound, 0);
   NSMutableCharacterSet *letters = [NSMutableCharacterSet alphanumericCharacterSet];
-  [letters addCharactersInString:@"_"];
+  [letters addCharactersInString:self.language == CELanguageJSON ? @"_-" : @"_"];
   while (start > 0 && [letters characterIsMember:[string characterAtIndex:start - 1]]) --start;
   if (start > 0 && [string characterAtIndex:start - 1] == '#') --start;
   return NSMakeRange(start, caret - start);
 }
 
 - (void)updateList {
+  [self updateListAsked:NO];
+}
+
+// Fixed completions wait for a word to be started unless asked for; those the
+// host fits to the caret's place show at once.
+- (void)updateListAsked:(BOOL)asked {
   _word = [self wordAtCaret];
   NSString *prefix = _word.location == NSNotFound ? @"" : [_text.string substringWithRange:_word];
-  NSArray<CECompletion *> *matches = CECompletionsMatching(self.completions, prefix, CECompletionLimit);
+  NSArray<CECompletion *> *placed =
+      _word.location != NSNotFound && self.completionsAtCaret ? self.completionsAtCaret(_text.string, _word.location) : nil;
+  NSArray<CECompletion *> *matches =
+      prefix.length || asked || placed ? CECompletionsMatching(placed ?: self.completions, prefix, CECompletionLimit) : @[];
   if (!matches.count) {
     [self hideList];
     return;
@@ -54,7 +63,13 @@ static const NSUInteger CECompletionLimit = 8;
 }
 
 - (BOOL)handleListKey:(NSEvent *)event {
-  if (_list.hidden) return NO;
+  if (_list.hidden) {
+    NSEventModifierFlags modifiers = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    BOOL controlSpace = event.keyCode == 49 && modifiers == NSEventModifierFlagControl;
+    if (!controlSpace && !(event.keyCode == 53 && !modifiers)) return NO;
+    [self updateListAsked:YES];
+    return YES;
+  }
   NSUInteger count = _list.completions.count;
   switch (event.keyCode) {
   case 125: // down
