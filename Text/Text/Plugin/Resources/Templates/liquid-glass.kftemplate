@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "id": "liquid-glass",
+  "number": 25,
+  "name": "Liquid Glass",
+  "summary": "Clear glass type that bends and frosts the footage behind it.",
+  "style": {
+    "font": "Montserrat-Black",
+    "textColor": "#ffffff",
+    "tracking": 2,
+    "layers": [
+      {
+        "shader": "shadow",
+        "values": {
+          "uColor": "#0000004d",
+          "uDistance": 0.06,
+          "uSoftness": 0.3
+        }
+      },
+      {
+        "shader": "liquidGlass"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "scale",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.85
+              },
+              {
+                "atMs": 320,
+                "value": 1,
+                "easing": "back-out",
+                "overshoot": 1.8
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 120,
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 200,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": []
+      }
+    },
+    "motionBlur": "smear"
+  }
+}
