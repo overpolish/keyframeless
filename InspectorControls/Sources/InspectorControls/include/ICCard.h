@@ -27,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 // shows otherwise. A card without one stays still.
 @property(nonatomic, copy, nullable) NSImage *_Nullable (^movingImageProvider)(NSSize points, CGFloat scale, double seconds);
 @property(nonatomic, readonly, getter=isPlaying) BOOL playing;
+// Shows the still picture again, as when the pointer leaves.
+- (void)stopPlaying;
 // An SF Symbol shown white on a small dark disc in the face's top-right
 // corner, marking the card; none when nil.
 @property(nonatomic, copy, nullable) NSString *badgeSymbolName;

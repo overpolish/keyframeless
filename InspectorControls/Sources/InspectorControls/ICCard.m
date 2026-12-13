@@ -145,15 +145,6 @@ static const CGFloat ICCardBadgeDiameter = 18, ICCardBadgeInset = 5, ICCardBadge
     [self stopPlaying];
     return;
   }
-  // Scrolling moves a card out from under a still pointer without telling it
-  // the pointer left, so each frame checks the pointer is still over it.
-  if (self.window) {
-    NSPoint pointer = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
-    if (!NSPointInRect(pointer, self.visibleRect)) {
-      [self stopPlaying];
-      return;
-    }
-  }
   CGFloat scale = self.window.backingScaleFactor ?: 2;
   _movingImage = self.movingImageProvider(self.face.size, scale, NSProcessInfo.processInfo.systemUptime - _playStart);
   [self display];

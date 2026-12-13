@@ -51,6 +51,11 @@ CGFloat ICCardGridHeight(CGFloat rows) {
   _scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   _scroll.documentView = [[ICCardGridContent alloc] initWithFrame:NSZeroRect];
   [self addSubview:_scroll];
+  _scroll.contentView.postsBoundsChangedNotifications = YES;
+  [NSNotificationCenter.defaultCenter addObserver:self
+                                         selector:@selector(contentScrolled:)
+                                             name:NSViewBoundsDidChangeNotification
+                                           object:_scroll.contentView];
   _empty = [[ICEmptyState alloc] initWithSymbolName:@"magnifyingglass"];
   _empty.frame = self.bounds;
   _empty.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -97,6 +102,22 @@ CGFloat ICCardGridHeight(CGFloat rows) {
 - (void)setFrameSize:(NSSize)size {
   [super setFrameSize:size];
   [self layOutCards];
+}
+
+- (void)dealloc {
+  [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// Scrolling moves cards out from under a still pointer, and the system tells
+// a card the pointer left only once the pointer itself moves. So a playing
+// card stops when the grid scrolls, unless the scroll happened with the
+// pointer still over it.
+- (void)contentScrolled:(NSNotification *)notification {
+  NSEvent *event = NSApp.currentEvent;
+  BOOL located = event.type == NSEventTypeScrollWheel && event.window == self.window && self.window;
+  NSPoint pointer = located ? [_scroll.documentView convertPoint:event.locationInWindow fromView:nil] : NSZeroPoint;
+  for (ICCard *card in _cards)
+    if (card.playing && !(located && NSPointInRect(pointer, card.frame))) [card stopPlaying];
 }
 
 @end

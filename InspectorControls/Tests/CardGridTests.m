@@ -79,8 +79,8 @@ static void testBadgesMarkTheCorner(void) {
 }
 
 // Resting the pointer on a card plays its moving picture from the start, and
-// leaving it, or scrolling it away from the pointer, shows the still picture
-// again; a card that cannot move stays still.
+// leaving it shows the still picture again; a card that cannot move stays
+// still.
 static void testCardsPlayWhileHovered(void) {
   ICCard *card = Card(@"Rise");
   [card mouseEntered:[NSEvent new]];
@@ -94,16 +94,28 @@ static void testCardsPlayWhileHovered(void) {
   assert(card.playing && asked >= 0 && asked < 0.1);
   [card mouseExited:[NSEvent new]];
   assert(!card.playing);
-  // A card scrolled out from under the pointer is told nothing, so it stops
-  // once it finds the pointer gone; here it sits far off any screen.
-  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-20000, -20000, 200, 200)
-                                                 styleMask:NSWindowStyleMaskBorderless
-                                                   backing:NSBackingStoreBuffered
-                                                     defer:NO];
-  [window.contentView addSubview:card];
-  [card mouseEntered:[NSEvent new]];
-  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
-  assert(!card.playing);
+}
+
+// Scrolling the grid stops a playing card, as the card moves from under the
+// pointer without being told it left.
+static void testScrollingStopsPlayingCards(void) {
+  ICCardGrid *grid = [[ICCardGrid alloc] initWithVisibleRows:1];
+  grid.frame = NSMakeRect(0, 0, 300, ICCardGridHeight(1));
+  NSMutableArray<ICCard *> *cards = [NSMutableArray array];
+  for (NSString *title in @[ @"A", @"B", @"C", @"D", @"E", @"F", @"G", @"H" ]) {
+    ICCard *card = Card(title);
+    card.movingImageProvider = ^NSImage *(NSSize points, CGFloat __unused scale, double __unused seconds) {
+      return [[NSImage alloc] initWithSize:points];
+    };
+    [cards addObject:card];
+  }
+  grid.cards = cards;
+  [grid layoutSubtreeIfNeeded];
+  [cards.firstObject mouseEntered:[NSEvent new]];
+  assert(cards.firstObject.playing);
+  NSScrollView *scroll = (NSScrollView *)grid.subviews.firstObject;
+  [scroll.contentView scrollToPoint:NSMakePoint(0, 40)];
+  assert(!cards.firstObject.playing);
 }
 
 static void testCardsPickAndDrawOnce(void) {
@@ -150,6 +162,7 @@ int main(void) {
     testCardsPickAndDrawOnce();
     testBadgesMarkTheCorner();
     testCardsPlayWhileHovered();
+    testScrollingStopsPlayingCards();
   }
   puts("CardGridTests: columns spanning the width, filtering and the empty state, picks and one draw per size, badges, hover playback passed");
   return 0;
