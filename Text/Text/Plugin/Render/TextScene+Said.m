@@ -22,15 +22,17 @@
 }
 
 // A mark slides and stretches from the word before while the two share a
-// line, and moves at once to a word on another line. It moves and fades with
-// the said word, so a word that comes on as it is said brings its mark.
+// line, and crosses over to a word on another line, fading out on the one and
+// in on the other. It moves and fades with the said word, so a word that
+// comes on as it is said brings its mark.
 - (TextSaidGeometry)saidGeometry {
   TextSaid said = self.said;
-  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, 1, 1, 0, CGAffineTransformIdentity};
+  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, CGAffineTransformIdentity};
   if (said.word == NSNotFound) return geometry;
   NSUInteger to = said.word;
-  BOOL slides = to > 0 && [self lineOfWord:to - 1] == [self lineOfWord:to];
-  NSUInteger from = slides ? to - 1 : to;
+  BOOL slides = to > 0 && [self lineOfWord:to - 1] == [self lineOfWord:to], crosses = to > 0 && !slides;
+  NSUInteger from = to > 0 ? to - 1 : to;
+  double opened = said.since - self.state.timing.exposure;
   const CGAffineTransform *transforms = _transforms.bytes;
   const CGFloat *alphas = _alphas.bytes;
   geometry.said = YES;
@@ -40,7 +42,10 @@
   geometry.toBaseline = [self lineOfWord:to].baseline.y;
   geometry.fromEm = [self emOfWord:from];
   geometry.toEm = [self emOfWord:to];
-  geometry.slide = slides ? TextSaidSlideAt(said.since) : 1;
+  geometry.slide = slides ? TextSaidSlideAt(said.since) : crosses ? 0 : 1;
+  geometry.slideOpened = slides ? TextSaidSlideAt(opened) : geometry.slide;
+  geometry.cross = crosses ? TextSaidCrossAt(said.since) : 0;
+  geometry.crossOpened = crosses ? TextSaidCrossAt(opened) : 0;
   geometry.fade = to > 0 ? TextSaidFadeAt(said.since) : 1;
   geometry.opacity = alphas[to];
   geometry.transform = CGAffineTransformConcat(transforms[to], self.wholeTransform);

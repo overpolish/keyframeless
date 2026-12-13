@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #title "Underline"
 // A line under the word being said, as wide as the word, sliding to each word
-// as it is said.
+// as it is said along a line and crossing over, fading out and in, to a word
+// on another line.
 
 // #color label="Color" default="#ffd60a"
 uniform vec4 uColor;
@@ -20,7 +21,14 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   fragColor = below(fragCoord);
   if (!iHasSaid || uThickness <= 0.0) return;
   vec4 from = lineUnder(iSaidFrom, iSaidLine.x, iSaidLine.y), to = lineUnder(iSaidTo, iSaidLine.z, iSaidLine.w);
-  vec4 line = mix(from, to, iSaidSlide);
-  float cover = edge(boxDistance(saidRest(fragCoord), line, 0.5 * line.w)) * iSaidOpacity;
+  vec2 rest = saidRest(fragCoord);
+  float cover = 0.0;
+  int steps = saidSteps();
+  for (int i = 0; i < steps; ++i) {
+    vec4 line = mix(from, to, saidSlideAt(i, steps));
+    float leaving = edge(boxDistance(rest, line, 0.5 * line.w)), arrived = edge(boxDistance(rest, to, 0.5 * to.w));
+    cover += mix(leaving, arrived, saidCrossAt(i, steps));
+  }
+  cover *= iSaidOpacity / float(steps);
   fragColor = over(premultiplied(uColor) * cover, fragColor);
 }

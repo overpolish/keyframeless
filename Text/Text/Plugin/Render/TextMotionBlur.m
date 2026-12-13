@@ -23,15 +23,6 @@ static const long TextExposureSamplesAhead = 3;
 static const NSUInteger TextExposureChangedPixels = 8, TextExposureLayerSamples = 16;
 static const float TextExposureChange = 2.0f / 255;
 
-// Where the said word's mark sits, in the space its transform moves.
-static CGRect TextSaidBox(TextSaidGeometry geometry) {
-  CGFloat t = geometry.slide;
-  return CGRectMake(CGRectGetMinX(geometry.from) + (CGRectGetMinX(geometry.to) - CGRectGetMinX(geometry.from)) * t,
-                    CGRectGetMinY(geometry.from) + (CGRectGetMinY(geometry.to) - CGRectGetMinY(geometry.from)) * t,
-                    CGRectGetWidth(geometry.from) + (CGRectGetWidth(geometry.to) - CGRectGetWidth(geometry.from)) * t,
-                    CGRectGetHeight(geometry.from) + (CGRectGetHeight(geometry.to) - CGRectGetHeight(geometry.from)) * t);
-}
-
 NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels) {
   NSArray<TextWord *> *words = closed.layout.words;
   if (opened.layout.words.count != words.count) return 0;
@@ -51,24 +42,6 @@ NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pix
       CGPoint a = CGPointApplyAffineTransform(corners[c], from), b = CGPointApplyAffineTransform(corners[c], to);
       travel = MAX(travel, hypot(b.x - a.x, b.y - a.y) * pixels);
     }
-  }
-  // A mark on the said word slides between words and fades by itself.
-  TextSaidGeometry from = opened.saidGeometry, to = closed.saidGeometry;
-  if (from.said && to.said) {
-    CGRect boxes[2] = {TextSaidBox(from), TextSaidBox(to)};
-    CGAffineTransform moves[2] = {from.transform, to.transform};
-    for (int c = 0; c < 4; ++c) {
-      CGPoint corner[2];
-      for (int end = 0; end < 2; ++end) {
-        CGRect box = boxes[end];
-        CGPoint at = {c & 1 ? CGRectGetMaxX(box) : CGRectGetMinX(box), c & 2 ? CGRectGetMaxY(box) : CGRectGetMinY(box)};
-        corner[end] = CGPointApplyAffineTransform(at, moves[end]);
-      }
-      travel = MAX(travel, hypot(corner[1].x - corner[0].x, corner[1].y - corner[0].y) * pixels);
-    }
-    fade = MAX(fade, fabs(to.fade - from.fade));
-  } else if (from.said != to.said) {
-    fade = 1;
   }
   if (travel < TextExposureStill && fade < TextExposureFadeStill) return 0;
   CGFloat count = ceil(travel / TextExposureSpacing) + 1;

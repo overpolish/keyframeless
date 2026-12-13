@@ -104,3 +104,8 @@ CGFloat TextSaidSlideAt(double since) {
 CGFloat TextSaidFadeAt(double since) {
   return (CGFloat)MIN(MAX(since / TextSaidFade, 0), 1);
 }
+
+CGFloat TextSaidCrossAt(double since) {
+  double t = MIN(MAX(since / TextSaidCross, 0), 1);
+  return (CGFloat)(t * t * (3 - 2 * t));
+}

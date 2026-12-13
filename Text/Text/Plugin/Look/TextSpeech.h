@@ -66,4 +66,11 @@ static const double TextSaidSlide = 0.15;
 CGFloat TextSaidFadeAt(double since);
 static const double TextSaidFade = 0.12;
 
+// How far a mark has crossed over to a said word on another line `since`
+// seconds after it was said, from 0 to 1: it fades in there while it fades out
+// on the word before, eased in and out over `TextSaidCross`, as long as a
+// slide along a line takes, so it never pops from line to line.
+CGFloat TextSaidCrossAt(double since);
+static const double TextSaidCross = 0.15;
+
 NS_ASSUME_NONNULL_END

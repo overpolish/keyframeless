@@ -142,7 +142,8 @@
   // The face only colours a said word when the look gives it a colour, which
   // the words settings already cover.
   NSArray<NSString *> *names = @[
-    @"iHasSaid", @"iSaidFrom", @"iSaidTo", @"iSaidLine", @"iSaidSlide", @"iSaidFade", @"iSaidOpacity", @"saidRest",
+    @"iHasSaid", @"iSaidFrom", @"iSaidTo", @"iSaidLine", @"iSaidSlide", @"iSaidCross", @"iSaidFade", @"iSaidOpacity",
+    @"saidSteps", @"saidSlideAt", @"saidCrossAt", @"saidRest",
     @"saidDistance", @"saidNearOpacity", @"previousDistance", @"previousNearOpacity"
   ];
   for (TextLayer *layer in self.layers)

@@ -30,11 +30,21 @@ NS_ASSUME_NONNULL_BEGIN
 //   iTextColor, iAccentColor, iSaidColor, iAccentApart, iSaidApart
 //                                    the face's colours, straight alpha, and whether
 //                                    accented and said words take their own
-//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSlide, iSaidFade, iSaidOpacity
+//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSlide, iSaidCross, iSaidFade, iSaidOpacity
 //                                    the word being said and the one before at rest
 //                                    (boxes; baselines and type sizes in iSaidLine as
 //                                    from baseline, from em, to baseline, to em), how far
-//                                    a mark has slid and a glow come up, and its opacity
+//                                    a mark has slid along a line from the one to the
+//                                    other, how far it has crossed over to the said word
+//                                    on another line (drawn at mix(from, to, slide) with
+//                                    1 - cross of its opacity and at the said word with
+//                                    cross), how far a glow has come up, and its opacity
+//   saidSteps(), saidSlideAt(i, steps), saidCrossAt(i, steps)
+//                                    a mark moving while the shutter is open draws
+//                                    itself at saidSteps() moments, the slide and cross
+//                                    at each from the helpers, and averages them, so it
+//                                    blurs without the frame being drawn again; one
+//                                    step, at the frame's own moment, when it holds still
 //   iChannel0, below(p)              what the layers below drew, which a layer's output replaces
 //   textMasks(p)                     coverage of all glyphs, accented ones, the said word and
 //                                    the word before, each at its word's opacity
@@ -65,7 +75,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The host's lanes, ahead of a shader's own.
-enum { TextHostLaneCount = 35, TextHostLineLimit = 16 };
+enum { TextHostLaneCount = 36, TextHostLineLimit = 16 };
 
 // Where one render's pixels and inputs sit in frame space.
 typedef struct {

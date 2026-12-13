@@ -21,15 +21,18 @@ typedef NS_ENUM(NSInteger, TextWordPick) {
 };
 
 // The word being said and the one before, at rest in frame space, for the
-// marks that follow it: their boxes, baselines and type sizes, how far a mark
-// has slid from the one to the other (they share a box when the words are on
-// different lines or nothing was said before), how far its glow has come up,
-// and the said word's pose: its transform and opacity.
+// marks that follow it: their boxes, baselines and type sizes (they share a
+// box when nothing was said before), how far a mark has slid from the one to
+// the other along a line, how far it has crossed over to a said word on
+// another line (TextSpeech.h), how far its glow has come up, and the said
+// word's pose: its transform and opacity. The slide and cross are also given
+// as the shutter opened, `exposure` before, so a mark can draw itself swept
+// across the frame's exposure; on a sharp frame they match.
 typedef struct {
   BOOL said;
   CGRect from, to;
   CGFloat fromBaseline, toBaseline, fromEm, toEm;
-  CGFloat slide, fade, opacity;
+  CGFloat slide, slideOpened, cross, crossOpened, fade, opacity;
   CGAffineTransform transform;
 } TextSaidGeometry;
 

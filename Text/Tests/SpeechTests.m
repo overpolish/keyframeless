@@ -163,7 +163,8 @@ static void testWordByWordPlaysTheEntranceOnce(void) {
 }
 
 // A word fading in under the pill fades in already turned dark, never showing
-// its own white first, and the pill sliding to the next word is blurred.
+// its own white first, and the pill sliding to the next word blurs itself:
+// its edges soften without the frame being drawn at samples.
 static void testPillTurnsTheWordAsItFadesIn(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\", \"values\": {\"uColor\": \"#ffd60a\"}}],"
                    @" \"motion\": {\"in\": {\"word\": [{\"property\": \"opacity\", \"keyframes\":"
@@ -176,9 +177,42 @@ static void testPillTurnsTheWordAsItFadesIn(void) {
   assert(inked.w > 0.3 && inked.z / inked.w < 0.05);
   // The second word is said at a second, and the pill slides to it.
   const double frame = 1.0 / 30;
-  TextScene *sliding = SpeechScene(@"one two three", look, (TextTiming){1.05, 3, Both, frame});
-  TextScene *before = SpeechScene(@"one two three", look, (TextTiming){1.05 - frame, 3, Both, 0});
-  assert(TextExposureSamples(before, sliding, 1) >= TextExposureSamplesFewest);
+  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\"}]}";
+  TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1.05, 3, Both, frame});
+  TextScene *before = SpeechScene(@"one two three", pill, (TextTiming){1.05 - frame, 3, Both, 0});
+  assert(TextExposureSamples(before, sliding, 1) == 0);
+  size_t (^softPixels)(TextScene *) = ^size_t(TextScene *scene) {
+    float *pixels = Render(scene, Frame, Frame);
+    int row = (int)CGRectGetMidY(scene.layout.words[1].bounds);
+    size_t soft = 0;
+    for (int x = 0; x < 1920; ++x) {
+      float alpha = PixelAt(pixels, x, row).w;
+      soft += alpha > 0.02f && alpha < 0.98f;
+    }
+    free(pixels);
+    return soft;
+  };
+  size_t sharp = softPixels(SpeechScene(@"one two three", pill, (TextTiming){1.05, 3, Both, 0}));
+  assert(softPixels(sliding) > sharp + 10);
+}
+
+// To a word on another line the pill crosses over: it fades out on the word
+// before while it fades in on the said word, over as long as a slide takes,
+// rather than jumping between frames.
+static void testPillsCrossOverToAnotherLine(void) {
+  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\"}]}";
+  TextScene *(^at)(double) = ^TextScene *(double elapsed) {
+    return SpeechScene(@"one two\nthree", pill, (TextTiming){elapsed, 3, Both, 0});
+  };
+  TextScene *halfway = at(2 + TextSaidCross / 2);
+  NSArray<TextWord *> *words = halfway.layout.words;
+  TextSaidGeometry geometry = halfway.saidGeometry;
+  assert(halfway.said.word == 2 && geometry.slide == 0 && CGRectEqualToRect(geometry.from, words[1].bounds));
+  assert(Near(geometry.cross, 0.5, 0.01));
+  assert(at(2.01).saidGeometry.cross < 0.05 && at(2 + TextSaidCross + 0.05).saidGeometry.cross == 1);
+  // Halfway, the pill shows on both lines.
+  CGRect ink = InkRect(halfway);
+  assert(CGRectGetMaxY(ink) > CGRectGetMaxY(words[1].bounds) && CGRectGetMinY(ink) < CGRectGetMinY(words[2].bounds));
 }
 
 // The words settings and the marking layers keep what they set through JSON,
@@ -285,6 +319,7 @@ int main(void) {
     testRevealedWordsComeAndGo();
     testWordByWordPlaysTheEntranceOnce();
     testPillTurnsTheWordAsItFadesIn();
+    testPillsCrossOverToAnotherLine();
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();
