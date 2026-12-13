@@ -10,7 +10,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// A labelled icon button, at the end of the inspector's content column, that
+// A labelled icon button, ending on the inspector's value edge, that
 // opens and closes a floating panel (ICFloatingPanel.h) beside the row, the
 // button showing on while it is open.
 // The panel closes when the row leaves its window, as when the host shows

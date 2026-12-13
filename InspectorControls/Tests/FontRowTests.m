@@ -140,15 +140,16 @@ static void testEnabledState(void) {
   assert(row.familyMenu.enabled && !row.styleMenu.enabled);
 }
 
-// The pop-ups sit in the value column, side by side, short of the host's
-// keyframe gutter.
+// The pop-ups sit in the value column, side by side, the face's chevron ending
+// on the inspector's value edge, where the host's values end.
 static void testLayoutKeepsToTheValueColumn(void) {
   ICFontRow *row = [[ICFontRow alloc] initWithLabel:@"Font" catalog:Catalog()];
   row.frame = NSMakeRect(0, 0, 400, ICInspectorRowHeight);
   [row layout];
   assert(NSMinX(row.familyMenu.frame) >= NSMaxX(row.titleLabel.frame));
   assert(NSMaxX(row.familyMenu.frame) < NSMinX(row.styleMenu.frame));
-  assert(NSMaxX(row.styleMenu.frame) <= 400 - ICInspectorHostGutter + 0.5);
+  assert(fabs(NSMaxX(row.styleMenu.frame) - ICPopUpChevronEndInset - ICInspectorValueEdge(400)) < 0.5);
+  assert(fabs(ICInspectorValueEdge(400) - 306) < 0.5);
   assert(NSWidth(row.familyMenu.frame) > NSWidth(row.styleMenu.frame));
 }
 

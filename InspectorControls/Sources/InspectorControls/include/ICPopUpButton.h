@@ -3,6 +3,10 @@
 #import <AppKit/AppKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
+// How far short of the pop-up's frame its chevron ends: it is drawn 8 pt wide
+// from the suffix column's text inset.
+static const CGFloat ICPopUpChevronWidth = 8;
+static const CGFloat ICPopUpChevronEndInset = 16 - 2 - ICPopUpChevronWidth;
 // Native popup interaction with inspector readout styling. The trailing 16 pt
 // decoration column matches a standard inspector suffix; the title is right aligned.
 // Populate/select items and use target/action through the normal NSPopUpButton API.

@@ -32,10 +32,10 @@ static const CGFloat ICPanelButtonWidth = 30;
   return self;
 }
 
-// At the end of the content column, where the Font row's menus end, short of
-// the host's keyframe gutter.
+// Ending on the inspector's value edge, as the host's values and the Font
+// row's chevron do.
 - (void)layOutControls {
-  CGFloat end = MAX(self.controlX + ICPanelButtonWidth, NSWidth(self.bounds) - ICInspectorHostGutter);
+  CGFloat end = MAX(self.controlX + ICPanelButtonWidth, ICInspectorValueEdge(NSWidth(self.bounds)));
   _button.frame = NSMakeRect(end - ICPanelButtonWidth, (ICInspectorRowHeight - 22) / 2, ICPanelButtonWidth, 22);
 }
 

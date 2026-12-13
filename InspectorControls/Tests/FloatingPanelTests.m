@@ -154,8 +154,8 @@ static void testDraggingMovesAndRemembers(void) {
 }
 
 // A row the host sizes with constraints, as the inspector does, still places
-// its label at the inspector's inset and its button at the end of the content
-// column, short of the host's keyframe gutter.
+// its label at the inspector's inset and its button ending on the inspector's
+// value edge, where the host's values end.
 static void testRowsLayOutWhenSizedByConstraints(void) {
   NSWindow *window = Window();
   ICPanelRow *row = [[ICPanelRow alloc] initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)];
@@ -169,7 +169,7 @@ static void testRowsLayOutWhenSizedByConstraints(void) {
   ]];
   [window layoutIfNeeded];
   assert(Near(NSHeight(row.frame), 24) && Near(NSWidth(row.frame), 400));
-  assert(Near(NSMinX(row.titleLabel.frame), 21) && Near(NSMaxX(row.button.frame), 400 - 75) && row.controlX > 100);
+  assert(Near(NSMinX(row.titleLabel.frame), 21) && Near(NSMaxX(row.button.frame), 306) && row.controlX > 100);
   [window close];
 }
 

@@ -140,13 +140,13 @@ static NSMenuItem *ICFontItem(NSString *title, NSString *_Nullable postScriptNam
   return NSMakeSize(NSViewNoIntrinsicMetric, ICInspectorRowHeight);
 }
 
-// The same columns as ICInspectorRow: the label column, then content that
-// stops short of the host's keyframe gutter.
+// The same columns as ICInspectorRow: the label column, then the menus, the
+// face's chevron ending on the inspector's value edge as the host's values do.
 - (void)layout {
   [super layout];
   CGFloat width = NSWidth(self.bounds);
   CGFloat labelWidth = ICInspectorLabelColumnWidth(width, 140);
-  CGFloat contentEnd = MAX(labelWidth, width - ICInspectorHostGutter);
+  CGFloat contentEnd = MAX(labelWidth, ICInspectorValueEdge(width) + ICPopUpChevronEndInset);
   self.titleLabel.frame =
       NSMakeRect(ICInspectorLabelInset, ICInspectorLabelY, MAX(0, labelWidth - 27), ICInspectorTextHeight);
   CGFloat available = MAX(0, contentEnd - labelWidth - ICFontMenuGap);

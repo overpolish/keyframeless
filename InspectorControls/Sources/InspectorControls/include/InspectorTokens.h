@@ -49,6 +49,14 @@ static inline ICInspectorValueLayout ICInspectorLayoutValue(CGFloat leading, CGF
     NSMakeRect(suffixStart,ICInspectorLabelY,suffixEnd-suffixStart,ICInspectorTextHeight)};
 }
 
+// Where the inspector's values end at a row's `width`: the host's numeric text
+// ends here, short of its keyframe gutter by the suffix column, its gap and the
+// field's text inset. A row's last visible mark, a button's edge or a pop-up's
+// chevron, ends on it too.
+static inline CGFloat ICInspectorValueEdge(CGFloat width) {
+  return width - ICInspectorHostGutter - ICInspectorSuffixWidth - ICInspectorValueSuffixGap - ICInspectorFieldTextInset;
+}
+
 static inline CGFloat ICInspectorLabelColumnWidth(CGFloat width, CGFloat minimumContent) {
   CGFloat proposed=round((width<475 ? width*0.3670886076-11.860759 : width*0.3176696611+10.848616)*2)/2;
   return MIN(proposed,MAX(0,width-ICInspectorHostGutter-minimumContent));

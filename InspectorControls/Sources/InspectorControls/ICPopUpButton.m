@@ -86,7 +86,7 @@
     }];
     BOOL top=i==0;
     CGFloat originY=(top==view.isFlipped) ? y-6 : y;
-    [tinted drawInRect:NSMakeRect(x,originY,8,6) fromRect:NSZeroRect
+    [tinted drawInRect:NSMakeRect(x,originY,ICPopUpChevronWidth,6) fromRect:NSZeroRect
             operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
   }
 }
