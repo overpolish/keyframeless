@@ -30,7 +30,7 @@ from xml.sax.saxutils import quoteattr
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "Text/Text/Plugin/Resources/Templates"
 OUT = ROOT / "DerivedData/Stress"
-KEY = "9999/103028/103006/2/1/{}"
+KEY = "9999/103028/103029/3/103006/{}"
 UID = "~/Titles.localized/Keyframeless/Text/Text.moti"
 STYLE_ONLY = {"font", "textColor", "alignment", "anchor", "lineSpacing", "tracking"}
 FPS = 60

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "Text/Text/Plugin/Resources/Templates"
 # The Motion template pins the plugin node, so every parameter has a fixed
 # key (Text/README.md).
-KEY = "9999/103028/103006/2/1/{}"
+KEY = "9999/103028/103029/3/103006/{}"
 UID = "~/Titles.localized/Keyframeless/Text/Text.moti"
 SOURCE = Path.home() / "Movies/Motion Templates.localized/Titles.localized/Keyframeless/Text/Text.moti"
 PARAMETERS = {

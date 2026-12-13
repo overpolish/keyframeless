@@ -41,9 +41,10 @@ INSTALL_ROOTS = (USER_INSTALL_ROOT, SYSTEM_INSTALL_ROOT)
 
 # Motion writes the plug-in node's scene id, a filter's or a generator's, into
 # the node and every publish target, and Final Cut Pro puts it in the FCPXML
-# key of every parameter (`9999/<group>/<node>/2/1/<id>` for a title). Any
-# value works as long as they agree, so the generator pins one: documents stay
-# byte-stable and FCPXML keys never move.
+# key of every parameter (`9999/<group>/<node>/2/1/<id>` for a generator in a
+# title, `9999/<group>/<title background>/3/<node>/<id>` for a filter on its
+# Title Background). Any value works as long as they agree, so the generator
+# pins one: documents stay byte-stable and FCPXML keys never move.
 PLUGIN_NODE_ID = "103006"
 
 # Where a published parameter sits under the plug-in node: directly under a

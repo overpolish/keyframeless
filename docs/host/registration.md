@@ -34,9 +34,9 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13), Text as an `FxFilter` on the Ti
 
 A Motion title that hosts an FxPlug generator holds the generator as a scene node inside a group layer, with the plugin's parameters in the node's Object folder under a plugin group (`./2/1/<parameter ID>`). Final Cut Pro keys each parameter in FCPXML as `9999/<group ID>/<generator node ID>/2/1/<parameter ID>`, so the keys change whenever Motion republishes with new object IDs.
 
-Unverified: the key of a parameter of a filter on the Title Background, which is how Text is hosted now; export a Text title's FCPXML to read it.
+A filter on the title's Title Background is keyed `9999/<group ID>/<Title Background ID>/3/<filter node ID>/<parameter ID>`, the 3 being the layer's filters. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13) exported every parameter of the generated Text title, its group 103028, Title Background 103029 and filter 103006, as `9999/103028/103029/3/103006/<id>`.
 
-Verified: a Text title published by hand in Motion 7.0, exported from FCP 13.0 on macOS 27.2.1 (2026-12-11); republishing changed the node ID from 103069 to 103072. The generated title pins the group to 103028 and the node to 103006. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) loads the generated title, pinned to `ozml` 5.14, from Titles > Keyframeless, imports an FCPXML that sets every parameter at `9999/103028/103006/2/1/<id>`, and exports them under the same keys.
+Verified: a Text title published by hand in Motion 7.0, exported from FCP 13.0 on macOS 27.2.1 (2026-12-11); republishing changed the node ID from 103069 to 103072. The generated title pins the group to 103028 and the node to 103006. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11) loads the generated title, pinned to `ozml` 5.14, from Titles > Keyframeless, imports an FCPXML that sets every parameter at `9999/103028/103006/2/1/<id>`, and exports them under the same keys, while Text was a generator.
 
 ## A title's clip name
 

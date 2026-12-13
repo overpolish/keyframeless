@@ -18,7 +18,7 @@ Verified: Motion 7.0 on macOS 27.2.1 (2026-12-11), Link from a text layer's Text
 
 ## Plugin parameters in FCPXML
 
-Final Cut Pro exports a plugin title's parameters as `<param>` elements on its `<title>`, keyed by a path that ends in the plugin's own parameter ID: `key="9999/103028/103069/2/1/4"` is Text's Size (ID 4). The middle numbers are object IDs inside the Motion template, so they are fixed by the template, not by FCP. Only parameters that differ from their defaults are written.
+Final Cut Pro exports a plugin title's parameters as `<param>` elements on its `<title>`, keyed by a path that ends in the plugin's own parameter ID: `key="9999/103028/103069/2/1/4"` was Text's Size (ID 4) as a generator, and `key="9999/103028/103029/3/103006/4"` is Size now that Text is a filter on the title's Title Background (registration.md). The middle numbers are object IDs inside the Motion template, so they are fixed by the template, not by FCP. Only parameters that differ from their defaults are written.
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-11), Text published by hand as a title. Position, Size and Width were exported with their values. The Text string parameter (ID 1) was not exported, even after its value was changed in the inspector.
 
