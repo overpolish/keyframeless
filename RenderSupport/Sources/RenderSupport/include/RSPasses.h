@@ -43,6 +43,12 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
 BOOL RSEncodeOver(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> top, id<MTLTexture> under,
                   id<MTLTexture> destination);
 
+// Encodes `source`, the host's own image, into `destination`, a float texture
+// the same size, in premultiplied linear light, for shaders that sample it: an
+// 8-bit image of a format RSEncodeCopy would encode into is decoded from
+// sRGB, and any other is copied as it reads.
+BOOL RSEncodeLinearCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> destination);
+
 // Whether RSEncodeCopy encodes into a destination of `format`.
 BOOL RSCopyEncodesSRGB(MTLPixelFormat format);
 

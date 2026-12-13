@@ -6,6 +6,7 @@
 #import "TextInputs.h"
 #import "TextLookJSON.h"
 #import "TextMotionBlur.h"
+#import "TextPreview.h"
 
 static TextScene *LayersScene(NSString *text, NSArray *layers, TextTiming timing) {
   NSDictionary *json = @{@"layers" : layers};
@@ -261,7 +262,7 @@ static uint8_t *ExposedCoverage(TextState *state) {
   descriptor.usage = MTLTextureUsageRenderTarget;
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
-  assert(TextRenderExposed(state, Frame.size, Frame, Frame, metal, output, NULL));
+  assert(TextRenderExposed(state, Frame.size, Frame, Frame, metal, output, nil, NULL));
   float *pixels = malloc(1920 * 1080 * 4 * sizeof(float));
   [output getBytes:pixels bytesPerRow:1920 * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, 1920, 1080) mipmapLevel:0];
   uint8_t *coverage = malloc(1920 * 1080);
@@ -379,6 +380,69 @@ static void testSmearsMatchBlends(void) {
   free(sharp);
 }
 
+// The colour a whole-frame render leaves at (x, y), the frame's bottom row 0,
+// drawn over `backdrop` as the layers see it.
+static simd_float4 BackdropPixel(TextState *state, TextBackdrop *backdrop, int x, int y) {
+  RSMetal *metal = TestMetal();
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
+                                                                                       width:1920
+                                                                                      height:1080
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageRenderTarget;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
+  assert(TextRenderExposed(state, Frame.size, Frame, Frame, metal, output, backdrop, NULL));
+  float pixel[4];
+  [output getBytes:pixel bytesPerRow:sizeof pixel fromRegion:MTLRegionMake2D((NSUInteger)x, (NSUInteger)y, 1, 1) mipmapLevel:0];
+  return (simd_float4){pixel[0], pixel[1], pixel[2], pixel[3]};
+}
+
+// A layer reads the picture under the title the right way up, and says when
+// there is none; a preview of such a look shows a sample picture behind it,
+// while one of a look that ignores it stays clear.
+static void testLayersSampleTheBackdrop(void) {
+  RSMetal *metal = TestMetal();
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
+                                                                                       width:192
+                                                                                      height:108
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> picture = [metal.device newTextureWithDescriptor:descriptor];
+  float *colours = calloc(192 * 108 * 4, sizeof(float));
+  for (int y = 0; y < 108; ++y)
+    for (int x = 0; x < 192; ++x) {
+      float *pixel = colours + 4 * (y * 192 + x);
+      pixel[y < 54 ? 2 : 0] = 1;
+      pixel[3] = 1;
+    }
+  [picture replaceRegion:MTLRegionMake2D(0, 0, 192, 108) mipmapLevel:0 withBytes:colours bytesPerRow:192 * 16];
+  free(colours);
+  TextBackdrop *backdrop = [TextBackdrop backdropWithTexture:picture frame:CGRectMake(0, 0, 1920, 1080)];
+  NSString *copy = @"// #wholeframe\nvoid mainImage(out vec4 c, in vec2 p) { c = iHasBackdrop ? backdrop(p) : vec4(0.0, 1.0, 0.0, 1.0); }\n";
+  TextLook *look = [TextLook lookWithJSONObject:@{@"layers" : @[ @{@"source" : copy} ]}];
+  assert(TextLookReadsBackdrop(look) && !TextLookReadsBackdrop([TextLook plain]));
+  TextState *state = MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), look, TextTimingStill);
+  simd_float4 top = BackdropPixel(state, backdrop, 100, 1000), bottom = BackdropPixel(state, backdrop, 100, 80);
+  assert(Near(top.x, 1, 1e-3) && Near(top.z, 0, 1e-3) && Near(bottom.z, 1, 1e-3) && Near(bottom.x, 0, 1e-3));
+  assert(Near(BackdropPixel(state, nil, 100, 1000).y, 1, 1e-3));
+  // Previews: the corner of a backdrop look is the sample picture, opaque.
+  CGImageRef sampled = TextPreviewCreateImage(state, Frame.size, CGSizeMake(192, 108));
+  CGImageRef plain = TextPreviewCreateImage(MakeState(@"Text", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook plain],
+                                                      TextTimingStill),
+                                            Frame.size, CGSizeMake(192, 108));
+  uint8_t corner[4], clear[4];
+  CGContextRef context = CGBitmapContextCreate(corner, 1, 1, 8, 4, CGImageGetColorSpace(sampled), (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(context, CGRectMake(0, 0, 192, 108), sampled);
+  CGContextRelease(context);
+  context = CGBitmapContextCreate(clear, 1, 1, 8, 4, CGImageGetColorSpace(plain), (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(context, CGRectMake(0, 0, 192, 108), plain);
+  CGContextRelease(context);
+  assert(corner[3] == 255 && clear[3] == 0);
+  CGImageRelease(sampled);
+  CGImageRelease(plain);
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -397,6 +461,7 @@ int main(void) {
     testMovingTextBlurs();
     testMovingLayersBlur();
     testSmearsMatchBlends();
+    testLayersSampleTheBackdrop();
     puts("ShaderLayerTests passed");
   }
   return 0;

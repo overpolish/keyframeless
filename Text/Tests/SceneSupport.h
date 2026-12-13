@@ -48,7 +48,7 @@ static inline float *Render(TextScene *scene, CGRect image, CGRect tile) {
   descriptor.usage = MTLTextureUsageRenderTarget;
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
-  assert(TextRenderScene(scene, Frame.size, image, tile, metal, output, NULL));
+  assert(TextRenderScene(scene, Frame.size, image, tile, metal, output, nil, NULL));
   float *pixels = malloc(width * height * 4 * sizeof(float));
   [output getBytes:pixels bytesPerRow:width * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0];
   return pixels;

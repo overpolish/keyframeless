@@ -95,6 +95,25 @@ BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> 
   return YES;
 }
 
+BOOL RSEncodeLinearCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> destination) {
+  if (!RSCopyEncodesSRGB(source.pixelFormat)) return RSEncodeCopy(metal, commands, source, destination, (simd_uint2){0, 0});
+  id<MTLRenderPipelineState> pipeline = [metal pipelineWithVertex:@"RSFullScreenVertex"
+                                                         fragment:@"RSDecodeSRGBFragment"
+                                                           format:destination.pixelFormat];
+  if (!pipeline) return NO;
+  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+  pass.colorAttachments[0].texture = destination;
+  pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+  pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+  id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+  encoder.label = @"Decode";
+  [encoder setRenderPipelineState:pipeline];
+  [encoder setFragmentTexture:source atIndex:0];
+  [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  [encoder endEncoding];
+  return YES;
+}
+
 BOOL RSEncodeOver(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> top, id<MTLTexture> under,
                   id<MTLTexture> destination) {
   NSString *fragment = RSCopyEncodesSRGB(destination.pixelFormat) ? @"RSOverSRGBFragment" : @"RSOverFragment";

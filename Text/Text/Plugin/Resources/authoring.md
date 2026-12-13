@@ -14,6 +14,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
 A layer receives what the layers behind it drew through `below(p)` and replaces it with `fragColor`. The first layer in the list is the furthest back. The `face` layer draws the glyphs themselves; a style with no face layer shows no type unless another layer draws it from `textMasks(p)`.
 
+The layers draw over nothing, and what they leave is laid over the picture under the title, the footage in Final Cut Pro. `backdrop(p)` reads that picture at any point, premultiplied and in linear light, so a layer can bend, blur, tint or frost the footage seen through the type: for glass, sample `backdrop` at an offset inside the letters and draw the result there. Do not copy the footage into `fragColor` outside the type, as it is already there; and `below(p)` never holds it. Previews show a sample picture in its place.
+
 ## Space, colour and size
 
 - `fragCoord` and every position the host gives are in frame pixels at full resolution, y up from the frame's bottom-left corner, whatever resolution Final Cut Pro renders at.
@@ -45,7 +47,8 @@ uniform vec2 uLight;
 
 - Write one `mainImage`; helper functions and constants are fine. Do not write `#version`, `precision` or declarations of the host's inputs: they are already there.
 - Do not name anything `out`, `in`, `inout`, `half`, `input`, `output`, `filter` or `sample`; they are reserved.
-- Read what is behind with `below(p)`, the glyphs with `textMasks(p)` and the distance fields with the helpers below, never with `texture` on the host's own textures.
+- Read the layers behind with `below(p)`, the footage with `backdrop(p)`, the glyphs with `textMasks(p)` and the distance fields with the helpers below, never with `texture` on the host's own textures.
+- `textDistance(p)` is 0 everywhere inside the type and grows outside it; it says nothing about how deep inside a point is.
 - Keep a bundled shader by name where it does the job, giving only the values that differ from its defaults.
 
 ## The style as text

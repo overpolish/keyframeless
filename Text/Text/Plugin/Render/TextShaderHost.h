@@ -63,6 +63,12 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    blurs without the frame being drawn again; one
 //                                    step, at the frame's own moment, when it holds still
 //   iChannel0, below(p)              what the layers below drew, which a layer's output replaces
+//   backdrop(p), iHasBackdrop        the picture under the title, the footage in Final Cut
+//                                    Pro and a sample picture in previews, premultiplied
+//                                    linear, clamped at its edges; whether there is one.
+//                                    The layers draw over nothing and what they leave is
+//                                    laid over it, so a layer samples it, to bend or
+//                                    blur it, rather than passing it on
 //   textMasks(p)                     coverage of all glyphs, accented ones, the said word and
 //                                    the word before, each at its word's opacity
 //   textWord(p), iWordCount          the index of the word covering p, its smoothed edge
@@ -92,7 +98,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The host's lanes, ahead of a shader's own.
-enum { TextHostLaneCount = 36, TextHostLineLimit = 16 };
+enum { TextHostLaneCount = 37, TextHostLineLimit = 16 };
 
 // Where one render's pixels and inputs sit in frame space.
 typedef struct {
@@ -106,6 +112,8 @@ typedef struct {
   // their size in pixels.
   CGRect inputFrame;
   CGSize inputPixels;
+  // The frame rect the picture under the title covers, CGRectNull without one.
+  CGRect backdropFrame;
 } TextRenderPlacement;
 
 // Fills the host's lanes for `scene` drawn as `placement` says.

@@ -30,6 +30,8 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"saidSlideAt", @"float saidSlideAt(int i, int steps, float seconds): the slide at step i", @"saidSlideAt(" ],
     @[ @"saidCrossAt", @"float saidCrossAt(int i, int steps, float seconds): the cross at step i", @"saidCrossAt(" ],
     @[ @"iChannel0", @"sampler2D: the layers below", @"iChannel0" ], @[ @"below", @"vec4 below(vec2 p)", @"below(" ],
+    @[ @"backdrop", @"vec4 backdrop(vec2 p): the footage under the title", @"backdrop(" ],
+    @[ @"iHasBackdrop", @"bool: there is a picture under the title", @"iHasBackdrop" ],
     @[ @"textWord", @"int textWord(vec2 p): -1 between words", @"textWord(" ], @[ @"iWordCount", @"int: how many words", @"iWordCount" ],
     @[ @"iInEnd", @"float: seconds when the in motion has finished", @"iInEnd" ],
     @[ @"iExposure", @"float: seconds the shutter is open for, 0 when sharp", @"iExposure" ],

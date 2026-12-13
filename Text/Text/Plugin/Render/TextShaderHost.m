@@ -31,6 +31,7 @@ static NSString *const TextPrelude =
      "#define iSaidLine ssLanes[9]\n"
      "#define iSaidSince ssLanes[10].x\n"
      "#define iExposure ssLanes[34].z\n"
+     "#define iHasBackdrop (ssLanes[34].w > 0.5)\n"
      "#define iSaidOpacity ssLanes[10].z\n"
      "#define iLine(i) ssLanes[18 + (i)]\n"
      "#define iWordCount int(ssLanes[10].w)\n"
@@ -63,6 +64,7 @@ static NSString *const TextPrelude =
      "  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);\n"
      "  return mix(mix(random(i), random(i + vec2(1.0, 0.0)), u.x), mix(random(i + vec2(0.0, 1.0)), random(i + 1.0), u.x), u.y);\n"
      "}\n"
+     "vec4 backdrop(vec2 p) { return texture(iBackdrop, (p - ssLanes[36].xy) / ssLanes[36].zw); }\n"
      "float textDistance(vec2 p) { return ssField(iTextDistance, p).x; }\n"
      "float textNearOpacity(vec2 p) { return ssField(iTextDistance, p).y; }\n"
      "float accentDistance(vec2 p) { return ssField(iTextDistance, p).z; }\n"
@@ -128,7 +130,7 @@ static NSString *const TextPrelude =
                                    declarations:[TextPrelude stringByAppendingString:TextStrokePrelude]
                                        textures:@[
                                          @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance",
-                                         @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner"
+                                         @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner", @"iBackdrop"
                                        ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });
@@ -230,6 +232,11 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   double outStart = moving && timing.play.out ? timing.duration - look.motion.out.duration : TextHostFarSeconds;
   // The shutter opens no earlier than the clip starts.
   double exposure = MIN(timing.exposure, MAX(timing.elapsed, 0));
-  lanes[34] = (simd_float4){(float)inEnd, (float)outStart, (float)exposure, 0};
+  BOOL backdrop = !CGRectIsNull(placement.backdropFrame) && CGRectGetWidth(placement.backdropFrame) > 0 &&
+                  CGRectGetHeight(placement.backdropFrame) > 0;
+  lanes[34] = (simd_float4){(float)inEnd, (float)outStart, (float)exposure, backdrop ? 1 : 0};
+  // Without a picture under the title the lane still spans something, so a
+  // shader's lookups divide by a size and read the empty stand-in.
+  lanes[36] = backdrop ? TextRectLane(placement.backdropFrame) : (simd_float4){0, 0, 1, 1};
   lanes[35] = (simd_float4){(float)MIN(geometry.sinceOpened, TextHostFarSeconds), 0, 0, 0};
 }

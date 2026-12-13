@@ -132,6 +132,17 @@ static void testPicturesLayOverTheHostsImage(RSMetal *metal) {
   __fp16 halves[Height][Width][4];
   [floats getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
   assert(Near(halves[4][3][0], 0.25, 1e-3) && Near(halves[4][30][0], 0.5, 1e-3) && Near(halves[4][3][3], 1, 1e-3));
+  // For shaders, the 8-bit footage comes back in linear light, and float
+  // footage as it is.
+  id<MTLTexture> decoded = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget);
+  id<MTLTexture> copied = SharedTexture(metal.device, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeLinearCopy(metal, commands, footage, decoded) && RSEncodeLinearCopy(metal, commands, linearFootage, copied);
+  });
+  [decoded getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(halves[7][9][1], 0.5, 3e-3) && Near(halves[7][9][3], 1, 1e-3));
+  [copied getBytes:halves bytesPerRow:Width * 8 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(halves[7][9][1], 0.5, 1e-3));
 }
 
 // A smaller source copied in at an origin lands there pixel for pixel, and the

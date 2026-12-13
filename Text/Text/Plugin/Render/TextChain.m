@@ -78,9 +78,51 @@ static CGRect TextWorkRegion(TextScene *_Nullable scene, TextInputs *_Nullable i
   return CGRectIntersection(host, tile);
 }
 
+@implementation TextBackdrop
+
++ (instancetype)backdropWithTexture:(id<MTLTexture>)texture frame:(CGRect)frame {
+  TextBackdrop *backdrop = [[self alloc] init];
+  backdrop->_texture = texture;
+  backdrop->_frame = frame;
+  return backdrop;
+}
+
+@end
+
+BOOL TextLookReadsBackdrop(TextLook *look) {
+  for (TextLayer *layer in look.layers)
+    if ([SSTranspile(layer.source, TextShaderHost.host) textureIndexForName:@"iBackdrop"] != NSNotFound) return YES;
+  return NO;
+}
+
+// One clear pixel standing in for the picture under the title when there is
+// none, one per device.
+static id<MTLTexture> TextNoBackdrop(RSMetal *metal) {
+  static NSMutableDictionary<NSNumber *, id<MTLTexture>> *textures;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ textures = [NSMutableDictionary dictionary]; });
+  @synchronized(textures) {
+    NSNumber *key = @(metal.device.registryID);
+    id<MTLTexture> texture = textures[key];
+    if (!texture) {
+      MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
+                                                                                           width:1
+                                                                                          height:1
+                                                                                       mipmapped:NO];
+      descriptor.usage = MTLTextureUsageShaderRead;
+      descriptor.storageMode = MTLStorageModeShared;
+      texture = [metal.device newTextureWithDescriptor:descriptor];
+      const uint16_t clear[4] = {0, 0, 0, 0};
+      [texture replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:clear bytesPerRow:sizeof clear];
+      if (texture) textures[key] = texture;
+    }
+    return texture;
+  }
+}
+
 BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs **used, BOOL *fresh,
-                     NSError **error) {
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextBackdrop *backdrop, TextInputs **used,
+                     BOOL *fresh, NSError **error) {
   *used = nil;
   *fresh = NO;
   if (frame.width <= 0 || frame.height <= 0) {
@@ -125,7 +167,8 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                                                  (CGRectGetMinY(work) - CGRectGetMinY(image)) / scaleY),
                                      CGSizeMake(width, height),
                                      inputs.frame,
-                                     CGSizeMake(inputs.shape.width, inputs.shape.height)};
+                                     CGSizeMake(inputs.shape.width, inputs.shape.height),
+                                     backdrop ? backdrop.frame : CGRectNull};
     simd_float4 host[TextHostLaneCount];
     TextFillHostLanes(host, scene, placement);
     MTLSamplerDescriptor *samplerDescriptor = [[MTLSamplerDescriptor alloc] init];
@@ -155,7 +198,8 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                        @"iSaidDistance" : inputs.saidField,
                        @"iTextStroke" : inputs.strokeField,
                        @"iTextStrokeSegments" : inputs.strokeSegments,
-                       @"iTextStrokeOwner" : inputs.strokeOwner
+                       @"iTextStrokeOwner" : inputs.strokeOwner,
+                       @"iBackdrop" : backdrop.texture ?: TextNoBackdrop(metal)
                      },
                      sampler);
       [encoder endEncoding];
@@ -176,7 +220,7 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
 }
 
 BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
-                     NSError **error) {
+                     TextBackdrop *backdrop, NSError **error) {
   id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
   if (!commands) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
@@ -185,7 +229,7 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   commands.label = @"Text Render";
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, &inputs, &fresh, error)) return NO;
+  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, backdrop, &inputs, &fresh, error)) return NO;
   [commands commit];
   [commands waitUntilCompleted];
   if (commands.status != MTLCommandBufferStatusCompleted) {

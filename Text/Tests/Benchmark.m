@@ -64,7 +64,7 @@ int main(void) {
           double elapsed = 3.0 * i / (Warm + Timed), started = Now();
           TextState *state = StateAt(textTemplate, elapsed);
           double posed = Now();
-          if (!TextRenderExposed(state, Frame4K, whole, whole, metal, output, NULL)) return 1;
+          if (!TextRenderExposed(state, Frame4K, whole, whole, metal, output, nil, NULL)) return 1;
           double rendered = Now();
           if (i < Warm) continue;
           poseTotal += posed - started;
@@ -75,7 +75,7 @@ int main(void) {
       double before = FootprintMB();
       for (int i = 0; i < Soak; ++i) {
         @autoreleasepool {
-          TextRenderExposed(StateAt(textTemplate, 3.0 * i / Soak), Frame4K, whole, whole, metal, output, NULL);
+          TextRenderExposed(StateAt(textTemplate, 3.0 * i / Soak), Frame4K, whole, whole, metal, output, nil, NULL);
         }
       }
       double pose = poseTotal / Timed * 1000, render = renderTotal / Timed * 1000;
@@ -95,7 +95,7 @@ int main(void) {
         dispatch_apply(Titles, DISPATCH_APPLY_AUTO, ^(size_t title) {
           @autoreleasepool {
             TextTemplate *textTemplate = bundled[title % bundled.count];
-            TextRenderExposed(StateAt(textTemplate, 1.5 + frame / 60.0), Frame4K, whole, whole, metal, outputs[title], NULL);
+            TextRenderExposed(StateAt(textTemplate, 1.5 + frame / 60.0), Frame4K, whole, whole, metal, outputs[title], nil, NULL);
           }
         });
       }

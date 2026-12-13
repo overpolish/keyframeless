@@ -7,6 +7,7 @@
 
 @import RenderSupport;
 
+#import "TextChain.h"
 #import "TextScene.h"
 #import "TextState.h"
 
@@ -37,7 +38,9 @@ extern const NSUInteger TextExposureSamplesFewest, TextExposureSamplesMost;
 // exposure it is given (iExposure in TextShaderHost.h), so that never needs
 // the frame drawn again; off leaves that sharp too. A frame where no word
 // moves, a still, or a GPU that cannot average renders for blend draws once.
+// `backdrop` is what the layers' backdrop(p) reads, as in TextRenderScene.
 BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
+                       TextBackdrop *_Nullable backdrop,
                        NSError **error);
 
 NS_ASSUME_NONNULL_END

@@ -54,6 +54,14 @@ fragment float4 RSOverFragment(RSVertexOut in [[stage_in]], texture2d<float, acc
   return over + under.read(at) * (1.0 - over.a);
 }
 
+// The host's premultiplied sRGB image in premultiplied linear light, for
+// shaders that sample it.
+fragment float4 RSDecodeSRGBFragment(RSVertexOut in [[stage_in]], texture2d<float, access::read> source [[texture(0)]]) {
+  float4 encoded = source.read(uint2(in.position.xy));
+  float alpha = saturate(encoded.a);
+  return float4(alpha > 0.0 ? RSDecodeSRGB(saturate(encoded.rgb / alpha)) * alpha : float3(0.0), alpha);
+}
+
 // The same with `under` and the result premultiplied sRGB, as an 8-bit host
 // buffer holds them: `under` is decoded to linear, `top` laid over it there,
 // and the result encoded again.

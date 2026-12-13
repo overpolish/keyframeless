@@ -17,6 +17,19 @@ NS_ASSUME_NONNULL_BEGIN
 // outline, glow or shadow reaches. A distance past this reads far.
 static const CGFloat TextInputReach = 2;
 
+// The picture under the title for the layers' backdrop(p) (TextShaderHost.h):
+// a texture whose reads give premultiplied linear colour, and the frame rect
+// it covers.
+@interface TextBackdrop : NSObject
++ (instancetype)backdropWithTexture:(id<MTLTexture>)texture frame:(CGRect)frame;
+@property(nonatomic, readonly) id<MTLTexture> texture;
+@property(nonatomic, readonly) CGRect frame;
+@end
+
+// Whether any of `look`'s layers samples the picture under the title, so it
+// is worth handing over.
+BOOL TextLookReadsBackdrop(TextLook *look);
+
 // Renders `scene`'s layers into `output`, whose pixels are `tile` of a frame
 // `frame` big at full resolution rendered as `image`, both in the host's
 // pixels, y up, the output's first row its bottom one. The glyphs are drawn
@@ -29,9 +42,11 @@ static const CGFloat TextInputReach = 2;
 // The layers work in linear light, as Final Cut Pro's float buffers hold it:
 // Text's colours, its own and every layer's, are sRGB and decoded with the
 // sRGB curve on the way in, and an 8-bit output gets the result encoded back
-// (RSEncodeCopy), as Mirage does.
+// (RSEncodeCopy), as Mirage does. `backdrop` is what the layers' backdrop(p)
+// reads; the layers still draw over nothing, and laying the result over the
+// picture is the caller's.
 BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLTexture> output, NSError **error);
+                     id<MTLTexture> output, TextBackdrop *_Nullable backdrop, NSError **error);
 
 @class TextInputs;
 
@@ -41,7 +56,7 @@ BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGR
 // `fresh` says they were drawn anew, so TextInputsKeep may keep them once
 // `commands` has completed.
 BOOL TextEncodeScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextInputs *_Nullable *_Nonnull inputs,
-                     BOOL *fresh, NSError **error);
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextBackdrop *_Nullable backdrop,
+                     TextInputs *_Nullable *_Nonnull inputs, BOOL *fresh, NSError **error);
 
 NS_ASSUME_NONNULL_END

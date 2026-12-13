@@ -16,8 +16,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 // `state` as the render draws it, through the same layers on the GPU, for a
 // frame `frame` pixels at full resolution shown `pixels` big, over
-// transparency: what the template gallery and the Creator show. NULL when the
-// image cannot be made.
+// transparency, or over a sample picture standing in for footage when a layer
+// samples what is under the title (backdrop in TextShaderHost.h): what the
+// template gallery and the Creator show. NULL when the image cannot be made.
 CGImageRef _Nullable TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels) CF_RETURNS_RETAINED;
 
 // The GPU previews draw on: the system's default one with the plug-in's

@@ -29,6 +29,28 @@ static CGSize TextFrameSize(FxImageTile *destination, CGSize image) {
   return CGSizeMake(image.width / scaleX, image.height / scaleY);
 }
 
+// The picture under the title for the layers to sample, in linear light: a
+// float image as the host gives it, an 8-bit one decoded into a texture held
+// for `held`, which commits after the layers have drawn. The source tile is
+// the output tile, which Final Cut Pro makes the whole frame, so a layer
+// reading past it reads its edge.
+static TextBackdrop *TextBackdropFrom(FxImageTile *source, id<MTLTexture> under, CGSize frame, CGRect image,
+                                      RSMetal *metal, id<MTLCommandBuffer> held) {
+  id<MTLTexture> linear = under;
+  if (RSCopyEncodesSRGB(under.pixelFormat)) {
+    linear = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:under.width height:under.height forCommands:held];
+    id<MTLCommandBuffer> decode = [[metal nextQueue] commandBuffer];
+    if (!linear || !decode || !RSEncodeLinearCopy(metal, decode, under, linear)) return nil;
+    [decode commit];
+    [decode waitUntilCompleted];
+  }
+  FxRect tile = source.tilePixelBounds;
+  CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
+  CGRect covered = CGRectMake((tile.left - CGRectGetMinX(image)) / scaleX, (tile.bottom - CGRectGetMinY(image)) / scaleY,
+                              under.width / scaleX, under.height / scaleY);
+  return [TextBackdrop backdropWithTexture:linear frame:covered];
+}
+
 BOOL TextRenderTile(TextState *state, FxImageTile *destination, FxImageTile *source, NSError **error) {
   RSMetal *metal = [RSMetal metalForRegistryID:destination.deviceRegistryID];
   id<MTLTexture> output = metal ? [destination metalTextureForDevice:metal.device] : nil;
@@ -46,7 +68,7 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, FxImageTile *sou
   NSError *problem = nil;
   id<MTLTexture> under = source ? [source metalTextureForDevice:metal.device] : nil;
   if (!under) {
-    if (!TextRenderExposed(state, frame, imageRect, tileRect, metal, output, &problem)) {
+    if (!TextRenderExposed(state, frame, imageRect, tileRect, metal, output, nil, &problem)) {
       if (error) *error = TextRenderError(problem.localizedDescription ?: @"The GPU could not draw the text.");
       return NO;
     }
@@ -60,7 +82,10 @@ BOOL TextRenderTile(TextState *state, FxImageTile *destination, FxImageTile *sou
                                                             height:output.height
                                                        forCommands:commands]
                                  : nil;
-  if (!text || !TextRenderExposed(state, frame, imageRect, tileRect, metal, text, &problem) ||
+  TextBackdrop *backdrop = text && TextLookReadsBackdrop(state.look)
+                               ? TextBackdropFrom(source, under, frame, imageRect, metal, commands)
+                               : nil;
+  if (!text || !TextRenderExposed(state, frame, imageRect, tileRect, metal, text, backdrop, &problem) ||
       !RSEncodeOver(metal, commands, text, under, output)) {
     [commands commit];
     if (error) *error = TextRenderError(problem.localizedDescription ?: @"The GPU could not draw the text over the picture.");

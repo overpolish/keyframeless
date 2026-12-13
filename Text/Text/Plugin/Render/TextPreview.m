@@ -84,6 +84,66 @@ RSMetal *TextPreviewMetal(void) {
   return device ? [RSMetal metalForRegistryID:device.registryID] : nil;
 }
 
+// What previews show behind a look that samples the picture under the title,
+// as there is no footage in the gallery or the Creator: a bright gradient
+// with soft discs and fine stripes, so bending and blurring show. Drawn, so it
+// carries no licence, once per size, its bottom row first as renders store
+// them.
+static id<MTLTexture> TextPreviewBackdrop(RSMetal *metal, size_t width, size_t height) {
+  static NSCache<NSString *, id<MTLTexture>> *drawn;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    drawn = [[NSCache alloc] init];
+    drawn.countLimit = 8;
+  });
+  NSString *key = [NSString stringWithFormat:@"%llu %zux%zu", metal.device.registryID, width, height];
+  id<MTLTexture> texture = [drawn objectForKey:key];
+  if (texture) return texture;
+  CGColorSpaceRef sRGB = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, width * 4, sRGB, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  if (!context) {
+    CGColorSpaceRelease(sRGB);
+    return nil;
+  }
+  CGContextTranslateCTM(context, 0, height);
+  CGContextScaleCTM(context, 1, -1);
+  CGFloat w = width, h = height;
+  const CGFloat stops[] = {0.11, 0.23, 0.56, 1, 0.56, 0.18, 0.56, 1, 0.94, 0.54, 0.14, 1};
+  CGGradientRef gradient = CGGradientCreateWithColorComponents(sRGB, stops, NULL, 3);
+  CGContextDrawLinearGradient(context, gradient, CGPointZero, CGPointMake(w, h), 0);
+  CGGradientRelease(gradient);
+  const CGFloat discs[][5] = {{0.18, 0.3, 0.22, 1, 0.9}, {0.7, 0.72, 0.16, 0.6, 1}, {0.86, 0.25, 0.12, 1, 0.8},
+                              {0.42, 0.85, 0.1, 1, 1}, {0.55, 0.38, 0.08, 0.7, 1}};
+  for (int i = 0; i < 5; ++i) {
+    const CGFloat *disc = discs[i];
+    const CGFloat light[] = {disc[3], disc[4], 1, 0.45, disc[3], disc[4], 1, 0};
+    CGGradientRef glow = CGGradientCreateWithColorComponents(sRGB, light, NULL, 2);
+    CGPoint centre = CGPointMake(disc[0] * w, disc[1] * h);
+    CGContextDrawRadialGradient(context, glow, centre, 0, centre, disc[2] * h * 2, 0);
+    CGGradientRelease(glow);
+  }
+  CGContextSetRGBStrokeColor(context, 1, 1, 1, 0.14);
+  CGContextSetLineWidth(context, MAX(h / 160, 1));
+  for (CGFloat x = -h; x < w; x += h / 14) {
+    CGContextMoveToPoint(context, x, 0);
+    CGContextAddLineToPoint(context, x + h, h);
+  }
+  CGContextStrokePath(context);
+  CGColorSpaceRelease(sRGB);
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB
+                                                                                       width:width
+                                                                                      height:height
+                                                                                   mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  texture = [metal.device newTextureWithDescriptor:descriptor];
+  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:CGBitmapContextGetData(context)
+             bytesPerRow:width * 4];
+  CGContextRelease(context);
+  if (texture) [drawn setObject:texture forKey:key];
+  return texture;
+}
+
 static void TextReleasePixels(void *__unused info, const void *data, size_t __unused size) {
   free((void *)data);
 }
@@ -102,8 +162,23 @@ CGImageRef TextPreviewCreateImage(TextState *state, CGSize frame, CGSize pixels)
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
   CGRect image = CGRectMake(0, 0, width, height);
-  if (!output || !TextRenderExposed(state, frame, image, image, metal, output, NULL))
-    return NULL;
+  if (!output) return NULL;
+  id<MTLTexture> picture = TextLookReadsBackdrop(state.look) ? TextPreviewBackdrop(metal, width, height) : nil;
+  if (!picture) {
+    if (!TextRenderExposed(state, frame, image, image, metal, output, nil, NULL)) return NULL;
+  } else {
+    // The text over the sample picture, as it would lie over footage.
+    id<MTLCommandBuffer> commands = [metal.queue commandBuffer];
+    id<MTLTexture> text = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height forCommands:commands];
+    TextBackdrop *backdrop = [TextBackdrop backdropWithTexture:picture frame:(CGRect){CGPointZero, frame}];
+    if (!text || !TextRenderExposed(state, frame, image, image, metal, text, backdrop, NULL) ||
+        !RSEncodeOver(metal, commands, text, picture, output)) {
+      [commands commit];
+      return NULL;
+    }
+    [commands commit];
+    [commands waitUntilCompleted];
+  }
   // The render stores its bottom row first and images their top row.
   size_t bytesPerRow = width * 4;
   uint8_t *flipped = malloc(bytesPerRow * height), *row = malloc(bytesPerRow);

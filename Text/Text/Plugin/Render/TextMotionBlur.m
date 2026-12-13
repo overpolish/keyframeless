@@ -54,7 +54,8 @@ static NSError *TextExposureError(NSString *description) {
 
 // Every sample a whole render of the layers at its moment, averaged.
 static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens, NSUInteger samples, CGSize frame,
-                              CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output, NSError **error) {
+                              CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output, TextBackdrop *backdrop,
+                              NSError **error) {
   TextTiming timing = state.timing;
   // One queue runs the samples in the order they are committed, so none waits
   // for the one before: the next sample's glyphs are drawn while the GPU
@@ -66,7 +67,7 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
                                                  width:output.width
                                                 height:output.height
                                            forCommands:finish];
-  if (!finish || !sum) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  if (!finish || !sum) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
   // Each sample holds a frame-sized texture until the GPU is done with it, so
   // only a few run ahead of the GPU at once.
   dispatch_semaphore_t ahead = dispatch_semaphore_create(TextExposureSamplesAhead);
@@ -89,7 +90,7 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
     // not kept for later frames.
     TextInputs *drawn = nil;
     BOOL fresh = NO;
-    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, &drawn, &fresh, error) ||
+    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, backdrop, &drawn, &fresh, error) ||
         !RSEncodeAccumulate(metal, commands, sample, sum, 1.0f / samples, index == 0)) {
       if (error && !*error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
       [commands commit];
@@ -115,15 +116,15 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
 // word nearest it, so what a layer draws around a word moves with it, and
 // pixels beyond reach of any word follow the whole text.
 static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame, CGRect image, CGRect tile,
-                              RSMetal *metal, id<MTLTexture> output, NSError **error) {
+                              RSMetal *metal, id<MTLTexture> output, TextBackdrop *backdrop, NSError **error) {
   id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
   id<MTLTexture> picture = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
   id<MTLTexture> smeared = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
-  if (!commands || !picture || !smeared) return TextRenderScene(closed, frame, image, tile, metal, output, error);
+  if (!commands || !picture || !smeared) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
   commands.label = @"Text Smear";
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (!TextEncodeScene(closed, frame, image, tile, metal, commands, picture, &inputs, &fresh, error)) {
+  if (!TextEncodeScene(closed, frame, image, tile, metal, commands, picture, backdrop, &inputs, &fresh, error)) {
     [commands commit];
     return NO;
   }
@@ -170,7 +171,7 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
 }
 
 BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile, RSMetal *metal, id<MTLTexture> output,
-                       NSError **error) {
+                       TextBackdrop *backdrop, NSError **error) {
   TextTiming timing = state.timing;
   TextMotionBlur blur = state.look.motionBlur;
   // Off leaves even the layers that blur themselves sharp.
@@ -180,9 +181,9 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
   BOOL exposed = blur != TextMotionBlurOff && closed && timing.exposure > 0 && timing.duration > 0 && opens < timing.elapsed;
   TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
   NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
-  if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, error);
-  if (blur == TextMotionBlurSmear) return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, error);
+  if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
+  if (blur == TextMotionBlurSmear) return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, backdrop, error);
   if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
-    return TextRenderScene(closed, frame, image, tile, metal, output, error);
-  return TextRenderBlended(state, closed, opens, samples, frame, image, tile, metal, output, error);
+    return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
+  return TextRenderBlended(state, closed, opens, samples, frame, image, tile, metal, output, backdrop, error);
 }
