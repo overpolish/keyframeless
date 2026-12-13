@@ -79,8 +79,8 @@ static void testBadgesMarkTheCorner(void) {
 }
 
 // Resting the pointer on a card plays its moving picture from the start, and
-// leaving it shows the still picture again; a card that cannot move stays
-// still.
+// leaving it, or scrolling it away from the pointer, shows the still picture
+// again; a card that cannot move stays still.
 static void testCardsPlayWhileHovered(void) {
   ICCard *card = Card(@"Rise");
   [card mouseEntered:[NSEvent new]];
@@ -93,6 +93,16 @@ static void testCardsPlayWhileHovered(void) {
   [card mouseEntered:[NSEvent new]];
   assert(card.playing && asked >= 0 && asked < 0.1);
   [card mouseExited:[NSEvent new]];
+  assert(!card.playing);
+  // A card scrolled out from under the pointer is told nothing, so it stops
+  // once it finds the pointer gone; here it sits far off any screen.
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-20000, -20000, 200, 200)
+                                                 styleMask:NSWindowStyleMaskBorderless
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  [window.contentView addSubview:card];
+  [card mouseEntered:[NSEvent new]];
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
   assert(!card.playing);
 }
 
