@@ -12,8 +12,10 @@ NS_ASSUME_NONNULL_BEGIN
 // A rounded panel that opens beside an inspector row and stays where the user
 // drags it: a header with a title and a close button, and the host's body
 // below. It floats as a child window of the inspector's window, so it moves
-// and hides with it, and it never takes the keyboard, so the host's shortcuts,
-// Undo among them, keep working while it is open.
+// and hides with it. It opens without the keyboard and takes it once clicked,
+// so its fields can be typed in and Escape closes it; while it has it, the
+// host's Undo, Redo and play-and-pause shortcuts go to the host through
+// onUndo, onRedo and onTogglePlayback, as they could not reach it otherwise.
 //
 // Adapted from the archived KeyframelessKit's KKFloatingPanel, which Mirage's
 // editors used in Final Cut Pro (docs/host/inspector.md).
@@ -40,8 +42,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)endDrag;
 @property(nonatomic, copy, nullable) void (^onMoved)(NSPoint topLeft);
 @property(nonatomic, copy, nullable) void (^onClose)(void);
-// Escape closes the panel. Returns whether the key was taken.
+// A key pressed in the panel: Escape closes it, Command-Z and
+// Shift-Command-Z call onUndo and onRedo, and Space, outside a text field,
+// onTogglePlayback. Returns whether the key was taken.
 - (BOOL)handleKeyDown:(NSEvent *)event;
+@property(nonatomic, copy, nullable) void (^onUndo)(void);
+@property(nonatomic, copy, nullable) void (^onRedo)(void);
+@property(nonatomic, copy, nullable) void (^onTogglePlayback)(void);
 @end
 
 // Where a panel of `size` shows: with its top-left corner at

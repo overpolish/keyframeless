@@ -18,4 +18,10 @@ BOOL KFInHostAction(id<PROAPIAccessing> manager, id sender, BOOL (^body)(CMTime 
 // host's Undo reverses them together.
 BOOL KFHostEdit(id<PROAPIAccessing> manager, id sender, NSString *undoName, BOOL (^body)(CMTime time));
 
+// Asks the host to run `command`, such as its Undo or play and pause, inside a
+// host action, after the current event is handled: for a plug-in window that
+// has the keyboard, where the host's own shortcuts cannot reach
+// (docs/host/inspector.md).
+void KFPerformHostCommand(id<PROAPIAccessing> manager, id sender, FxCommand command);
+
 NS_ASSUME_NONNULL_END

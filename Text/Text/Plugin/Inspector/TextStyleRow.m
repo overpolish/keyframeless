@@ -38,6 +38,22 @@ static NSValue *TextRememberedPanelPlace(void) {
   self.onPanelOpen = ^(ICFloatingPanel *__unused panel) {
     [weakSelf showTemplateName];
   };
+  // Once clicked, the panel has the keyboard, so the host's shortcuts for
+  // these go to it from here.
+  void (^command)(FxCommand) = ^(FxCommand which) {
+    TextStyleRow *row = weakSelf;
+    id<PROAPIAccessing> manager = row ? row->_apiManager : nil;
+    if (manager) KFPerformHostCommand(manager, row, which);
+  };
+  self.panel.onUndo = ^{
+    command(kFxCommand_Undo);
+  };
+  self.panel.onRedo = ^{
+    command(kFxCommand_Redo);
+  };
+  self.panel.onTogglePlayback = ^{
+    command(kFxCommand_TogglePlayback);
+  };
   return self;
 }
 

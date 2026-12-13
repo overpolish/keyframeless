@@ -160,8 +160,10 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _bodyView.frame = NSMakeRect(0, 0, width, MAX(0, top - ICPanelHeaderHeight));
 }
 
+// Shown with orderFront, so opening leaves the host the keyboard; a click
+// inside makes the panel key.
 - (BOOL)canBecomeKeyWindow {
-  return NO;
+  return YES;
 }
 
 - (NSString *)panelTitle {
@@ -195,6 +197,9 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
     [parent addChildWindow:self ordered:NSWindowAbove];
   }
   [self orderFront:nil];
+  // Showing would put the caret in the first field, where Space and the
+  // arrows belong to the field; the panel opens with none chosen.
+  [self makeFirstResponder:nil];
   if (!_keyMonitor) {
     __weak ICFloatingPanel *weakSelf = self;
     _keyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
@@ -205,9 +210,21 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 }
 
 - (BOOL)handleKeyDown:(NSEvent *)event {
-  NSEventModifierFlags modifiers = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-  if (!self.isShowing || event.keyCode != 53 || modifiers) return NO;
-  [self closePanel];
+  if (!self.isShowing || event.window != self) return NO;
+  NSEventModifierFlags modifiers = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
+                                                         NSEventModifierFlagOption | NSEventModifierFlagControl);
+  if (event.keyCode == 53 && !modifiers) {
+    [self closePanel];
+    return YES;
+  }
+  // Z by its character, so Undo follows the keyboard layout.
+  BOOL z = [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"z"];
+  void (^command)(void) = nil;
+  if (z && modifiers == NSEventModifierFlagCommand) command = self.onUndo;
+  else if (z && modifiers == (NSEventModifierFlagCommand | NSEventModifierFlagShift)) command = self.onRedo;
+  else if (event.keyCode == 49 && !modifiers && ![self.firstResponder isKindOfClass:NSText.class]) command = self.onTogglePlayback;
+  if (!command) return NO;
+  command();
   return YES;
 }
 

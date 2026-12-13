@@ -16,6 +16,20 @@ BOOL KFInHostAction(id<PROAPIAccessing> manager, id sender, BOOL (^body)(CMTime 
   }
 }
 
+void KFPerformHostCommand(id<PROAPIAccessing> manager, id sender, FxCommand command) {
+  __weak id<PROAPIAccessing> weakManager = manager;
+  __weak id weakSender = sender;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    id<PROAPIAccessing> host = weakManager;
+    id from = weakSender;
+    if (!host || !from) return;
+    KFInHostAction(host, from, ^BOOL(CMTime __unused time) {
+      id<FxCommandAPI_v2> commands = [host apiForProtocol:@protocol(FxCommandAPI_v2)];
+      return [commands performCommand:command error:NULL];
+    });
+  });
+}
+
 BOOL KFHostEdit(id<PROAPIAccessing> manager, id sender, NSString *undoName, BOOL (^body)(CMTime time)) {
   return KFInHostAction(manager, sender, ^BOOL(CMTime time) {
     id<FxUndoAPI> undo = [manager apiForProtocol:@protocol(FxUndoAPI)];

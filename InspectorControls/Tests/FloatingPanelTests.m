@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The floating panel: where it opens, how its row toggles it, dragging by the
-// header, and closing on Escape, its close button, or the row leaving.
+// header, closing on Escape, its close button or the row leaving, and the
+// host's shortcuts going to the host while it has the keyboard.
 #import <AppKit/AppKit.h>
 #import <assert.h>
 #import <stdio.h>
@@ -43,6 +44,47 @@ static NSWindow *Window(void) {
   return window;
 }
 
+static NSEvent *Key(unsigned short code, NSString *characters, NSEventModifierFlags modifiers, NSInteger window) {
+  return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0
+                      windowNumber:window context:nil characters:characters charactersIgnoringModifiers:characters
+                         isARepeat:NO keyCode:code];
+}
+
+// While the panel has the keyboard, Command-Z and Shift-Command-Z go to the
+// host's Undo and Redo and Space to play and pause, except while typing in a
+// field, where a space is the field's; keys pressed elsewhere are not its.
+static void testKeysGoToTheHost(void) {
+  NSWindow *window = Window();
+  ICPanelRow *row = [[ICPanelRow alloc] initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)];
+  row.frame = NSMakeRect(0, 100, 400, 24);
+  [window.contentView addSubview:row];
+  NSTextField *field = [NSTextField textFieldWithString:@"#ffffff"];
+  NSView *body = [[NSView alloc] init];
+  [body addSubview:field];
+  row.panel.bodyView = body;
+  __block NSUInteger undos = 0, redos = 0, toggles = 0;
+  row.panel.onUndo = ^{
+    ++undos;
+  };
+  row.panel.onRedo = ^{
+    ++redos;
+  };
+  row.panel.onTogglePlayback = ^{
+    ++toggles;
+  };
+  [row togglePanel];
+  NSInteger inPanel = row.panel.windowNumber;
+  assert(row.panel.canBecomeKeyWindow && !row.panel.isKeyWindow);
+  assert([row.panel handleKeyDown:Key(6, @"z", NSEventModifierFlagCommand, inPanel)] && undos == 1);
+  assert([row.panel handleKeyDown:Key(6, @"z", NSEventModifierFlagCommand | NSEventModifierFlagShift, inPanel)] && redos == 1);
+  assert([row.panel handleKeyDown:Key(49, @" ", 0, inPanel)] && toggles == 1);
+  assert(![row.panel handleKeyDown:Key(6, @"z", NSEventModifierFlagCommand, window.windowNumber)] && undos == 1);
+  [row.panel makeFirstResponder:field];
+  assert(![row.panel handleKeyDown:Key(49, @" ", 0, inPanel)] && toggles == 1);
+  [row togglePanel];
+  [window close];
+}
+
 // The row's button opens the panel as a child of the row's window, showing
 // on, and closes it again; the close button, Escape and the row leaving its
 // window close it too, each switching the button off.
@@ -58,21 +100,17 @@ static void testRowsTogglePanels(void) {
   };
   [row.button performClick:nil];
   assert(row.panel.isShowing && row.panel.parentWindow == window && row.button.state == NSControlStateValueOn);
-  assert(opened == 1 && [row.panel.panelTitle isEqualToString:@"Extrude"] && !row.panel.canBecomeKeyWindow);
+  assert(opened == 1 && [row.panel.panelTitle isEqualToString:@"Extrude"] && !row.panel.isKeyWindow);
   [row.button performClick:nil];
   assert(!row.panel.isShowing && row.button.state == NSControlStateValueOff && !row.panel.parentWindow);
   [row togglePanel];
   [row.panel.closeButton performClick:nil];
   assert(!row.panel.isShowing && row.button.state == NSControlStateValueOff);
   [row togglePanel];
-  NSEvent *escape = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
-                                 windowNumber:0 context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b"
-                                    isARepeat:NO keyCode:53];
-  NSEvent *letter = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
-                                 windowNumber:0 context:nil characters:@"a" charactersIgnoringModifiers:@"a"
-                                    isARepeat:NO keyCode:0];
-  assert(![row.panel handleKeyDown:letter] && row.panel.isShowing);
-  assert([row.panel handleKeyDown:escape] && !row.panel.isShowing);
+  NSInteger inPanel = row.panel.windowNumber;
+  assert(![row.panel handleKeyDown:Key(53, @"\x1b", 0, window.windowNumber)] && row.panel.isShowing);
+  assert(![row.panel handleKeyDown:Key(0, @"a", 0, inPanel)] && row.panel.isShowing);
+  assert([row.panel handleKeyDown:Key(53, @"\x1b", 0, inPanel)] && !row.panel.isShowing);
   [row togglePanel];
   [row removeFromSuperview];
   assert(!row.panel.isShowing && row.button.state == NSControlStateValueOff);
@@ -120,8 +158,9 @@ int main(void) {
     [NSApplication sharedApplication];
     testPanelsOpenBesideTheirAnchor();
     testRowsTogglePanels();
+    testKeysGoToTheHost();
     testDraggingMovesAndRemembers();
   }
-  puts("FloatingPanelTests: placement, toggling, closing and dragging passed");
+  puts("FloatingPanelTests: placement, toggling, closing, keys to the host and dragging passed");
   return 0;
 }
