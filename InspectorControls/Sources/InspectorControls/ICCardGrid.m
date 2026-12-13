@@ -39,6 +39,12 @@ CGFloat ICCardGridHeight(CGFloat rows) {
 @implementation ICCardGrid {
   ICFadingScrollView *_scroll;
   ICEmptyState *_empty;
+  // Where in the window the last scroll over this grid's window happened.
+  // Smooth scrolling moves the content after the scroll event has gone, so
+  // the place is kept as each event passes.
+  id _scrollMonitor;
+  NSPoint _scrollPointer;
+  BOOL _knowsScrollPointer;
 }
 
 - (instancetype)initWithVisibleRows:(CGFloat)rows {
@@ -106,6 +112,25 @@ CGFloat ICCardGridHeight(CGFloat rows) {
 
 - (void)dealloc {
   [NSNotificationCenter.defaultCenter removeObserver:self];
+  if (_scrollMonitor) [NSEvent removeMonitor:_scrollMonitor];
+}
+
+- (void)viewDidMoveToWindow {
+  [super viewDidMoveToWindow];
+  if (_scrollMonitor) [NSEvent removeMonitor:_scrollMonitor];
+  _scrollMonitor = nil;
+  _knowsScrollPointer = NO;
+  if (!self.window) return;
+  __weak ICCardGrid *weakSelf = self;
+  _scrollMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel
+                                                         handler:^NSEvent *(NSEvent *event) {
+                                                           ICCardGrid *grid = weakSelf;
+                                                           if (grid && event.window == grid.window) {
+                                                             grid->_scrollPointer = event.locationInWindow;
+                                                             grid->_knowsScrollPointer = YES;
+                                                           }
+                                                           return event;
+                                                         }];
 }
 
 // Scrolling moves cards out from under a still pointer, and the system tells
@@ -113,9 +138,8 @@ CGFloat ICCardGridHeight(CGFloat rows) {
 // card stops when the grid scrolls, unless the scroll happened with the
 // pointer still over it.
 - (void)contentScrolled:(NSNotification *)notification {
-  NSEvent *event = NSApp.currentEvent;
-  BOOL located = event.type == NSEventTypeScrollWheel && event.window == self.window && self.window;
-  NSPoint pointer = located ? [_scroll.documentView convertPoint:event.locationInWindow fromView:nil] : NSZeroPoint;
+  BOOL located = _knowsScrollPointer && self.window;
+  NSPoint pointer = located ? [_scroll.documentView convertPoint:_scrollPointer fromView:nil] : NSZeroPoint;
   for (ICCard *card in _cards)
     if (card.playing && !(located && NSPointInRect(pointer, card.frame))) [card stopPlaying];
 }
