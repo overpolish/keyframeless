@@ -8,6 +8,12 @@ A parameter registered with `kFxParameterFlag_CUSTOM_UI` gets its inspector view
 
 From the SDK: `FxCustomParameterViewHost.h`, `FxTypes.h`. Verified: MagicMove's rows and panels in FCP 12.3 and Motion 6.3 on macOS 26.5.1, through `KFAddCustomUIParameter` and `KFAddCustomUIPanel` in `PluginHost` on the `magicmove-next` branch.
 
+## Custom views lay out in -layout
+
+A custom view that places its parts only in `setFrameSize:` is never laid out in Final Cut Pro's inspector: Text's Style row showed its label and button piled at its left edge. The inspector sizes the view with constraints, which set the frame without `setFrameSize:`, so rows place their parts in `-layout` as well and report a row's height as their intrinsic size (`ICFormRow`, `ICFontRow`).
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13), the Style row laid out only in `setFrameSize:` was not laid out. That constraints are the cause is inferred: a test sizing the row with constraints reproduces it (`FloatingPanelTests.m`). Unverified: that the row now lays out in FCP.
+
 ## Reads and writes need a host action
 
 A custom view runs outside any host callback, so it must open an action with `FxCustomParameterActionAPI_v4` `-startAction:` before reading or writing a parameter, close it with `-endAction:`, and take the time from `-currentTime` inside it. Writes inside an undo group made in the same action are one step in the host's Undo.

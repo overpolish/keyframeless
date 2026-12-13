@@ -153,6 +153,25 @@ static void testDraggingMovesAndRemembers(void) {
   [window close];
 }
 
+// A row the host sizes with constraints, as the inspector does, still places
+// its label at the inspector's inset and its button in the control column.
+static void testRowsLayOutWhenSizedByConstraints(void) {
+  NSWindow *window = Window();
+  ICPanelRow *row = [[ICPanelRow alloc] initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)];
+  row.translatesAutoresizingMaskIntoConstraints = NO;
+  NSView *content = window.contentView;
+  [content addSubview:row];
+  [NSLayoutConstraint activateConstraints:@[
+    [row.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+    [row.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+    [row.topAnchor constraintEqualToAnchor:content.topAnchor]
+  ]];
+  [window layoutIfNeeded];
+  assert(Near(NSHeight(row.frame), 24) && Near(NSWidth(row.frame), 400));
+  assert(Near(NSMinX(row.titleLabel.frame), 21) && Near(NSMinX(row.button.frame), row.controlX) && row.controlX > 100);
+  [window close];
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -160,6 +179,7 @@ int main(void) {
     testRowsTogglePanels();
     testKeysGoToTheHost();
     testDraggingMovesAndRemembers();
+    testRowsLayOutWhenSizedByConstraints();
   }
   puts("FloatingPanelTests: placement, toggling, closing, keys to the host and dragging passed");
   return 0;

@@ -12,7 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 // The base of the label-and-control rows forms are built from (ICColorRow,
 // ICPopUpRow): a label at the inspector's label inset and a control from the
 // label column the inspector uses at the row's width, one row high, laid out
-// again whenever the row's width changes.
+// again whenever the row's width changes, whether its frame is set directly or
+// by constraints.
 @interface ICFormRow : NSView
 - (instancetype)initWithLabel:(NSString *)label;
 @property(nonatomic, readonly) NSTextField *titleLabel;
