@@ -42,18 +42,23 @@ NS_ASSUME_NONNULL_BEGIN
 //   iTextColor, iAccentColor, iSaidColor, iAccentApart, iSaidApart
 //                                    the face's colours, straight alpha, and whether
 //                                    accented and said words take their own
-//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSlide, iSaidCross, iSaidFade, iSaidOpacity
+//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSince, iSaidOpacity
 //                                    the word being said and the one before at rest
 //                                    (boxes; baselines and type sizes in iSaidLine as
-//                                    from baseline, from em, to baseline, to em), how far
-//                                    a mark has slid along a line from the one to the
-//                                    other, how far it has crossed over to the said word
-//                                    on another line (drawn at mix(from, to, slide) with
+//                                    from baseline, from em, to baseline, to em), seconds
+//                                    since the said word was said, and its opacity
+//   saidSlide(seconds), saidCross(seconds), saidFade(seconds)
+//                                    a mark moving to the said word in `seconds`, which
+//                                    its shader chooses: how far it has slid along the
+//                                    line from the word before, eased out; how far it has
+//                                    crossed over to a said word on another line, eased
+//                                    in and out (drawn at mix(from, to, slide) with
 //                                    1 - cross of its opacity and at the said word with
-//                                    cross), how far a glow has come up, and its opacity
-//   saidSteps(), saidSlideAt(i, steps), saidCrossAt(i, steps)
+//                                    cross); and how far a glow has come up, evenly. Each
+//                                    is 1 once there, and with no word said before
+//   saidSteps(seconds), saidSlideAt(i, steps, seconds), saidCrossAt(i, steps, seconds)
 //                                    a mark moving while the shutter is open draws
-//                                    itself at saidSteps() moments, the slide and cross
+//                                    itself at saidSteps moments, the slide and cross
 //                                    at each from the helpers, and averages them, so it
 //                                    blurs without the frame being drawn again; one
 //                                    step, at the frame's own moment, when it holds still

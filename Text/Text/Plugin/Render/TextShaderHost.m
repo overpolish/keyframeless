@@ -29,9 +29,7 @@ static NSString *const TextPrelude =
      "#define iSaidFrom ssLanes[7]\n"
      "#define iSaidTo ssLanes[8]\n"
      "#define iSaidLine ssLanes[9]\n"
-     "#define iSaidSlide ssLanes[10].x\n"
-     "#define iSaidFade ssLanes[10].y\n"
-     "#define iSaidCross ssLanes[35].y\n"
+     "#define iSaidSince ssLanes[10].x\n"
      "#define iExposure ssLanes[34].z\n"
      "#define iSaidOpacity ssLanes[10].z\n"
      "#define iLine(i) ssLanes[18 + (i)]\n"
@@ -82,16 +80,32 @@ static NSString *const TextPrelude =
      "  vec2 q = abs(p - box.xy - 0.5 * box.zw) - 0.5 * box.zw + radius;\n"
      "  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;\n"
      "}\n"
+     // A mark's path: 0 arrived, 1 sliding along a line, 2 crossing lines.
+     "float ssSaidShare(float since, float duration) { return duration > 0.0 ? clamp(since / duration, 0.0, 1.0) : step(0.0, since); }\n"
+     "float ssSaidSlideSince(float since, float duration) {\n"
+     "  if (ssLanes[10].y != 1.0) return ssLanes[10].y == 0.0 ? 1.0 : 0.0;\n"
+     "  float t = ssSaidShare(since, duration);\n"
+     "  return 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);\n"
+     "}\n"
+     "float ssSaidCrossSince(float since, float duration) {\n"
+     "  float t = ssSaidShare(since, duration);\n"
+     "  return ssLanes[10].y == 2.0 ? t * t * (3.0 - 2.0 * t) : 0.0;\n"
+     "}\n"
+     "float saidSlide(float duration) { return ssSaidSlideSince(iSaidSince, duration); }\n"
+     "float saidCross(float duration) { return ssSaidCrossSince(iSaidSince, duration); }\n"
+     "float saidFade(float duration) { return ssLanes[10].y == 0.0 ? 1.0 : ssSaidShare(iSaidSince, duration); }\n"
      // As many steps as keep a sliding mark's edge under a pixel from one to
      // the next, as TextMotionBlur.h counts samples for moving words.
-     "int saidSteps() {\n"
-     "  vec4 opened = mix(iSaidFrom, iSaidTo, ssLanes[35].x), closed = mix(iSaidFrom, iSaidTo, iSaidSlide);\n"
+     "int saidSteps(float duration) {\n"
+     "  vec4 opened = mix(iSaidFrom, iSaidTo, ssSaidSlideSince(ssLanes[35].x, duration));\n"
+     "  vec4 closed = mix(iSaidFrom, iSaidTo, saidSlide(duration));\n"
      "  float travel = max(length(closed.xy - opened.xy), length(closed.xy + closed.zw - opened.xy - opened.zw)) / iPixel;\n"
      "  return travel < 1.5 ? 1 : int(clamp(ceil(travel / 0.75) + 1.0, 8.0, 48.0));\n"
      "}\n"
      "float ssSaidStep(int i, int steps) { return steps > 1 ? (float(i) + 0.5) / float(steps) : 1.0; }\n"
-     "float saidSlideAt(int i, int steps) { return mix(ssLanes[35].x, iSaidSlide, ssSaidStep(i, steps)); }\n"
-     "float saidCrossAt(int i, int steps) { return mix(ssLanes[35].z, iSaidCross, ssSaidStep(i, steps)); }\n"
+     "float ssSaidSinceAt(int i, int steps) { return mix(ssLanes[35].x, iSaidSince, ssSaidStep(i, steps)); }\n"
+     "float saidSlideAt(int i, int steps, float duration) { return ssSaidSlideSince(ssSaidSinceAt(i, steps), duration); }\n"
+     "float saidCrossAt(int i, int steps, float duration) { return ssSaidCrossSince(ssSaidSinceAt(i, steps), duration); }\n"
      "int exposureSteps(float travel) {\n"
      "  travel /= iPixel;\n"
      "  return iExposure <= 0.0 || travel < 1.5 ? 1 : int(clamp(ceil(travel / 0.75) + 1.0, 8.0, 48.0));\n"
@@ -197,7 +211,9 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   lanes[7] = TextRectLane(geometry.from);
   lanes[8] = TextRectLane(geometry.to);
   lanes[9] = (simd_float4){(float)geometry.fromBaseline, (float)geometry.fromEm, (float)geometry.toBaseline, (float)geometry.toEm};
-  lanes[10] = (simd_float4){(float)geometry.slide, (float)geometry.fade, (float)geometry.opacity,
+  // A still's word was said infinitely long ago, which a shader's arithmetic
+  // would turn into NaN; a million seconds is as settled.
+  lanes[10] = (simd_float4){(float)MIN(geometry.since, TextHostFarSeconds), (float)geometry.path, (float)geometry.opacity,
                             (float)scene.layout.words.count};
   TextInverseLanes(scene.wholeTransform, &lanes[11], &lanes[12]);
   TextInverseLanes(geometry.transform, &lanes[13], &lanes[14]);
@@ -215,5 +231,5 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   // The shutter opens no earlier than the clip starts.
   double exposure = MIN(timing.exposure, MAX(timing.elapsed, 0));
   lanes[34] = (simd_float4){(float)inEnd, (float)outStart, (float)exposure, 0};
-  lanes[35] = (simd_float4){(float)geometry.slideOpened, (float)geometry.cross, (float)geometry.crossOpened, 0};
+  lanes[35] = (simd_float4){(float)MIN(geometry.sinceOpened, TextHostFarSeconds), 0, 0, 0};
 }

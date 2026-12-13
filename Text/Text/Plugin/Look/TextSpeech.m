@@ -95,17 +95,3 @@ TextWordTimes *TextWordTimesCounted(double (^countAt)(double seconds), double du
   }
   return [TextWordTimes timesWithSeconds:seconds words:words];
 }
-
-CGFloat TextSaidSlideAt(double since) {
-  double t = MIN(MAX(since / TextSaidSlide, 0), 1);
-  return (CGFloat)(1 - pow(1 - t, 3));
-}
-
-CGFloat TextSaidFadeAt(double since) {
-  return (CGFloat)MIN(MAX(since / TextSaidFade, 0), 1);
-}
-
-CGFloat TextSaidCrossAt(double since) {
-  double t = MIN(MAX(since / TextSaidCross, 0), 1);
-  return (CGFloat)(t * t * (3 - 2 * t));
-}

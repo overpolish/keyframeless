@@ -27,12 +27,10 @@
 // comes on as it is said brings its mark.
 - (TextSaidGeometry)saidGeometry {
   TextSaid said = self.said;
-  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, CGAffineTransformIdentity};
+  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, TextSaidPathArrived, 0, 0, 0, CGAffineTransformIdentity};
   if (said.word == NSNotFound) return geometry;
   NSUInteger to = said.word;
-  BOOL slides = to > 0 && [self lineOfWord:to - 1] == [self lineOfWord:to], crosses = to > 0 && !slides;
   NSUInteger from = to > 0 ? to - 1 : to;
-  double opened = said.since - self.state.timing.exposure;
   const CGAffineTransform *transforms = _transforms.bytes;
   const CGFloat *alphas = _alphas.bytes;
   geometry.said = YES;
@@ -42,11 +40,11 @@
   geometry.toBaseline = [self lineOfWord:to].baseline.y;
   geometry.fromEm = [self emOfWord:from];
   geometry.toEm = [self emOfWord:to];
-  geometry.slide = slides ? TextSaidSlideAt(said.since) : crosses ? 0 : 1;
-  geometry.slideOpened = slides ? TextSaidSlideAt(opened) : geometry.slide;
-  geometry.cross = crosses ? TextSaidCrossAt(said.since) : 0;
-  geometry.crossOpened = crosses ? TextSaidCrossAt(opened) : 0;
-  geometry.fade = to > 0 ? TextSaidFadeAt(said.since) : 1;
+  geometry.path = to == 0                                              ? TextSaidPathArrived
+                  : [self lineOfWord:from] == [self lineOfWord:to] ? TextSaidPathSlides
+                                                                   : TextSaidPathCrosses;
+  geometry.since = said.since;
+  geometry.sinceOpened = said.since - self.state.timing.exposure;
   geometry.opacity = alphas[to];
   geometry.transform = CGAffineTransformConcat(transforms[to], self.wholeTransform);
   return geometry;

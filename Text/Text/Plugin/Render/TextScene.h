@@ -20,19 +20,28 @@ typedef NS_ENUM(NSInteger, TextWordPick) {
   TextWordPickPrevious,
 };
 
+// How a mark gets to the said word: it is there already, with no word said
+// before; it slides along the line from the word before; or it crosses over
+// from the word before on another line, fading out there and in here.
+typedef NS_ENUM(NSInteger, TextSaidPath) {
+  TextSaidPathArrived,
+  TextSaidPathSlides,
+  TextSaidPathCrosses,
+};
+
 // The word being said and the one before, at rest in frame space, for the
 // marks that follow it: their boxes, baselines and type sizes (they share a
-// box when nothing was said before), how far a mark has slid from the one to
-// the other along a line, how far it has crossed over to a said word on
-// another line (TextSpeech.h), how far its glow has come up, and the said
-// word's pose: its transform and opacity. The slide and cross are also given
-// as the shutter opened, `exposure` before, so a mark can draw itself swept
-// across the frame's exposure; on a sharp frame they match.
+// box when nothing was said before), how the mark gets from the one to the
+// other, seconds since the said word was said, now and as the shutter opened
+// `exposure` before, and the said word's pose: its transform and opacity. How
+// fast a mark moves is its shader's to decide (TextShaderHost.h).
 typedef struct {
   BOOL said;
   CGRect from, to;
   CGFloat fromBaseline, toBaseline, fromEm, toEm;
-  CGFloat slide, slideOpened, cross, crossOpened, fade, opacity;
+  TextSaidPath path;
+  double since, sinceOpened;
+  CGFloat opacity;
   CGAffineTransform transform;
 } TextSaidGeometry;
 
