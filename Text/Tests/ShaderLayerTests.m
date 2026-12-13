@@ -443,6 +443,25 @@ static void testLayersSampleTheBackdrop(void) {
   CGImageRelease(plain);
 }
 
+// The distance to the type is signed: deepest at a stroke's middle, about half
+// its width in, small just inside the edge, and positive outside.
+static void testTextDistancesAreSigned(void) {
+  NSString *measure = @"// #wholeframe\nvoid mainImage(out vec4 c, in vec2 p) { float d = textDistance(p);"
+                      @" c = vec4(max(-d, 0.0), max(d, 0.0), 0.0, 1.0); }\n";
+  TextLook *look = [TextLook lookWithJSONObject:@{@"layers" : @[ @{@"source" : measure} ]}];
+  TextState *state = MakeState(@"I", MakeStyle(@"Helvetica Neue", 400), At(Centre), look, TextTimingStill);
+  CGRect stem = [TextScene sceneWithState:state frame:Frame.size].layout.words[0].bounds;
+  int middle = (int)CGRectGetMidY(stem);
+  Ink ink = SceneInk([TextScene sceneWithState:MakeState(@"I", MakeStyle(@"Helvetica Neue", 400), At(Centre), [TextLook plain],
+                                                         TextTimingStill)
+                                         frame:Frame.size]);
+  int centre = (int)(ink.left + ink.right) / 2, width = (int)(ink.right - ink.left);
+  simd_float4 deep = BackdropPixel(state, nil, centre, middle), shallow = BackdropPixel(state, nil, (int)ink.left + 3, middle);
+  simd_float4 outside = BackdropPixel(state, nil, (int)ink.left - 20, middle);
+  assert(Near(deep.x, width / 2.0, 3) && deep.y == 0);
+  assert(shallow.x > 1 && shallow.x < 4.5 && outside.x == 0 && Near(outside.y, 20, 2));
+}
+
 int main(void) {
   @autoreleasepool {
     testWordsAreTold();
@@ -462,6 +481,7 @@ int main(void) {
     testMovingLayersBlur();
     testSmearsMatchBlends();
     testLayersSampleTheBackdrop();
+    testTextDistancesAreSigned();
     puts("ShaderLayerTests passed");
   }
   return 0;

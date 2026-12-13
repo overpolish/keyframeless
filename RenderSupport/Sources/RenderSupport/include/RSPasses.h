@@ -35,6 +35,15 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
 BOOL RSEncodeCopy(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source,
                   id<MTLTexture> destination, simd_uint2 origin);
 
+// Encodes into `field`'s red channel how far each pixel inside the shape in
+// `coverage`'s channel `channel` lies from its edge, in pixels, the way
+// RSEncodeDistanceField measures outside it: 0 outside, under half a pixel
+// across a partly covered edge pixel, and the distance from the nearest
+// pixel at most half covered further in, up to `reach`. Taken from the
+// distance outside, it makes a signed distance, negative inside.
+BOOL RSEncodeInsideDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage, uint32_t channel,
+                                 float reach, id<MTLTexture> field);
+
 // Encodes `top`, premultiplied linear, laid over `under` into `destination`,
 // all three the same size: a picture drawn over the host's own image. `under`
 // is read as the destination holds colour, so for an 8-bit destination that

@@ -68,6 +68,26 @@ static void testDistanceFieldsMeasureEachChannel(RSMetal *metal) {
   assert(!RSEncodeDistanceField(metal, [metal.queue commandBuffer], coverage, values, (simd_uint2){0, 4}, 6, field));
 }
 
+// Inside a shape the distance runs from its edge inwards: half a pixel in the
+// edge row, more towards the middle, a partly covered edge pixel short of
+// half a pixel by its coverage past half, and nothing outside.
+static void testInsideDistancesRunFromTheEdge(RSMetal *metal) {
+  id<MTLTexture> coverage = SharedTexture(metal.device, MTLPixelFormatRGBA8Unorm, MTLTextureUsageShaderRead);
+  uint8_t pixels[Height][Width][4] = {{{0}}};
+  for (NSUInteger y = 4; y < 20; ++y)
+    for (NSUInteger x = 4; x < 20; ++x) pixels[y][x][0] = 255;
+  pixels[10][20][0] = 191;
+  [coverage replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:pixels bytesPerRow:Width * 4];
+  id<MTLTexture> field = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderWrite);
+  Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
+    return RSEncodeInsideDistanceField(metal, commands, coverage, 0, 16, field);
+  });
+  float distances[Height][Width][4];
+  [field getBytes:distances bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
+  assert(Near(distances[4][10][0], 0.5, 1e-4) && Near(distances[11][11][0], 7.5, 1e-4) && distances[11][11][0] > distances[6][11][0]);
+  assert(Near(distances[10][20][0], 191 / 255.0 - 0.5, 1e-3) && distances[2][2][0] == 0 && distances[10][25][0] == 0);
+}
+
 // A copy lands pixel for pixel in a float output and an sRGB-format one; a
 // plain byte output takes the linear values encoded with the sRGB curve.
 static void testCopiesLandInAnyFormat(RSMetal *metal) {
@@ -299,6 +319,7 @@ int main(int argc, const char *argv[]) {
     RSMetal *metal = [[RSMetal alloc] initWithDevice:device library:library];
     assert(metal);
     testDistanceFieldsMeasureEachChannel(metal);
+    testInsideDistancesRunFromTheEdge(metal);
     testCopiesLandInAnyFormat(metal);
     testCopiesLandAtTheirOrigin(metal);
     testPicturesLayOverTheHostsImage(metal);

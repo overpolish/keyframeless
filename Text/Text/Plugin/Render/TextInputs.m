@@ -15,12 +15,15 @@
 // large titles at 4K fits, and it all goes once nothing has drawn for a few
 // seconds. Less, and a busy frame draws every title fresh again.
 static const NSUInteger TextInputsBudget = 512u << 20;
+// How far inside the glyphs their distance is measured, in ems.
+static const CGFloat TextInsideReach = 0.5;
 // How long nothing has to be drawn before kept inputs and scratch textures go,
 // and how often that is checked.
 static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 
 @interface TextInputs ()
-@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, saidField, strokeField, strokeSegments, strokeOwner;
+@property(nonatomic) id<MTLTexture> shape, opacity, words, textField, insideField, saidField, strokeField, strokeSegments,
+    strokeOwner;
 @property(nonatomic) CGRect frame;
 @property(nonatomic, copy) NSData *key;
 @property(nonatomic) NSUInteger cost;
@@ -131,11 +134,16 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
                                   ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1]
                                   : nil;
   inputs.textField = measureText ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
+  inputs.insideField = measureText ? [metal textureWithFormat:MTLPixelFormatR16Float width:width height:height] : unmeasured;
   inputs.saidField = said ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:width height:height] : unmeasured;
   float reachPixels = (float)(reach * scaleX);
-  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.saidField ||
+  // Nothing inside a letter lies deeper than half its stroke, so the distance
+  // inside is measured only half an em in.
+  float insideReach = scene ? (float)(TextInsideReach * scene.em * scaleX) : 1;
+  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.insideField || !inputs.saidField ||
       (measureText &&
-       !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField)) ||
+       (!RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){0, 1}, reachPixels, inputs.textField) ||
+        !RSEncodeInsideDistanceField(metal, commands, inputs.shape, 0, insideReach, inputs.insideField))) ||
       (said && !RSEncodeDistanceField(metal, commands, inputs.shape, inputs.opacity, (simd_uint2){2, 3}, reachPixels,
                                       inputs.saidField)))
     return nil;
@@ -175,7 +183,7 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   }
   if ([TextInputsSeen() objectForKey:key]) {
     inputs.key = key;
-    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 8 : 0) + (said ? 8 : 0) + (measureStrokes ? 24 : 0));
+    inputs.cost = width * height * (4 + 4 + 1 + (measureText ? 10 : 0) + (said ? 8 : 0) + (measureStrokes ? 24 : 0));
   } else {
     [TextInputsSeen() setObject:NSNull.null forKey:key];
   }

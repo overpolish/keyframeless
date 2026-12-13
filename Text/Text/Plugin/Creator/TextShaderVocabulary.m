@@ -49,7 +49,7 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iOutStart", @"float: seconds when the out motion starts", @"iOutStart" ],
     @[ @"random", @"float random(vec2 p): 0 to 1", @"random(" ], @[ @"noise", @"float noise(vec2 p): smooth, 0 to 1", @"noise(" ],
     @[ @"textMasks", @"vec4 textMasks(vec2 p): all, accent, said, before", @"textMasks(" ],
-    @[ @"textDistance", @"float textDistance(vec2 p)", @"textDistance(" ],
+    @[ @"textDistance", @"float textDistance(vec2 p): signed, negative inside the type", @"textDistance(" ],
     @[ @"textNearOpacity", @"float textNearOpacity(vec2 p)", @"textNearOpacity(" ],
     @[ @"accentDistance", @"float accentDistance(vec2 p)", @"accentDistance(" ],
     @[ @"saidDistance", @"float saidDistance(vec2 p)", @"saidDistance(" ],

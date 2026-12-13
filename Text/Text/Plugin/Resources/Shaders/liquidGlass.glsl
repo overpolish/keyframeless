@@ -1,79 +1,101 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #title "Liquid Glass"
-// Clear glass in the shape of the type over the footage: rounded at its
-// edges, it bends what shows through it there, frosts it and splits it
-// faintly into colour, takes a hint of the clip's Color, catches the light on
-// the side facing Light Angle and shades the side away from it. It draws the
-// type itself, in place of the face.
+// Clear glass in the shape of the type over the footage. Each letter is a
+// lens with a rounded rim: across its middle the footage shows through clear,
+// and in a narrow band at the rim it is pulled in from further inside, split
+// faintly into colour and softened, the way liquid glass bends what lies
+// behind it. A hairline of light runs just inside the edge, white on the side
+// facing Light Angle and cool blue on the far side, with soft shading inside
+// the rim and a warm caustic on the edges facing away. It draws the type
+// itself, in place of the face.
+//
+// The lens follows the glass controls of bilalgursen/liquid-glass
+// (https://github.com/bilalgursen/liquid-glass), Copyright (c) 2026 Bilal
+// Abdullah Gürşen, under the MIT licence (THIRD-PARTY-NOTICES.md): the rim's
+// profile, the band the refraction and frost follow, the dispersion, the rim
+// light and the inner shading, worked from a letter's signed distance in place
+// of a rounded box's, and darkening linear colour where it darkened sRGB.
 
-// #float label="Tint" min=0 max=1 default=0.06
-uniform float uTint;
-// #float label="Bevel" min=0.02 max=0.4 default=0.14
+// #float label="Bevel" min=0.02 max=0.4 default=0.1
 uniform float uBevel;
-// #float label="Refraction" min=0 max=1 default=0.5
+// #float label="Refraction" min=0 max=1 default=0.6
 uniform float uRefraction;
-// #float label="Frost" min=0 max=0.2 default=0.02
-uniform float uFrost;
-// #float label="Dispersion" min=0 max=1 default=0.25
+// #float label="Dispersion" min=0 max=1 default=0.5
 uniform float uDispersion;
-// #float label="Shine" min=0 max=2 default=1
-uniform float uShine;
-// #float label="Light Angle" min=0 max=360 default=120
+// #float label="Edge Frost" min=0 max=0.1 default=0.012
+uniform float uFrost;
+// #float label="Rim" min=0 max=2 default=1
+uniform float uRim;
+// #float label="Shading" min=0 max=1 default=0.6
+uniform float uShading;
+// #float label="Tint" min=0 max=1 default=0
+uniform float uTint;
+// #float label="Light Angle" min=0 max=360 default=135
 uniform float uLightAngle;
 
-const int ringTaps = 16;
-
-// Which way the glass faces at p and how steeply, from the type around it:
-// its coverage on three rings, weighted by direction and most on the outer
-// ring, points into the letter near an edge and comes to nothing deep inside,
-// which is the slope of a bevel `radius` wide. About 1 at the very edge.
-vec2 outwardSlope(vec2 p, float radius) {
-  vec2 inward = vec2(0.0);
-  for (int i = 0; i < ringTaps; ++i) {
-    float a = 6.2831853 * (float(i) + 0.5) / float(ringTaps);
-    vec2 o = vec2(cos(a), sin(a));
-    inward += o * (textMasks(p + o * radius).r * 0.5 + textMasks(p + o * 0.66 * radius).r * 0.33 +
-                   textMasks(p + o * 0.33 * radius).r * 0.17);
-  }
-  return -inward * (6.0 / float(ringTaps));
+// How high the glass stands `d` from the edge, 0 at the edge rising along a
+// rounded shoulder to 1 a bevel's width in.
+float rimHeight(float d, float bevel) {
+  float shoulder = 1.0 - pow(clamp(-d / bevel, 0.0, 1.0), 0.7142857);
+  return sqrt(max(1.0 - shoulder * shoulder, 0.0));
 }
 
-// The footage seen through the glass: shifted by `shift`, each colour by a
-// little more or less for dispersion, and frosted by taps around a circle.
-vec4 seenThrough(vec2 p, vec2 shift, float spread, float frost) {
-  vec4 seen = vec4(0.0);
-  float turn = random(p) * 6.2831853;
+// The footage at q, frosted over `radius` by a few taps around it.
+vec4 through(vec2 q, float radius) {
+  if (radius < iPixel) return backdrop(q);
+  vec4 sum = vec4(0.0);
+  float turn = random(q) * 6.2831853;
   for (int i = 0; i < 6; ++i) {
     float a = turn + 6.2831853 * float(i) / 6.0;
-    vec2 q = p + vec2(cos(a), sin(a)) * frost;
-    vec4 green = backdrop(q + shift);
-    seen += vec4(backdrop(q + shift * (1.0 + spread)).r, green.g, backdrop(q + shift * (1.0 - spread)).b, green.a);
+    sum += backdrop(q + vec2(cos(a), sin(a)) * radius);
   }
-  return seen / 6.0;
+  return sum / 6.0;
 }
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   fragColor = below(fragCoord);
   float cover = textMasks(fragCoord).r;
   if (cover <= 0.0) return;
-  vec2 tilt = outwardSlope(fragCoord, max(uBevel * iEm, 2.0 * iPixel));
-  float steep = min(length(tilt), 1.0);
-  vec3 normal = normalize(vec3(tilt * 1.4, 1.0));
-  vec2 shift = tilt * steep * uRefraction * 0.5 * iEm;
-  vec4 seen = iHasBackdrop ? seenThrough(fragCoord, shift, 0.35 * uDispersion, uFrost * iEm) : vec4(0.0);
+  float bevel = max(uBevel * iEm, 2.0 * iPixel), d = textDistance(fragCoord), nudge = 2.5 * iPixel;
+  // The slope is taken across a few pixels, so the distance's pixel steps
+  // along a curve do not show in which way the edge faces.
+  vec2 slope = vec2(textDistance(fragCoord + vec2(nudge, 0.0)) - textDistance(fragCoord - vec2(nudge, 0.0)),
+                    textDistance(fragCoord + vec2(0.0, nudge)) - textDistance(fragCoord - vec2(0.0, nudge)));
+  vec2 outward = dot(slope, slope) > 0.0 ? normalize(slope) : vec2(0.0);
+  float depth = 1.0 - rimHeight(d, bevel);
+  // A letter's stroke is mostly rim, so the band the glass bends in runs
+  // further in than on a broad pane.
+  float band = smoothstep(0.6 * bevel, 0.0, -d);
+
+  // The footage pulled in from further inside across the rim's band, each
+  // colour a little more or less, and softened towards the edge.
+  vec2 pull = -outward * uRefraction * 0.3 * iEm * pow(band, 1.6);
+  float spread = 0.35 * uDispersion, frost = uFrost * iEm * pow(band, 1.3);
+  vec4 green = through(fragCoord + pull, frost);
+  vec3 glass = vec3(through(fragCoord + pull * (1.0 + spread), frost).r, green.g,
+                    through(fragCoord + pull * (1.0 - spread), frost).b);
+  // Where nothing lies under the title the glass shows the clip's Color.
+  glass += (1.0 - green.a) * iTextColor.rgb * 0.85;
+  glass = mix(glass, iTextColor.rgb, uTint * 0.6);
 
   float angle = radians(uLightAngle);
   vec2 light = vec2(cos(angle), sin(angle));
-  vec3 toLight = normalize(vec3(light, 0.9)), halfway = normalize(toLight + vec3(0.0, 0.0, 1.0));
-  float facing = steep > 1e-4 ? 0.5 + 0.5 * dot(tilt / length(tilt), light) : 0.5;
-  float rim = smoothstep(0.55, 1.0, steep) * mix(0.05, 0.7, facing * facing);
-  float specular = pow(max(dot(normal, halfway), 0.0), 90.0) * 0.8;
-  float shade = smoothstep(0.5, 1.0, steep) * (1.0 - facing) * 0.3;
-  float glint = clamp((rim + specular) * uShine, 0.0, 1.0);
+  float facing = clamp(dot(outward, light), 0.0, 1.0), away = clamp(-dot(outward, light), 0.0, 1.0);
 
-  vec4 glass = over(premultiplied(vec4(iTextColor.rgb, uTint)), seen);
-  glass.rgb *= 1.0 - shade;
-  glass = over(vec4(vec3(glint), glint), glass);
-  fragColor = mix(fragColor, glass, cover);
+  // Shading inside the rim, darkest on the side away from the light.
+  float inner = smoothstep(-0.19 * bevel, -0.024 * bevel, d) * (away + 0.15 * facing) * uShading * 1.1;
+  inner += smoothstep(-0.73 * bevel, -0.13 * bevel, d) * away * uShading * 0.5;
+  inner += exp(-pow(abs((d + 0.45 * bevel) / (0.26 * bevel)), 2.0)) * (0.9 * away + 0.3) * uShading * 0.4;
+  glass *= clamp(1.0 - inner, 0.0, 1.0);
+
+  // A hairline of light just inside the edge, white towards the light and
+  // cool on the far side, and a warm caustic on the edges facing away.
+  float hairline = max(1.1 * iPixel, 1.0);
+  float rim = smoothstep(1.6 * hairline, 0.0, abs(d + 1.8 * hairline)) * (pow(facing, 2.0) * 0.9 + pow(away, 2.0) * 0.55);
+  vec3 rimColour = mix(vec3(1.0), vec3(0.12, 0.6, 1.2), away * 0.85);
+  glass += rimColour * rim * uRim;
+  glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * away * 0.35 * uRim;
+
+  fragColor = mix(fragColor, vec4(clamp(glass, 0.0, 1.0), 1.0), cover);
 }

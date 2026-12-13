@@ -65,7 +65,8 @@ static NSString *const TextPrelude =
      "  return mix(mix(random(i), random(i + vec2(1.0, 0.0)), u.x), mix(random(i + vec2(0.0, 1.0)), random(i + 1.0), u.x), u.y);\n"
      "}\n"
      "vec4 backdrop(vec2 p) { return texture(iBackdrop, (p - ssLanes[36].xy) / ssLanes[36].zw); }\n"
-     "float textDistance(vec2 p) { return ssField(iTextDistance, p).x; }\n"
+     "float ssInside(vec2 p) { vec2 uv = ssInputUV(p); return ssInInput(uv) ? texture(iTextInside, uv).x * iPixel : 0.0; }\n"
+     "float textDistance(vec2 p) { return ssField(iTextDistance, p).x - ssInside(p); }\n"
      "float textNearOpacity(vec2 p) { return ssField(iTextDistance, p).y; }\n"
      "float accentDistance(vec2 p) { return ssField(iTextDistance, p).z; }\n"
      "float saidDistance(vec2 p) { return ssField(iSaidDistance, p).x; }\n"
@@ -130,7 +131,8 @@ static NSString *const TextPrelude =
                                    declarations:[TextPrelude stringByAppendingString:TextStrokePrelude]
                                        textures:@[
                                          @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance",
-                                         @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner", @"iBackdrop"
+                                         @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner", @"iBackdrop",
+                                         @"iTextInside"
                                        ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });

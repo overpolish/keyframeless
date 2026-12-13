@@ -17,7 +17,7 @@ uniform float uSoftness;
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   float angle = radians(uAngle);
   vec2 source = fragCoord - vec2(sin(angle), cos(angle)) * uDistance * iEm;
-  float d = textDistance(source) - iOutline, soft = uSoftness * iEm;
+  float d = max(textDistance(source), 0.0) - iOutline, soft = uSoftness * iEm;
   float cover = soft > 0.0 ? 1.0 - smoothstep(-0.5 * soft, 0.5 * soft, d) : edge(d);
   fragColor = over(premultiplied(uColor) * cover * textNearOpacity(source), below(fragCoord));
 }

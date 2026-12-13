@@ -20,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 // sits in frame space, for the shaders to find it.
 @interface TextInputs : NSObject
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
+// How far inside the glyphs each pixel is from their edge, in red, measured
+// with textField, so the two make a signed distance.
+@property(nonatomic, readonly) id<MTLTexture> insideField;
 // How far each pixel is from the text's pen strokes, in x and z, and the
 // numbers of the nearest segments, earliest and latest where strokes cross,
 // counting from 1 in 65535ths, in y and w (TextStrokes.h); the segments,

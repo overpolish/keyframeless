@@ -9,6 +9,7 @@
 typedef struct {
   simd_uint2 channels;
   float reach;
+  uint32_t inverted;
 } RSDistanceUniforms;
 
 static void RSDispatch(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> kernel, id<MTLTexture> grid) {
@@ -17,8 +18,8 @@ static void RSDispatch(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipeli
   [encoder dispatchThreads:MTLSizeMake(grid.width, grid.height, 1) threadsPerThreadgroup:MTLSizeMake(width, height, 1)];
 }
 
-BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage,
-                           id<MTLTexture> values, simd_uint2 channels, float reach, id<MTLTexture> field) {
+static BOOL RSEncodeField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage, id<MTLTexture> values,
+                          simd_uint2 channels, float reach, BOOL inverted, id<MTLTexture> field) {
   id<MTLComputePipelineState> seed = [metal computePipelineWithFunction:@"RSJumpFloodSeed"];
   id<MTLComputePipelineState> step = [metal computePipelineWithFunction:@"RSJumpFloodStep"];
   id<MTLComputePipelineState> measure = [metal computePipelineWithFunction:@"RSJumpFloodDistance"];
@@ -31,7 +32,7 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
                                                   height:coverage.height
                                              forCommands:commands];
   if (!seed || !step || !measure || !seeds || !other || channels.x > 3 || channels.y > 3) return NO;
-  RSDistanceUniforms uniforms = {channels, MAX(reach, 1.0f)};
+  RSDistanceUniforms uniforms = {channels, MAX(reach, 1.0f), inverted ? 1u : 0u};
   id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
   encoder.label = @"Distance Field";
   [encoder setTexture:coverage atIndex:0];
@@ -58,6 +59,16 @@ BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTL
   RSDispatch(encoder, measure, field);
   [encoder endEncoding];
   return YES;
+}
+
+BOOL RSEncodeDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage,
+                           id<MTLTexture> values, simd_uint2 channels, float reach, id<MTLTexture> field) {
+  return RSEncodeField(metal, commands, coverage, values, channels, reach, NO, field);
+}
+
+BOOL RSEncodeInsideDistanceField(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> coverage, uint32_t channel,
+                                 float reach, id<MTLTexture> field) {
+  return RSEncodeField(metal, commands, coverage, coverage, (simd_uint2){channel, channel}, reach, YES, field);
 }
 
 BOOL RSCopyEncodesSRGB(MTLPixelFormat format) {

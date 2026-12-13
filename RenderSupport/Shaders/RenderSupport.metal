@@ -81,7 +81,13 @@ fragment float4 RSOverSRGBFragment(RSVertexOut in [[stage_in]], texture2d<float,
 struct RSDistanceUniforms {
   uint2 channels;
   float reach;
+  // 1 measures inside the shape: what is not covered becomes the shape.
+  uint inverted;
 };
+
+static float4 RSCoverage(float4 covered, constant RSDistanceUniforms &uniforms) {
+  return uniforms.inverted ? 1.0 - covered : covered;
+}
 
 // Jump flooding keeps, for each pixel, the nearest shape pixel found so far
 // for two channels at once: xy for the first, zw for the second, -1 for none.
@@ -94,7 +100,7 @@ kernel void RSJumpFloodSeed(texture2d<float, access::read> coverage [[texture(0)
                             constant RSDistanceUniforms &uniforms [[buffer(0)]],
                             uint2 pixel [[thread_position_in_grid]]) {
   if (pixel.x >= seeds.get_width() || pixel.y >= seeds.get_height()) return;
-  float4 covered = coverage.read(pixel);
+  float4 covered = RSCoverage(coverage.read(pixel), uniforms);
   ushort4 seed = ushort4(RSNoSeed);
   if (covered[uniforms.channels.x] >= 0.5) seed.xy = ushort2(pixel);
   if (covered[uniforms.channels.y] >= 0.5) seed.zw = ushort2(pixel);
@@ -150,7 +156,7 @@ kernel void RSJumpFloodDistance(texture2d<ushort, access::read> seeds [[texture(
                                 uint2 pixel [[thread_position_in_grid]]) {
   if (pixel.x >= field.get_width() || pixel.y >= field.get_height()) return;
   ushort4 seed = seeds.read(pixel);
-  float4 covered = coverage.read(pixel);
+  float4 covered = RSCoverage(coverage.read(pixel), uniforms);
   float2 here = float2(pixel);
   uint first = uniforms.channels.x, second = uniforms.channels.y;
   field.write(float4(RSShapeDistance(seed.xy, here, covered[first], uniforms.reach),

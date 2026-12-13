@@ -2,7 +2,43 @@
 
 The plugins and shared packages use Apple frameworks and the source in this repository. FxPlug and PluginManager are supplied with Apple’s FxPlug SDK.
 
-glslang and SPIRV-Cross are part of the current build; the other notices below are retained for the archived Shader and Mirage products in `Legacy/`, which are not. Add attribution and license terms here when incorporating additional third-party software.
+glslang, SPIRV-Cross and the Liquid Glass UI lens are part of the current build; the other notices below are retained for the archived Shader and Mirage products in `Legacy/`, which are not. Add attribution and license terms here when incorporating additional third-party software.
+
+---
+
+## Liquid Glass UI (Bilal Abdullah Gürşen)
+
+Text's Liquid Glass layer (`Text/Text/Plugin/Resources/Shaders/liquidGlass.glsl`) adapts the lens of the glass controls in **bilalgursen/liquid-glass**: the rim's height profile, the band the refraction and frost follow, the dispersion, the rim light and the inner shading.
+
+- Source: https://github.com/bilalgursen/liquid-glass
+- Copyright (c) 2026 Bilal Abdullah Gürşen
+- Licensed under the MIT License.
+
+**Modifications:** ported from its WebGL lens shader (`src/components/liquid-glass/controls/glass/runtime.ts`) to a Text layer: a letter's signed distance takes the place of a rounded box's, the light comes from a chosen angle, colour is darkened in linear light where the original darkened sRGB, and the pointer light, magnification and top reflection are left out.
+
+```
+MIT License
+
+Copyright (c) 2026 Bilal Abdullah Gürşen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ---
 

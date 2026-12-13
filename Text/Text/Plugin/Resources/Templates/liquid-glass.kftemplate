@@ -3,7 +3,7 @@
   "id": "liquid-glass",
   "number": 25,
   "name": "Liquid Glass",
-  "summary": "Clear glass type that bends and frosts the footage behind it.",
+  "summary": "Clear glass type, each letter a lens bending the footage at its rim.",
   "style": {
     "font": "Montserrat-Black",
     "textColor": "#ffffff",

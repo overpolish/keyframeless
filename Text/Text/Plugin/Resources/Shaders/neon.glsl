@@ -24,7 +24,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   float light = lit(word < 0 ? 0 : word);
   vec3 core = mix(uTube.rgb, vec3(1.0), 0.65);
   float radius = max(uGlow * iEm, 1.0);
-  float glow = exp(-textDistance(fragCoord) / (0.35 * radius)) * textNearOpacity(fragCoord) * 0.85;
+  float glow = exp(-max(textDistance(fragCoord), 0.0) / (0.35 * radius)) * textNearOpacity(fragCoord) * 0.85;
   vec4 tube = vec4(core * cover, cover) * light;
   vec4 halo = vec4(uTube.rgb * glow, glow) * uTube.a * light;
   fragColor = over(tube, over(halo, below(fragCoord)));

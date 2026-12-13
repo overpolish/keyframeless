@@ -75,7 +75,10 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    included, -1 between words, and how many words there are
 //   random(p), noise(p)              a hash and smooth value noise, 0 to 1, for effects
 //                                    that vary by word, place or time
-//   textDistance(p), textNearOpacity(p), accentDistance(p)
+//   textDistance(p)                  how far p is from the glyphs' edge, negative inside them
+//                                    and down to half an em in: a signed distance, smooth
+//                                    across the edge, whose slope faces out of the letter
+//   textNearOpacity(p), accentDistance(p)
 //   saidDistance(p), saidNearOpacity(p), previousDistance(p), previousNearOpacity(p)
 //                                    how far p is from those shapes (0 inside, far past 2
 //                                    ems), and the opacity of the nearest part
