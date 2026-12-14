@@ -169,7 +169,7 @@
 		<target object="103006" channel="./23" name=""/>
 		<target object="103006" channel="./24" name=""/>
 		<target object="103006" channel="./22" name="Word by Word"/>
-		<target object="103006" channel="./26" name="Said Word"/>
+		<target object="103006" channel="./26" name=""/>
 	</publishSettings>
 	<currentFrame>0 1 1 0</currentFrame>
 	<currentObject>103006</currentObject>

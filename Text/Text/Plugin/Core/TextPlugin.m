@@ -92,13 +92,10 @@ static TextTemplate *TextDefaultTemplate(void) {
                               defaultValue:initial.look.words.reveal
                             parameterFlags:kFxParameterFlag_DEFAULT] &&
          // A whole number in a custom parameter, so the host keyframes it
-         // natively beside the Said Word row and FCPXML can set it
+         // natively on the Said Word row's line and FCPXML can set it
          // (docs/host/parameters.md); at 0 with no keyframes the words are
          // paced evenly.
-         [creation addCustomParameterWithName:@"Said Word"
-                                  parameterID:TextParameterSaidWord
-                                 defaultValue:[TextSaidWordValue valueWithWord:0]
-                               parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH] &&
+         KFAddCustomUIParameter(creation, TextParameterSaidWord, [TextSaidWordValue valueWithWord:0]) &&
          KFAddHiddenString(creation, @"Text", TextParameterString, @"Text") &&
          KFAddHiddenString(creation, @"Font Name", TextParameterFontName, initial.fontName) &&
          KFAddHiddenString(creation, @"Look", TextParameterLook, initial.look.JSONString) &&

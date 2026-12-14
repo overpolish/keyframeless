@@ -12,6 +12,14 @@ BOOL KFAddCustomView(id<FxParameterCreationAPI_v5> api, UInt32 parameterID) {
                                          kFxParameterFlag_NOT_ANIMATABLE | kFxParameterFlag_DONT_SAVE];
 }
 
+BOOL KFAddCustomUIParameter(id<FxParameterCreationAPI_v5> api, UInt32 parameterID,
+                            NSObject<NSSecureCoding, NSCopying> *defaultValue) {
+  return [api addCustomParameterWithName:@""
+                             parameterID:parameterID
+                            defaultValue:defaultValue
+                          parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH];
+}
+
 BOOL KFAddHiddenString(id<FxParameterCreationAPI_v5> api, NSString *name, UInt32 parameterID,
                        NSString *defaultValue) {
   return [api addStringParameterWithName:name

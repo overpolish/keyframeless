@@ -14,6 +14,14 @@ NS_ASSUME_NONNULL_BEGIN
 // other parameters. Not saved, so it never reaches a document or FCPXML.
 BOOL KFAddCustomView(id<FxParameterCreationAPI_v5> api, UInt32 parameterID);
 
+// A keyframed custom parameter drawn by the plugin's own full-width view,
+// which the host keyframes natively, its keyframe controls on the view's own
+// line. It has no name: a named one gets a line of the host's own, with the
+// name and those controls, above the view (docs/host/inspector.md). The
+// value's class adopts FxCustomParameterInterpolation_v2.
+BOOL KFAddCustomUIParameter(id<FxParameterCreationAPI_v5> api, UInt32 parameterID,
+                            NSObject<NSSecureCoding, NSCopying> *defaultValue);
+
 // A string with no control of its own, saved with the document and edited
 // through a custom view. String parameters are the type FCPXML can set without
 // crashing the host (docs/host/parameters.md).
