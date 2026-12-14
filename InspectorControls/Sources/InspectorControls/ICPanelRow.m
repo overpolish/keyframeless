@@ -5,6 +5,7 @@
 
 #import "ICPanelRow.h"
 
+#import "ICInspectorButton.h"
 #import "InspectorTokens.h"
 
 static const CGFloat ICPanelButtonWidth = 30;
@@ -14,11 +15,7 @@ static const CGFloat ICPanelButtonWidth = 30;
 - (instancetype)initWithLabel:(NSString *)label symbolName:(NSString *)symbolName panelSize:(NSSize)size {
   if (!(self = [super initWithLabel:label])) return nil;
   NSImage *symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:label];
-  _button = [NSButton buttonWithImage:symbol ?: [NSImage new] target:self action:@selector(buttonPressed:)];
-  _button.bezelStyle = NSBezelStylePush;
-  _button.controlSize = NSControlSizeSmall;
-  [_button setButtonType:NSButtonTypePushOnPushOff];
-  _button.bezelColor = ICInspectorTokens.accentMatchingHost;
+  _button = ICMakeInspectorButton(symbol ?: [NSImage new], nil, self, @selector(buttonPressed:));
   [self addSubview:_button];
   _panel = [[ICFloatingPanel alloc] initWithSize:size];
   __weak ICPanelRow *weakSelf = self;
@@ -36,7 +33,8 @@ static const CGFloat ICPanelButtonWidth = 30;
 // row's chevron do.
 - (void)layOutControls {
   CGFloat end = MAX(self.controlX + ICPanelButtonWidth, ICInspectorValueEdge(NSWidth(self.bounds)));
-  _button.frame = NSMakeRect(end - ICPanelButtonWidth, (ICInspectorRowHeight - 22) / 2, ICPanelButtonWidth, 22);
+  _button.frame = NSMakeRect(end - ICPanelButtonWidth, (ICInspectorRowHeight - ICInspectorButtonHeight) / 2, ICPanelButtonWidth,
+                             ICInspectorButtonHeight);
 }
 
 - (void)buttonPressed:(id)__unused sender {

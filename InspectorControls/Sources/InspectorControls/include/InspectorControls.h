@@ -32,3 +32,4 @@
 #import "ICFloatingPanel.h"
 #import "ICPanelRow.h"
 #import "ICToggleRow.h"
+#import "ICInspectorButton.h"
