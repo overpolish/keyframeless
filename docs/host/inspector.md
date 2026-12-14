@@ -80,7 +80,11 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13), Escape did not reach the Style 
 
 A hidden parameter has no keyframe button in the inspector, so Text's Said Word row draws its own in the keyframe gutter (`ICKeyframeButton`, centred 26 pt before the row's trailing edge, where FCP's diamonds measured) and keyframes the parameter through `FxKeyframeAPI_v3`: `addKeyframe:toParameter:andChannel:` with a constant segment at the playhead, then the value set there; `removeKeyframeAtIndex:` for the one at the playhead; `removeAllKeyframesForParameter:` for Auto. Without keyframes, a value set at a time sets the whole clip's, as a host control does.
 
-From the SDK: `FxKeyframeAPI.h`. Reading keyframes on a hidden parameter is verified (parameters.md). Unverified: that FCP adds and removes keyframes on a hidden parameter this way, that a value set at a keyframe's time sets that keyframe, that each is one undo step, and that the diamond lines up with FCP's.
+Never call `FxKeyframeAPI_v3` from the inspector's refresh tick. Final Cut Pro answers keyframe calls on its main thread, and its main thread can be waiting synchronously on the plug-in's view: typing in an inspector field makes FCP ask the remote view for its focused element (`-[NSRemoteView accessibilityFocusedUIElement]`, waiting on an `NSRemoteViewSemaphore`). A keyframe call from the plug-in's main thread at that moment waits for FCP, FCP waits for the plug-in, and both hang for good. The Said Word row reads keyframes only inside its own edits, after a click, and fills its diamond from the keyframe times it read then. Ordinary parameter reads (`FxParameterRetrievalAPI_v6`) on the tick have never hung.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-14). Typing in the Text field froze FCP with the Said Word row asking `parameter:channel:hasKeyframe:atTime:` every 0.1 s; `sample` showed the plug-in's main thread in `-[FxRemoteKeyframeHandler parameter:channel:hasKeyframe:atTime:]` waiting for a synchronous XPC reply, and FCP's main thread in `-[NSRemoteView accessibilityFocusedUIElement]` waiting on the view service.
+
+From the SDK: `FxKeyframeAPI.h`. Reading keyframes on a hidden parameter is verified (parameters.md). Unverified: that keyframe calls inside a click's host action never meet such a wait, that FCP adds and removes keyframes on a hidden parameter this way, that a value set at a keyframe's time sets that keyframe, that each is one undo step, and that the diamond lines up with FCP's.
 
 ## Changing a slider's range
 

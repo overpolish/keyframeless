@@ -17,6 +17,8 @@
 @property(nonatomic) NSInteger rangeChanges;
 // Flags set through the parameter setting API, by parameter ID.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *flags;
+// How many times the keyframe API was asked about keyframes.
+@property(nonatomic) NSInteger keyframeQueries;
 // The playhead, one second in unless set.
 @property(nonatomic) CMTime time;
 // Keyframes by parameter ID: each a time in seconds and the number set

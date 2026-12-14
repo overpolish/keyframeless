@@ -15,7 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 // own keyframe button as the host shows none for a hidden parameter.
 //
 // On each refresh tick the pill of the word said at the playhead lights, or
-// Auto while the words are paced evenly, and the button fills on a keyframe.
+// Auto while the words are paced evenly, and the button fills on a keyframe
+// the row knows of: keyframes are read only while the row edits them, never
+// on the tick, as Final Cut Pro can hang reading them then.
 // Picking a word sets it at the playhead, for the whole clip until Said Word
 // is keyframed and at a keyframe there once it is, as a host control does;
 // Auto takes the keyframes away and paces the words again. The button adds a

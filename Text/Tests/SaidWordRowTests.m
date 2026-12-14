@@ -84,6 +84,17 @@ static void testKeyframesFollowThePlayhead(void) {
   assert(row.selectedIndex == 0);
 }
 
+// The refresh tick never asks the host about keyframes: Final Cut Pro
+// answers keyframe calls on its main thread, which may be waiting on the
+// inspector, and the two hung each other while typing.
+static void testRefreshesNeverAskForKeyframes(void) {
+  InspectorHost *host = [InspectorHost new];
+  TextSaidWordRow *row = Row(host);
+  host.keyframes[@(TextParameterWord)] = [@[ [@[ @0.5, @2 ] mutableCopy] ] mutableCopy];
+  for (int i = 0; i < 5; ++i) At(host, row, i * 0.5);
+  assert(host.keyframeQueries == 0 && row.selectedIndex == 2);
+}
+
 // The row dims while the clip ignores which word is said, and comes back with
 // Word by Word on, or with a template that marks the said word.
 static void testTheRowDimsWhenIgnored(void) {
@@ -108,6 +119,7 @@ int main(void) {
     testPicksSetTheWholeClipUntilKeyframed();
     testKeyframesFollowThePlayhead();
     testTheRowDimsWhenIgnored();
+    testRefreshesNeverAskForKeyframes();
   }
   puts("SaidWordRowTests: pills of the words, the said word lit, whole-clip picks, keyframes at the playhead, Auto and dimming passed");
   return 0;

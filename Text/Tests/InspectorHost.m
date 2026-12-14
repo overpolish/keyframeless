@@ -87,6 +87,7 @@
   return nil;
 }
 - (NSError *)keyframeCount:(NSUInteger *)count forParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channelIndex {
+  self.keyframeQueries++;
   *count = [self keysOf:parameterID].count;
   return nil;
 }
@@ -132,6 +133,7 @@
   return nil;
 }
 - (NSError *)parameter:(NSUInteger)parameterID channel:(NSUInteger)channelIndex hasKeyframe:(BOOL *)hasKeyframe atTime:(CMTime)time {
+  self.keyframeQueries++;
   *hasKeyframe = [self keyAt:time of:parameterID] != nil;
   return nil;
 }
