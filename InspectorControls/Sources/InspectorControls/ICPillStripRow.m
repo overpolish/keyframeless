@@ -65,6 +65,7 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6;
   if (_selectedIndex >= (NSInteger)_pills.count) _selectedIndex = -1;
   [self showSelection];
   [_scrollView reflectScrolledClipView:_scrollView.contentView];
+  self.needsLayout = YES;
 }
 
 - (void)setSelectedIndex:(NSInteger)selectedIndex {
@@ -96,14 +97,15 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6;
   return NSMakeSize(NSViewNoIntrinsicMetric, ICInspectorRowHeight);
 }
 
-// The label column of ICInspectorRow and the pills from the value column to
-// the value edge.
+// The label column of ICInspectorRow and the pills ending on the value edge,
+// running back to the value column, past which they scroll.
 - (void)layout {
   [super layout];
   CGFloat width = NSWidth(self.bounds);
-  CGFloat labelWidth = ICInspectorLabelColumnWidth(width, 120);
+  CGFloat labelWidth = ICInspectorLabelColumnWidth(width, 120), edge = ICInspectorValueEdge(width);
   _titleLabel.frame = NSMakeRect(ICInspectorLabelInset, ICInspectorLabelY, MAX(0, labelWidth - 27), ICInspectorTextHeight);
-  _scrollView.frame = NSMakeRect(labelWidth, 0, MAX(0, ICInspectorValueEdge(width) - labelWidth), ICInspectorRowHeight);
+  CGFloat shown = MIN(NSWidth(_strip.frame), MAX(0, edge - labelWidth));
+  _scrollView.frame = NSMakeRect(edge - shown, 0, shown, ICInspectorRowHeight);
   [_strip setFrameSize:NSMakeSize(NSWidth(_strip.frame), ICInspectorRowHeight)];
   [_scrollView reflectScrolledClipView:_scrollView.contentView];
 }

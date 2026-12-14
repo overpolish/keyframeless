@@ -48,7 +48,8 @@ static void testOnePillIsLit(void) {
 
 // Sized by constraints as an inspector sizes it, the strip runs from the
 // value column to the value edge, leaving the host's keyframe gutter free,
-// and lighting a pill out of sight scrolls it into view.
+// lighting a pill out of sight scrolls it into view, and pills that fit end
+// on the value edge.
 static void testTheStripScrollsToTheLitPill(void) {
   NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 100)
                                                  styleMask:NSWindowStyleMaskTitled
@@ -75,6 +76,12 @@ static void testTheStripScrollsToTheLitPill(void) {
   NSRect lit = [row.pills[29] convertRect:row.pills[29].bounds toView:row.scrollView];
   assert(NSMinX(clip.bounds) > 0 && NSMaxX(lit) <= NSWidth(row.scrollView.frame) + 0.5);
   assert(row.scrollView.edgeFades.start > 0);
+  // A few pills that fit end on the value edge, the strip as wide as they are.
+  row.titles = Words(2);
+  [window layoutIfNeeded];
+  NSRect last = [row.pills[1] convertRect:row.pills[1].bounds toView:row];
+  assert(fabs(NSMaxX(last) - ICInspectorValueEdge(400)) < 0.5 && NSMinX(row.scrollView.frame) > ICInspectorLabelColumnWidth(400, 120));
+  assert(row.scrollView.edgeFades.start == 0 && row.scrollView.edgeFades.end == 0);
   [window close];
 }
 
@@ -84,6 +91,6 @@ int main(void) {
     testOnePillIsLit();
     testTheStripScrollsToTheLitPill();
   }
-  puts("PillStripTests: one lit pill, quiet showing, picks, rebuilding, scrolling to the lit pill and a free keyframe gutter passed");
+  puts("PillStripTests: one lit pill, quiet showing, picks, rebuilding, scrolling to the lit pill, a free keyframe gutter and pills ending on the value edge passed");
   return 0;
 }

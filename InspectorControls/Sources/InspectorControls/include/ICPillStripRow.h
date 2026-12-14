@@ -11,9 +11,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// An inspector row choosing one of a list of words: pills in one line from
-// the value column to the value edge, scrolling sideways and fading at an end
-// with more beyond, the chosen one lit in the host's accent
+// An inspector row choosing one of a list of words: pills in one line ending
+// on the value edge, running back to the value column, past which they
+// scroll sideways, fading at an end with more beyond, the chosen one lit in the host's accent
 // (ICInspectorButton.h), leaving the host's keyframe gutter free for its own
 // controls, as for a keyframed custom parameter. The row shows and reports
 // choices; reading and writing them stays with the plugin.
