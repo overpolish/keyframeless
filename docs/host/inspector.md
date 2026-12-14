@@ -76,8 +76,14 @@ Keys go to whichever app has the keyboard. While Final Cut Pro has it, a plug-in
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13), Escape did not reach the Style panel while it refused the keyboard. From the archive: Mirage's editors and timeline passed Undo, Redo and play and pause on this way in FCP (`Legacy/KeyframelessKit/KeyframelessKit/Plugin/CustomViews/KKPlugin+InspectorCallbacks.m`). Unverified for Text: that after a click in the panel, Escape closes it, Command-Z and Shift-Command-Z undo and redo in FCP, Space plays and pauses, and FCP's other shortcuts work again after a click in the viewer; and that the panel keeps its place as the inspector scrolls and closes when another clip is selected.
 
+## Keyframing a hidden parameter
+
+A hidden parameter has no keyframe button in the inspector, so Text's Said Word row draws its own in the keyframe gutter (`ICKeyframeButton`, centred 26 pt before the row's trailing edge, where FCP's diamonds measured) and keyframes the parameter through `FxKeyframeAPI_v3`: `addKeyframe:toParameter:andChannel:` with a constant segment at the playhead, then the value set there; `removeKeyframeAtIndex:` for the one at the playhead; `removeAllKeyframesForParameter:` for Auto. Without keyframes, a value set at a time sets the whole clip's, as a host control does.
+
+From the SDK: `FxKeyframeAPI.h`. Reading keyframes on a hidden parameter is verified (parameters.md). Unverified: that FCP adds and removes keyframes on a hidden parameter this way, that a value set at a keyframe's time sets that keyframe, that each is one undo step, and that the diamond lines up with FCP's.
+
 ## Changing a slider's range
 
-`FxDynamicParameterAPI_v3` sets a parameter's minimum, maximum and slider range after registration (`setParameter:intMinimum:maximum:sliderMinimum:sliderMaximum:`). Text's Text row uses it to run Said Word's slider from 0 to one past the text's last word whenever the word count changes, from inside the inspector clock's refresh action, leaving the parameter's own limit at 10000 so no keyframed value is clamped (`Text/Text/Plugin/Inspector/TextTextRow.m`).
+`FxDynamicParameterAPI_v3` sets a parameter's minimum, maximum and slider range after registration (`setParameter:intMinimum:maximum:sliderMinimum:sliderMaximum:`). Text's Text row used it to run the Said Word slider from 0 to one past the text's last word whenever the word count changed, from inside the inspector clock's refresh action, leaving the parameter's own limit at 10000 so no keyframed value was clamped; Said Word is now hidden and edited through its own row.
 
 From the SDK: `FxDynamicParameterAPI.h`. Verified: FCP 13.0 on macOS 27.2.1 (2026-12-12); typing words in the Text field moved the end of Said Word's slider in the inspector.

@@ -77,7 +77,7 @@ Said Word is an integer slider, so the word between two keyframes depends on how
 
 ## Dimming a parameter from the inspector
 
-A parameter's flags change through `FxParameterSettingAPI_v5`'s `setParameterFlags:toParameter:`, and `kFxParameterFlag_DISABLED` dims the control. Text dims Said Word while the clip's look ignores it, from the Text row's inspector refresh, which runs inside a custom parameter action (`Text/Text/Plugin/Inspector/TextTextRow.m`).
+A parameter's flags change through `FxParameterSettingAPI_v5`'s `setParameterFlags:toParameter:`, and `kFxParameterFlag_DISABLED` dims the control. Text dimmed its Said Word slider this way while the clip's look ignored it, from the Text row's inspector refresh, which runs inside a custom parameter action; Said Word is now hidden and its own row dims itself.
 
-From the SDK: `FxParameterAPI.h` documents the call and the flag, without saying whether a host accepts it from a custom view's refresh or whether it records an undo step. Unverified: that FCP dims Said Word as Word by Word or the template changes, and that doing so adds nothing to Edit > Undo.
+From the SDK: `FxParameterAPI.h` documents the call and the flag, without saying whether a host accepts it from a custom view's refresh or whether it records an undo step. Unverified: that FCP dims a control this way as the clip changes, and that doing so adds nothing to Edit > Undo.
 

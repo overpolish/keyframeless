@@ -8,7 +8,7 @@
 // they are added, not by ID.
 //
 // The inspector shows the Template row, the Text row, the Font row, the
-// Style row, the Animate row, Word by Word and Said Word; everything else is hidden and set by a template, the
+// Style row, the Animate row, Word by Word and the Said Word row; everything else is hidden and set by a template, the
 // Creator or the Text row. Text itself is a hidden string holding the text
 // with its accent markup (TextMarkup.h), which the Text row edits.
 // Numbers stay parameters rather than joining the look, so they keyframe
@@ -25,7 +25,8 @@
 // - Word (Said Word in the inspector) is keyframed, by FCPXML or by hand, with
 //   when each word is said, counting the words: below 1 before the first,
 //   each word's number from 1 as it starts, one past the last once the marks
-//   clear (Core/TextState.m). It is disabled while the clip's look ignores it.
+//   clear (Core/TextState.m). The Said Word row edits and keyframes it, and
+//   dims while the clip's look ignores it.
 // - Animate In and Animate Out are whether the look's motion plays as the
 //   clip starts and ends, edited through the Animate row.
 // - Word by Word makes each word come on as it is said, playing the look's
@@ -59,12 +60,12 @@ enum {
   TextParameterWordByWord = 22,
   TextParameterStyleRow = 23,
   TextParameterAnimateRow = 24,
+  TextParameterSaidWordRow = 25,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
 
-// Said Word's limit stays high so no keyframed count is ever clamped; its
-// slider reaches one past the clip's last word, set as the text changes.
+// Said Word's limit stays high so no keyframed count is ever clamped.
 static const int TextSaidWordMaximum = 10000;
 
 // Parameter ranges, shared by registration and the on-screen control's drags.

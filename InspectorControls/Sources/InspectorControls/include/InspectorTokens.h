@@ -53,6 +53,9 @@ static inline ICInspectorValueLayout ICInspectorLayoutValue(CGFloat leading, CGF
 // ends here, short of its keyframe gutter by the suffix column, its gap and the
 // field's text inset. A row's last visible mark, a button's edge or a pop-up's
 // chevron, ends on it too.
+// How far before a row's trailing edge the host centres its keyframe button.
+static const CGFloat ICInspectorKeyframeCentreInset = 26;
+
 static inline CGFloat ICInspectorValueEdge(CGFloat width) {
   return width - ICInspectorHostGutter - ICInspectorSuffixWidth - ICInspectorValueSuffixGap - ICInspectorFieldTextInset;
 }

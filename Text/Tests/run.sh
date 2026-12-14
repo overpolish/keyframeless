@@ -39,6 +39,7 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICFadingScrollView.m $inspector/ICSearchField.m $inspector/ICCard.m $inspector/ICCardGrid.m
   $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICPopUpRow.m
   $inspector/ICFloatingPanel.m $inspector/ICPanelRow.m $inspector/ICToggleRow.m $inspector/ICInspectorButton.m
+  $inspector/ICKeyframeButton.m $inspector/ICPillStripRow.m
   $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
 text_rows="$sources/Inspector/TextFontRow.m"
 look_sources="$sources/Look/TextLook.m $sources/Look/TextLayer.m $sources/Look/TextLookJSON.m $sources/Look/TextMotion.m $sources/Look/TextMotionJSON.m $sources/Look/TextLayerMotion.m
@@ -80,7 +81,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextAnimateRow.m" \
+    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
   # shellcheck disable=SC2086
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks ${KF_TEST_WRAP:-} "$test_tmp/ParameterExport" "$1"
@@ -145,4 +146,11 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fs
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
   "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Inspector/TextAnimateRow.m" \
   "$host"/*.m $inspector_sources -o "$test_tmp/AnimateRowTests"
+# shellcheck disable=SC2086
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
+  $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+  -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
+  "$plugin/Tests/SaidWordRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Inspector/TextSaidWordRow.m" \
+  $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/SaidWordRowTests"
+KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/SaidWordRowTests"
 "$test_tmp/AnimateRowTests"

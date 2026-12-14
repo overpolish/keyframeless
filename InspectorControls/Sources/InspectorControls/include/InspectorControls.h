@@ -33,3 +33,5 @@
 #import "ICPanelRow.h"
 #import "ICToggleRow.h"
 #import "ICInspectorButton.h"
+#import "ICKeyframeButton.h"
+#import "ICPillStripRow.h"

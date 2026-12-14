@@ -42,6 +42,12 @@ static NSArray<NSValue *> *TextWordsReached(NSString *text, NSArray<NSValue *> *
   return TextWordsOf(self.plainText).count;
 }
 
+- (NSArray<NSString *> *)words {
+  NSMutableArray<NSString *> *words = [NSMutableArray array];
+  for (NSValue *word in TextWordsOf(self.plainText)) [words addObject:[self.plainText substringWithRange:word.rangeValue]];
+  return words;
+}
+
 // Read in one pass as characters and markers, so escapes never need looking
 // back for: unescaped asterisks pair up in order, and one left over is
 // literal.

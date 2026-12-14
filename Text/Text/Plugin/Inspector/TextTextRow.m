@@ -19,10 +19,6 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   ICTextArea *_area;
   TextMarkup *_markup;
   TextLook *_look;
-  // The word count Said Word's slider was last fitted to.
-  NSUInteger _fittedWords;
-  // Whether Said Word was last set enabled, once it has been set at all.
-  BOOL _saidWordShown, _saidWordEnabled;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -33,7 +29,6 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   _clock = clock;
   _markup = [TextMarkup markupWithString:@""];
   _look = [TextLook plain];
-  _fittedWords = NSNotFound;
   self.autoresizingMask = NSViewWidthSizable;
   NSTextField *label = [NSTextField labelWithString:@"Text"];
   label.font = ICInspectorTokens.labelFont;
@@ -77,49 +72,18 @@ static const CGFloat TextRowVisibleLines = 3, TextRowVerticalInset = 3;
   }
 }
 
-- (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
+- (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)__unused action {
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   NSString *text = nil, *look = nil;
   if (![get getStringParameterValue:&text fromParameter:TextParameterString]) return;
   [get getStringParameterValue:&look fromParameter:TextParameterLook];
-  [self fitSaidWordTo:[TextMarkup markupWithString:text ?: @""].wordCount];
   TextLook *read = [TextLook lookWithJSONString:look];
-  BOOL wordByWord = read.words.reveal;
-  [get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:action.currentTime];
-  [self enableSaidWord:[read lookRevealingWords:wordByWord].followsSpeech];
   BOOL changed = ![text ?: @"" isEqualToString:_markup.string] || (read.accent != nil) != (_look.accent != nil) ||
                  read.accent.coloured != _look.accent.coloured;
   _look = read;
   if (_area.editing || !changed) return;
   _markup = [TextMarkup markupWithString:text ?: @""];
   [self show];
-}
-
-// Said Word's slider runs from 0 to one past the last word, which clears the
-// marks. The row sees every change to the text while the inspector shows it,
-// typed, undone, applied from the Creator or imported, and the slider only
-// matters then. Only the slider's range changes: the parameter's own limit
-// stays high so no keyframed value is clamped when words are taken out.
-- (void)fitSaidWordTo:(NSUInteger)words {
-  if (words == _fittedWords) return;
-  id<FxDynamicParameterAPI_v3> dynamic = [_apiManager apiForProtocol:@protocol(FxDynamicParameterAPI_v3)];
-  if (dynamic && ![dynamic setParameter:TextParameterWord
-                             intMinimum:0
-                                maximum:TextSaidWordMaximum
-                          sliderMinimum:0
-                          sliderMaximum:(int)words + 1])
-    _fittedWords = words;
-}
-
-// Said Word is dimmed while the clip's look ignores which word is said: Word
-// by Word off and nothing in the template marking the said word.
-- (void)enableSaidWord:(BOOL)follows {
-  if (_saidWordShown && _saidWordEnabled == follows) return;
-  id<FxParameterSettingAPI_v5> set = [_apiManager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-  if (![set setParameterFlags:follows ? kFxParameterFlag_DEFAULT : kFxParameterFlag_DISABLED toParameter:TextParameterWord])
-    return;
-  _saidWordShown = YES;
-  _saidWordEnabled = follows;
 }
 
 - (NSView *)inspectorRefreshView {

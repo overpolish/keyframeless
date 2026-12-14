@@ -28,8 +28,20 @@ ICEdgeFades ICEdgeFadesAt(CGFloat position, CGFloat maximum, CGFloat length) {
   return self;
 }
 
+- (void)setHorizontal:(BOOL)horizontal {
+  _horizontal = horizontal;
+  self.hasVerticalScroller = !horizontal;
+  self.hasHorizontalScroller = NO;
+  self.verticalScrollElasticity = horizontal ? NSScrollElasticityNone : NSScrollElasticityAutomatic;
+  [self updateMask];
+}
+
 - (ICEdgeFades)edgeFades {
   NSClipView *clip = self.contentView;
+  if (self.horizontal) {
+    CGFloat maximum = NSWidth(self.documentView.frame) - NSWidth(clip.bounds);
+    return ICEdgeFadesAt(NSMinX(clip.bounds), maximum, ICScrollFadeLength);
+  }
   CGFloat visible = NSHeight(clip.bounds), content = NSHeight(self.documentView.frame);
   CGFloat maximum = content - visible;
   // A flipped document scrolls down from 0; an unflipped one from the top of
@@ -54,7 +66,7 @@ ICEdgeFades ICEdgeFadesAt(CGFloat position, CGFloat maximum, CGFloat length) {
   CALayer *layer = clip.layer;
   if (!layer) return;
   ICEdgeFades fades = self.edgeFades;
-  CGFloat height = NSHeight(clip.bounds);
+  CGFloat height = self.horizontal ? NSWidth(clip.bounds) : NSHeight(clip.bounds);
   if ((fades.start <= 0 && fades.end <= 0) || height <= 0) {
     layer.mask = nil;
     return;
@@ -69,10 +81,11 @@ ICEdgeFades ICEdgeFadesAt(CGFloat position, CGFloat maximum, CGFloat length) {
   // A clip view's layer moves its bounds origin as it scrolls, so the mask
   // follows the layer's bounds rather than sitting at its zero.
   _mask.frame = layer.bounds;
-  // The gradient runs top to bottom in the clip view's own orientation.
+  // The gradient runs top to bottom in the clip view's own orientation, or
+  // left to right.
   BOOL topFirst = layer.geometryFlipped || clip.isFlipped;
-  _mask.startPoint = CGPointMake(0.5, topFirst ? 0 : 1);
-  _mask.endPoint = CGPointMake(0.5, topFirst ? 1 : 0);
+  _mask.startPoint = self.horizontal ? CGPointMake(0, 0.5) : CGPointMake(0.5, topFirst ? 0 : 1);
+  _mask.endPoint = self.horizontal ? CGPointMake(1, 0.5) : CGPointMake(0.5, topFirst ? 1 : 0);
   _mask.locations = @[ @0, @(fades.start / height), @(1 - fades.end / height), @1 ];
   layer.mask = _mask;
   [CATransaction commit];
