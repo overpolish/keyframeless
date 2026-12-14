@@ -44,7 +44,9 @@ Text's alignment and anchor are hidden whole numbers (`kFxParameterFlag_HIDDEN` 
 
 A segmented control in "select any" mode, used as a row of independent switches, draws badly in Final Cut Pro's inspector: two selected segments are divided by a line in the system accent (blue), not the host's, and its bezel reaches about 4 pt past the right edge of a push button whose frame ends on the same line, though AppKit reports no alignment insets for either. Text's Animate row uses push-on-push-off push buttons instead, made like the Style row's (`ICMakeInspectorButton`), so the two line up.
 
-Verified: FCP 13.0 on macOS 27.2.1 (2026-12-14), Text's Animate row as a separated segmented control beside the Style row's push button, measured by the maintainer. Unverified: that the push-button switches line up with the Style button.
+A push button's `bezelColor` tints it whatever its state, so a push-on-push-off switch given the host's accent looks on while off. `ICInspectorButton` sets the colour only while the button is on, after a click as well as when the plug-in sets the state.
+
+Verified: FCP 13.0 on macOS 27.2.1 (2026-12-14), Text's Animate row as a separated segmented control beside the Style row's push button, measured by the maintainer; and as push buttons with the accent always set, which wrote their parameters and stayed lit when off. Logged clicks in the middle of each switch reached that switch, so hit testing matches what is drawn. Unverified: that the switches now darken when off and line up with the Style button.
 
 ## The host's accent
 

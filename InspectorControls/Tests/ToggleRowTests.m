@@ -33,10 +33,13 @@ static void testSwitchesFlipOneAtATime(void) {
   assert([row.buttons[0].bezelColor isEqual:ICInspectorTokens.accentMatchingHost]);
   [row.buttons[1] performClick:nil];
   assert(flips == 1 && lastIndex == 1 && lastOn == 0 && [row isOnAtIndex:0] && ![row isOnAtIndex:1]);
+  // Lit in the host's accent only while on, after a click or the host's word.
+  assert(!row.buttons[1].bezelColor && [row.buttons[0].bezelColor isEqual:ICInspectorTokens.accentMatchingHost]);
   [row.buttons[1] performClick:nil];
   assert(flips == 2 && lastIndex == 1 && lastOn == 1);
+  assert([row.buttons[1].bezelColor isEqual:ICInspectorTokens.accentMatchingHost]);
   [row setOn:NO atIndex:0];
-  assert(flips == 2 && ![row isOnAtIndex:0] && ![row isOnAtIndex:2]);
+  assert(flips == 2 && ![row isOnAtIndex:0] && ![row isOnAtIndex:2] && !row.buttons[0].bezelColor);
   row.enabled = NO;
   assert(!row.buttons[0].enabled && [row.titleLabel.textColor isEqual:ICInspectorTokens.disabledTextColor]);
 }
