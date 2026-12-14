@@ -5,8 +5,9 @@
 #import "InspectorTokens.h"
 
 @implementation ICInspectorTokens
-+ (NSFont *)labelFont { return [NSFont systemFontOfSize:11 weight:NSFontWeightLight]; }
-+ (NSFont *)selectedLabelFont { return [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold]; }
++ (NSFont *)labelFont { return [NSFont systemFontOfSize:12 weight:NSFontWeightLight]; }
++ (NSFont *)selectedLabelFont { return [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold]; }
++ (NSFont *)captionFont { return [NSFont systemFontOfSize:11 weight:NSFontWeightLight]; }
 + (NSFont *)decorationFont { return [NSFont systemFontOfSize:11 weight:NSFontWeightLight]; }
 + (NSFont *)valueFont { return [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular]; }
 + (NSColor *)labelColor { return [NSColor colorWithWhite:0.701 alpha:1]; }

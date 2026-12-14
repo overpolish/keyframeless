@@ -139,3 +139,10 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fs
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources \
   -o "$test_tmp/TextRowTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"
+# shellcheck disable=SC2086
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
+  $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+  -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
+  "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Inspector/TextAnimateRow.m" \
+  "$host"/*.m $inspector_sources -o "$test_tmp/AnimateRowTests"
+"$test_tmp/AnimateRowTests"

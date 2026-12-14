@@ -72,8 +72,11 @@ static inline NSRect ICInspectorGutterIconFrame(NSTextField *label) {
 }
 
 @interface ICInspectorTokens : NSObject
+// A row's label, 12 pt as Final Cut Pro's own inspector labels are.
 @property(class, nonatomic, readonly) NSFont *labelFont;
 @property(class, nonatomic, readonly) NSFont *selectedLabelFont;
+// Smaller text under a choice, as a card's name or an empty grid's note.
+@property(class, nonatomic, readonly) NSFont *captionFont;
 @property(class, nonatomic, readonly) NSFont *decorationFont;
 @property(class, nonatomic, readonly) NSFont *valueFont;
 @property(class, nonatomic, readonly) NSColor *labelColor;

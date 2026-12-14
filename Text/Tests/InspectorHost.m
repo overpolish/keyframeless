@@ -63,6 +63,9 @@
   *value = [stored boolValue];
   return YES;
 }
+- (BOOL)setBoolValue:(BOOL)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
+  return [self write:@(value) to:parameterID];
+}
 - (BOOL)setParameterFlags:(FxParameterFlags)flags toParameter:(UInt32)parameterID {
   self.flags[@(parameterID)] = @(flags);
   return YES;

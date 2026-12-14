@@ -20,7 +20,7 @@
   NSImageView *icon = [NSImageView imageViewWithImage:symbol ?: [NSImage new]];
   icon.contentTintColor = ICInspectorTokens.labelColor;
   _label = [NSTextField labelWithString:@""];
-  _label.font = ICInspectorTokens.labelFont;
+  _label.font = ICInspectorTokens.captionFont;
   _label.textColor = ICInspectorTokens.labelColor;
   _label.alignment = NSTextAlignmentCenter;
   _label.lineBreakMode = NSLineBreakByTruncatingMiddle;

@@ -24,7 +24,7 @@ static const CGFloat ICCardBadgeDiameter = 18, ICCardBadgeInset = 5, ICCardBadge
   if (!(self = [super initWithFrame:frame])) return nil;
   _title = [title copy];
   NSTextField *label = [NSTextField labelWithString:title];
-  label.font = ICInspectorTokens.labelFont;
+  label.font = ICInspectorTokens.captionFont;
   label.textColor = ICInspectorTokens.labelColor;
   label.alignment = NSTextAlignmentCenter;
   label.lineBreakMode = NSLineBreakByTruncatingTail;
