@@ -31,3 +31,4 @@
 #import "ICTextArea.h"
 #import "ICFloatingPanel.h"
 #import "ICPanelRow.h"
+#import "ICToggleRow.h"

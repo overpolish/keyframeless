@@ -19,6 +19,7 @@
 #import "TextState.h"
 #import "TextTemplate.h"
 #import "TextTemplateRow.h"
+#import "TextAnimateRow.h"
 #import "TextStyleRow.h"
 #import "TextTextRow.h"
 
@@ -62,7 +63,7 @@ static TextTemplate *TextDefaultTemplate(void) {
 }
 
 // Everything but the Template row, Text, the Font row, the Style row, the
-// motion switches and Said Word is hidden: a template or the Creator sets it
+// Animate row, Word by Word and Said Word is hidden: a template or the Creator sets it
 // (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
@@ -76,15 +77,15 @@ static TextTemplate *TextDefaultTemplate(void) {
   // The Keyframeless mark heads the inspector.
   return KFAddCustomView(creation, TextParameterHeader) && KFAddCustomView(creation, TextParameterTemplateRow) &&
          KFAddCustomView(creation, TextParameterTextRow) && KFAddCustomView(creation, TextParameterFontRow) &&
-         KFAddCustomView(creation, TextParameterStyleRow) &&
+         KFAddCustomView(creation, TextParameterStyleRow) && KFAddCustomView(creation, TextParameterAnimateRow) &&
          [creation addToggleButtonWithName:@"Animate In"
                                parameterID:TextParameterAnimateIn
                               defaultValue:YES
-                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+                            parameterFlags:hidden] &&
          [creation addToggleButtonWithName:@"Animate Out"
                                parameterID:TextParameterAnimateOut
                               defaultValue:YES
-                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+                            parameterFlags:hidden] &&
          [creation addToggleButtonWithName:@"Word by Word"
                                parameterID:TextParameterWordByWord
                               defaultValue:initial.look.words.reveal
@@ -168,7 +169,8 @@ static TextTemplate *TextDefaultTemplate(void) {
     return [[ICInspectorHeader alloc] initWithLogo:path ? [[NSImage alloc] initWithContentsOfFile:path] : nil];
   }
   if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow &&
-      parameterID != TextParameterTextRow && parameterID != TextParameterStyleRow)
+      parameterID != TextParameterTextRow && parameterID != TextParameterStyleRow &&
+      parameterID != TextParameterAnimateRow)
     return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterTemplateRow) {
@@ -185,6 +187,8 @@ static TextTemplate *TextDefaultTemplate(void) {
     return [[TextTextRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   if (parameterID == TextParameterStyleRow)
     return [[TextStyleRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
+  if (parameterID == TextParameterAnimateRow)
+    return [[TextAnimateRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
@@ -193,7 +197,7 @@ static TextTemplate *TextDefaultTemplate(void) {
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
   BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
              parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow ||
-             parameterID == TextParameterStyleRow;
+             parameterID == TextParameterStyleRow || parameterID == TextParameterAnimateRow;
   return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
 }
 

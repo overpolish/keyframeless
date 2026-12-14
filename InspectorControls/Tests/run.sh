@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICPanelRow; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICPanelRow ICToggleRow; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -113,3 +113,12 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -framework AppKit -framework Foundation -framework CoreGraphics \
   -o "$test_tmp/FloatingPanelTests"
 "$test_tmp/FloatingPanelTests"
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
+  -fsanitize=address,undefined \
+  -I "$root/InspectorControls/Sources/InspectorControls/include" \
+  "$root/InspectorControls/Tests/ToggleRowTests.m" "$test_tmp/ICToggleRow.o" "$test_tmp/ICInspectorRow.o" \
+  "$test_tmp/InspectorTokens.o" "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueFieldEditor.o" \
+  "$test_tmp/ICValueTextField+Scrub.o" "$test_tmp/ICValueFieldNavigation.o" "$test_tmp/ICContextMenu.o" \
+  -framework AppKit -framework Foundation -framework CoreGraphics \
+  -o "$test_tmp/ToggleRowTests"
+"$test_tmp/ToggleRowTests"

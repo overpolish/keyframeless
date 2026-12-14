@@ -8,7 +8,7 @@
 // they are added, not by ID.
 //
 // The inspector shows the Template row, the Text row, the Font row, the
-// Style row, the motion switches and Said Word; everything else is hidden and set by a template, the
+// Style row, the Animate row, Word by Word and Said Word; everything else is hidden and set by a template, the
 // Creator or the Text row. Text itself is a hidden string holding the text
 // with its accent markup (TextMarkup.h), which the Text row edits.
 // Numbers stay parameters rather than joining the look, so they keyframe
@@ -26,6 +26,8 @@
 //   when each word is said, counting the words: below 1 before the first,
 //   each word's number from 1 as it starts, one past the last once the marks
 //   clear (Core/TextState.m). It is disabled while the clip's look ignores it.
+// - Animate In and Animate Out are whether the look's motion plays as the
+//   clip starts and ends, edited through the Animate row.
 // - Word by Word makes each word come on as it is said, playing the look's
 //   entrance word by word; off, the text comes on whole. A template sets it,
 //   and it takes the place of the look's own choice (TextLook's
@@ -56,6 +58,7 @@ enum {
   TextParameterWord = 21,
   TextParameterWordByWord = 22,
   TextParameterStyleRow = 23,
+  TextParameterAnimateRow = 24,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
