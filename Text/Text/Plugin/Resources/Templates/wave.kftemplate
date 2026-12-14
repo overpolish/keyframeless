@@ -1,0 +1,97 @@
+{
+  "formatVersion": 1,
+  "id": "wave",
+  "number": 29,
+  "name": "Wave",
+  "summary": "Bold words rising in, then a slow swell running along the letters while they hold.",
+  "style": {
+    "font": "Inter-Regular_ExtraBold",
+    "textColor": "#ffd60a",
+    "allCaps": true,
+    "layers": [
+      {
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.05
+        }
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [
+          {
+            "property": "offsetY",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0.4
+              },
+              {
+                "atMs": 220,
+                "value": 0,
+                "easing": "ease-out"
+              }
+            ]
+          },
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 0
+              },
+              {
+                "atMs": 120,
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "hold": {
+        "whole": [],
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "offsetY",
+                "wave": {
+                  "shape": "sine",
+                  "amplitude": 0.08,
+                  "periodMs": 1400
+                }
+              }
+            ]
+          ],
+          "spreadMs": 700,
+          "order": "forward"
+        }
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": []
+      }
+    },
+    "motionBlur": "smear"
+  }
+}

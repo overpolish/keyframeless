@@ -1,0 +1,171 @@
+{
+  "formatVersion": 1,
+  "id": "radial",
+  "number": 26,
+  "name": "Radial",
+  "summary": "Capitals flying in letter by letter from the left, the top, the right and the bottom in turn.",
+  "style": {
+    "font": "Montserrat-Black",
+    "textColor": "#ff5ab4",
+    "allCaps": true,
+    "layers": [
+      {
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.05
+        }
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "offsetX",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": -0.6
+                  },
+                  {
+                    "atMs": 280,
+                    "value": 0,
+                    "easing": "ease-out"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 100,
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "property": "offsetY",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": -0.6
+                  },
+                  {
+                    "atMs": 280,
+                    "value": 0,
+                    "easing": "ease-out"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 100,
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "property": "offsetX",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0.6
+                  },
+                  {
+                    "atMs": 280,
+                    "value": 0,
+                    "easing": "ease-out"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 100,
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "property": "offsetY",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0.6
+                  },
+                  {
+                    "atMs": 280,
+                    "value": 0,
+                    "easing": "ease-out"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 100,
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          ],
+          "spreadMs": 400,
+          "order": "forward"
+        }
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": []
+      }
+    },
+    "motionBlur": "smear"
+  }
+}

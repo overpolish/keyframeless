@@ -150,7 +150,8 @@ static void testBundledTemplates(void) {
   NSArray *identifiers =
       @[ @"box", @"shadow", @"rise", @"clean", @"offset", @"pop", @"editorial", @"supersize", @"stack", @"staircase",
          @"highlight", @"karaoke", @"glow", @"underline", @"punch", @"stagger", @"flip", @"label",
-         @"glitch", @"extrude", @"gradient", @"neon", @"handwriting", @"pen", @"liquid-glass" ];
+         @"glitch", @"extrude", @"gradient", @"neon", @"handwriting", @"pen", @"liquid-glass", @"radial", @"cascade",
+         @"typewriter", @"wave", @"spell" ];
   assert(bundled.count == identifiers.count);
   for (NSUInteger i = 0; i < bundled.count; ++i) {
     assert([bundled[i].identifier isEqualToString:identifiers[i]] && bundled[i].number == (NSInteger)i + 1);

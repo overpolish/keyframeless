@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "id": "cascade",
+  "number": 27,
+  "name": "Cascade",
+  "summary": "Letters tumbling into place one after another and falling away in turn at the end.",
+  "style": {
+    "font": "DMSans-9ptRegular_Bold",
+    "textColor": "#ffffff",
+    "layers": [
+      {
+        "shader": "shadow"
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "offsetY",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": -0.6
+                  },
+                  {
+                    "atMs": 320,
+                    "value": 0,
+                    "easing": "back-out",
+                    "overshoot": 1.5
+                  }
+                ]
+              },
+              {
+                "property": "rotate",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": -12
+                  },
+                  {
+                    "atMs": 320,
+                    "value": 0,
+                    "easing": "ease-out"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 120,
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          ],
+          "spreadMs": 500,
+          "order": "forward"
+        }
+      },
+      "out": {
+        "whole": [],
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "offsetY",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 250,
+                    "value": 0.6,
+                    "easing": "ease-in"
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 1
+                  },
+                  {
+                    "atMs": 250,
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          ],
+          "spreadMs": 300,
+          "order": "forward"
+        }
+      }
+    },
+    "motionBlur": "smear"
+  }
+}

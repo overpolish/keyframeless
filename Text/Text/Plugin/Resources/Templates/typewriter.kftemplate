@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "id": "typewriter",
+  "number": 28,
+  "name": "Typewriter",
+  "summary": "Type appearing a letter at a time on a dark band, as if typed.",
+  "style": {
+    "font": "InstrumentSerif-Regular",
+    "textColor": "#f5ecd7",
+    "layers": [
+      {
+        "shader": "background",
+        "values": {
+          "uColor": "#141414e6"
+        }
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 1,
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          ],
+          "spreadMs": 1200,
+          "order": "forward"
+        }
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 200,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": []
+      }
+    },
+    "motionBlur": "smear"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "id": "spell",
+  "number": 30,
+  "name": "Spell",
+  "summary": "Each word spelling itself out, its letters popping in as it is said.",
+  "style": {
+    "font": "Anton-Regular",
+    "textColor": "#ffffff",
+    "allCaps": true,
+    "layers": [
+      {
+        "shader": "outline",
+        "values": {
+          "uColor": "#000000",
+          "uWidth": 0.05
+        }
+      },
+      {
+        "shader": "face"
+      }
+    ],
+    "words": {
+      "reveal": true
+    },
+    "motion": {
+      "in": {
+        "whole": [],
+        "word": []
+      },
+      "words": {
+        "word": [],
+        "character": {
+          "cycle": [
+            [
+              {
+                "property": "scale",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0.3
+                  },
+                  {
+                    "atMs": 260,
+                    "value": 1,
+                    "easing": "back-out",
+                    "overshoot": 2
+                  }
+                ]
+              },
+              {
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "atMs": 0,
+                    "value": 0
+                  },
+                  {
+                    "atMs": 60,
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          ],
+          "spreadMs": 200,
+          "order": "forward"
+        }
+      },
+      "out": {
+        "whole": [
+          {
+            "property": "opacity",
+            "keyframes": [
+              {
+                "atMs": 0,
+                "value": 1
+              },
+              {
+                "atMs": 150,
+                "value": 0
+              }
+            ]
+          }
+        ],
+        "word": []
+      }
+    },
+    "motionBlur": "smear"
+  }
+}
