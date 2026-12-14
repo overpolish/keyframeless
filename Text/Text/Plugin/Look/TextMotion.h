@@ -12,11 +12,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 // How text comes on, holds and goes off, as data: tracks over the properties
 // of a pose, for the whole text and for each word. The in phase runs from the
-// clip's start, on the whole text and on every word at once, or, where words
-// come on as they are said, on each word as it is said; the out phase is
-// timed to finish at the clip's end. Their tracks are keyframes. The hold
-// phase keeps the text moving in between with waves, which ease in once the
-// in phase is over and out before the out phase starts.
+// clip's start, on the whole text and on every word at once; the out phase is
+// timed to finish at the clip's end. Where words come on as they are said,
+// each plays the Word by Word phase instead of the in phase as it is said,
+// or the in phase where a look has no Word by Word motion (TextLook.h). These
+// tracks are keyframes. The hold phase keeps the text moving in between with
+// waves, which ease in once the in phase is over and out before the out
+// phase starts.
 // Times are in seconds; offsets are in ems of the type, positive across and
 // down; rotation is in degrees, clockwise. `rotateX` and `rotateY` turn a
 // piece about its horizontal and vertical axes as a card flips, its top or
@@ -143,10 +145,15 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 @end
 
 @interface TextMotion : NSObject
-- (instancetype)initWithIn:(TextMotionPhase *)in hold:(TextMotionPhase *)hold out:(TextMotionPhase *)out;
+- (instancetype)initWithIn:(TextMotionPhase *)in
+                     words:(TextMotionPhase *)words
+                      hold:(TextMotionPhase *)hold
+                       out:(TextMotionPhase *)out;
 // No movement at all.
 + (instancetype)still;
 @property(nonatomic, readonly) TextMotionPhase *in;
+// Word tracks only: each word's own as it is said.
+@property(nonatomic, readonly) TextMotionPhase *words;
 // Wave tracks only.
 @property(nonatomic, readonly) TextMotionPhase *hold;
 @property(nonatomic, readonly) TextMotionPhase *out;
@@ -162,6 +169,9 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 // once, and with no word tracks it goes off at once.
 - (TextPose)wordInPoseAt:(double)since;
 - (TextPose)wordOutPoseAt:(double)since;
+// A word's Word by Word phase `since` seconds after it is said: hidden until
+// then, whatever its tracks.
+- (TextPose)wordByWordPoseAt:(double)since;
 // The hold phase's pose `elapsed` seconds into the clip at `weight`
 // (TextHoldWeight), for the whole text and for word `word`: waves of opacity
 // and scale swing about 1 and multiply, those of offsets and turns add.

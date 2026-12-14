@@ -136,11 +136,10 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
 // The motion's presets as the panel names them, to rebuild the panel only
 // when they change.
 static NSArray<NSString *> *TextPresetNames(TextCreatorModel *model) {
-  return @[
-    TextMotionPresetName(model.inPhase, TextMotionPhaseIn) ?: @"Custom",
-    TextMotionPresetName(model.holdPhase, TextMotionPhaseHold) ?: @"Custom",
-    TextMotionPresetName(model.outPhase, TextMotionPhaseOut) ?: @"Custom"
-  ];
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (TextMotionPhaseKind kind = TextMotionPhaseIn; kind <= TextMotionPhaseWords; ++kind)
+    [names addObject:TextMotionPresetName(TextCreatorPhase(model, kind), kind) ?: @"Custom"];
+  return names;
 }
 
 - (void)motionChanged:(NSString *)text {

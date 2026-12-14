@@ -214,9 +214,13 @@ static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time,
 @end
 
 @implementation TextMotion
-- (instancetype)initWithIn:(TextMotionPhase *)in hold:(TextMotionPhase *)hold out:(TextMotionPhase *)out {
+- (instancetype)initWithIn:(TextMotionPhase *)in
+                     words:(TextMotionPhase *)words
+                      hold:(TextMotionPhase *)hold
+                       out:(TextMotionPhase *)out {
   if ((self = [super init])) {
     _in = in;
+    _words = words;
     _hold = hold;
     _out = out;
   }
@@ -225,7 +229,7 @@ static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time,
 
 + (instancetype)still {
   TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[]];
-  return [[self alloc] initWithIn:none hold:none out:none];
+  return [[self alloc] initWithIn:none words:none hold:none out:none];
 }
 
 - (TextPose)wholeHoldPoseAt:(double)elapsed weight:(CGFloat)weight {
@@ -250,6 +254,12 @@ static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time,
   if (self.in.word.count) return TextPoseOfTracks(self.in.word, since);
   if (self.in.whole.count) return TextPoseOfTracks(self.in.whole, since);
   TextPose pose = TextPoseRest;
+  if (since < 0) pose.opacity = 0;
+  return pose;
+}
+
+- (TextPose)wordByWordPoseAt:(double)since {
+  TextPose pose = TextPoseOfTracks(self.words.word, since);
   if (since < 0) pose.opacity = 0;
   return pose;
 }

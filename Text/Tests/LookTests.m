@@ -320,7 +320,7 @@ static void testCreatorMotionDocument(void) {
   NSDictionary *before = [model templateWithIdentifier:@"extrude" number:20].manifest;
   NSString *text = TextCreatorMotionText(model);
   NSDictionary *json = [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-  assert(json[@"in"] && json[@"hold"] && json[@"out"] && [json[@"layers"] count] == model.layers.count);
+  assert(json[@"in"] && json[@"words"] && json[@"hold"] && json[@"out"] && [json[@"layers"] count] == model.layers.count);
   assert([json[@"layers"][0][@"layer"] isEqualToString:@"Extrude"] && json[@"layers"][0][@"hold"]);
   NSString *problem = nil;
   NSInteger line = 0;
@@ -331,6 +331,10 @@ static void testCreatorMotionDocument(void) {
   NSData *data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
   assert(model.holdPhase.whole.count == 1 && model.holdPhase.whole[0].wave.amplitude == 2 && model.layers[0].motion.in.count == 1);
+  edited[@"words"] = @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @1} ]} ];
+  data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
+  assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
+  assert(model.wordsPhase.word.count == 1 && [model templateWithIdentifier:@"extrude" number:20].look.hasWordByWordMotion);
   edited[@"layers"] = @[];
   data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(!TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
@@ -359,6 +363,8 @@ static void testMotionCompletionsFitTheirPlace(void) {
   NSString *layers = @"{\"layers\": [{\"layer\": \"Face\"}, {\"layer\": \"Extrude\", \"in\": [{\"value\": \"";
   assert([names(layers) isEqualToArray:(@[ @"uDepth", @"uFront" ])]);
   assert([names(@"{\"layers\": [{\"") containsObject:@"layer"] && [names(@"{\"") containsObject:@"hold"]);
+  assert([names(@"{\"") containsObject:@"words"] && [names(@"{\"layers\": [{\"") containsObject:@"words"]);
+  assert([names(@"{\"words\": [{\"") isEqualToArray:(@[ @"property", @"keyframes" ])]);
   assert(!names(@"{\"in\": {\"whole\": [{\"property\": ").count);
   assert([names(@"{\"layers\": [{\"layer\": \"Face\", \"hold\": [{\"") containsObject:@"wave"]);
 }

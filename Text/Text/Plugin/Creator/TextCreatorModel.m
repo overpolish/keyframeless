@@ -44,6 +44,7 @@
   [_layers removeAllObjects];
   for (TextLayer *layer in look.layers) [_layers addObject:[layer copy]];
   _inPhase = look.motion.in;
+  _wordsPhase = look.motion.words;
   _holdPhase = look.motion.hold;
   _outPhase = look.motion.out;
   _motionBlur = look.motionBlur;
@@ -83,7 +84,10 @@
                                                                               coloured:self.saidColoured
                                                                                 colour:self.saidColour]
                                               layers:self.layers
-                                              motion:[[TextMotion alloc] initWithIn:self.inPhase hold:self.holdPhase out:self.outPhase]
+                                              motion:[[TextMotion alloc] initWithIn:self.inPhase
+                                                                                words:self.wordsPhase
+                                                                                 hold:self.holdPhase
+                                                                                  out:self.outPhase]
                                           motionBlur:self.motionBlur];
   return [[TextTemplate alloc] initWithIdentifier:identifier
                                            number:number

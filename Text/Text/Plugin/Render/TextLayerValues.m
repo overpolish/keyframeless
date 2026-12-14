@@ -62,13 +62,16 @@ static id<MTLTexture> TextNoWordFactors(id<MTLDevice> device) {
 
 id<MTLTexture> TextLayerWordFactors(id<MTLDevice> device, SSShader *shader, TextLayer *layer, TextScene *scene) {
   NSUInteger words = scene.layout.words.count, controls = shader.parameters.count;
-  if (!scene.revealsWords || !layer.motion.in.count || !words || !controls) return TextNoWordFactors(device);
+  BOOL own = scene.state.look.hasWordByWordMotion;
+  TextLayerMotion *motion = layer.motion;
+  if (!scene.revealsWords || !(own ? motion.words : motion.in).count || !words || !controls) return TextNoWordFactors(device);
   NSMutableData *data = [NSMutableData dataWithLength:words * controls * sizeof(float)];
   float *factors = data.mutableBytes;
   for (NSUInteger control = 0; control < controls; ++control) {
     NSString *name = shader.parameters[control].name;
     for (NSUInteger word = 0; word < words; ++word)
-      factors[control * words + word] = (float)[layer.motion inFactorForValue:name at:[scene sinceRevealOfWord:word]];
+      factors[control * words + word] = (float)(own ? [motion wordsFactorForValue:name at:[scene sinceRevealOfWord:word]]
+                                                    : [motion inFactorForValue:name at:[scene sinceRevealOfWord:word]]);
   }
   return TextFactorTexture(device, factors, words, controls);
 }

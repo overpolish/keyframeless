@@ -8,10 +8,12 @@
 #import "TextLookJSON.h"
 
 NSString *TextCreatorMotionText(TextCreatorModel *model) {
-  TextMotion *motion = [[TextMotion alloc] initWithIn:model.inPhase hold:model.holdPhase out:model.outPhase];
+  TextMotion *motion = [[TextMotion alloc] initWithIn:model.inPhase words:model.wordsPhase hold:model.holdPhase out:model.outPhase];
   NSMutableDictionary *json = [motion.JSONObject mutableCopy];
-  // The hold phase shows even when empty, so its place is plain to see.
+  // The hold and Word by Word phases show even when empty, so their places
+  // are plain to see.
   if (!json[@"hold"]) json[@"hold"] = @{@"whole" : @[], @"word" : @[]};
+  if (!json[@"words"]) json[@"words"] = @[];
   NSMutableArray *layers = [NSMutableArray array];
   for (TextLayer *layer in model.layers) {
     NSMutableDictionary *entry = [layer.motion.JSONObject mutableCopy] ?: [NSMutableDictionary dictionary];
@@ -27,6 +29,16 @@ NSString *TextCreatorMotionText(TextCreatorModel *model) {
   // Pretty printing spreads an empty list over three lines.
   NSRegularExpression *empty = [NSRegularExpression regularExpressionWithPattern:@"\\[\\s*\\]" options:0 error:NULL];
   return [empty stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length) withTemplate:@"[]"];
+}
+
+TextMotionPhase *TextCreatorPhase(TextCreatorModel *model, TextMotionPhaseKind kind) {
+  switch (kind) {
+    case TextMotionPhaseIn: return model.inPhase;
+    case TextMotionPhaseWords: return model.wordsPhase;
+    case TextMotionPhaseHold: return model.holdPhase;
+    case TextMotionPhaseOut: return model.outPhase;
+  }
+  return model.inPhase;
 }
 
 // The line holding character `index` of `text`, from 1.
@@ -58,6 +70,7 @@ BOOL TextCreatorTakeMotion(NSString *text, TextCreatorModel *model, NSString **p
   }
   TextMotion *motion = [TextMotion motionWithJSONObject:json];
   model.inPhase = motion.in;
+  model.wordsPhase = motion.words;
   model.holdPhase = motion.hold;
   model.outPhase = motion.out;
   for (NSUInteger i = 0; i < count; ++i) model.layers[i].motion = [TextLayerMotion layerMotionWithJSONObject:layers[i]];

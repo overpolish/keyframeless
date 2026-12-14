@@ -58,6 +58,7 @@ static CGPoint TextCentre(CGRect rect) {
   // so the whole text plays none of it.
   BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
   _revealsWords = reveal;
+  BOOL ownWords = look.hasWordByWordMotion;
   TextPose whole = [motion wholePoseAt:timing.elapsed
                               duration:timing.duration
                                   play:(TextMotionPlay){timing.play.in && !reveal, timing.play.out}];
@@ -95,7 +96,7 @@ static CGPoint TextCentre(CGRect rect) {
     if (reveal) {
       double start = times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
       reveals[i] = start;
-      pose = [motion wordInPoseAt:timing.elapsed - start];
+      pose = ownWords ? [motion wordByWordPoseAt:timing.elapsed - start] : [motion wordInPoseAt:timing.elapsed - start];
       TextMotionPlay outOnly = {NO, timing.play.out};
       pose = TextPoseCombined(pose, [motion wordPoseAt:timing.elapsed duration:timing.duration play:outOnly]);
     } else {

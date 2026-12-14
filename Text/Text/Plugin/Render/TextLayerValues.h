@@ -22,9 +22,10 @@ NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const simd_flo
 
 // The factors a layer's controls take at each word, which `wordValue` applies
 // to the lanes' values (TextShaderHost.h): one row per control, one column per
-// word. Each word's in tracks play from when it comes on as it is said; with
-// no such words, or no in tracks, every factor is 1 and one shared texel
-// stands for them.
+// word. Each word's Word by Word tracks play from when it comes on as it is
+// said, or its in tracks where the look has no Word by Word motion
+// (TextLook.h); with no such words, or no such tracks, every factor is 1 and
+// one shared texel stands for them.
 id<MTLTexture> _Nullable TextLayerWordFactors(id<MTLDevice> device, SSShader *shader, TextLayer *layer,
                                               TextScene *scene);
 

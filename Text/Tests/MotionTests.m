@@ -57,6 +57,18 @@ static void testWordsComeOnTogether(void) {
   assert([[TextMotion still] wordInPoseAt:-0.1].opacity == 0 && TextPoseIsRest([[TextMotion still] wordInPoseAt:0]));
 }
 
+// The Word by Word phase is a list of word tracks in JSON, comes back as it
+// went, and keeps a word hidden until it is said whatever its tracks move.
+static void testWordByWordPhaseRoundTrips(void) {
+  NSDictionary *nudge = @{@"property" : @"offsetX", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @0} ]};
+  TextMotion *motion = Motion(@{@"words" : @[ nudge ]});
+  assert(motion.words.word.count == 1 && !motion.words.whole.count && motion.in.isEmpty);
+  assert([Motion(motion.JSONObject).JSONObject isEqual:motion.JSONObject] && [motion.JSONObject[@"words"] count] == 1);
+  assert(!Motion(@{}).JSONObject[@"words"]);
+  assert([motion wordByWordPoseAt:-0.1].opacity == 0 && Near([motion wordByWordPoseAt:0.1].offsetX, 0.25, 1e-9));
+  assert(TextPoseIsRest([motion wordByWordPoseAt:1]));
+}
+
 // The out phase is timed to finish as the clip does: before it the text is
 // at rest, and at the clip's end it has gone, every word together.
 static void testOutFinishesWithTheClip(void) {
@@ -105,12 +117,17 @@ static void testPosesCombine(void) {
 // Every preset is found again by name from its own phase, "None" is the
 // empty phase, and a phase no preset makes has no name.
 static void testPresetsRoundTrip(void) {
-  for (TextMotionPhaseKind kind = TextMotionPhaseIn; kind <= TextMotionPhaseOut; ++kind)
+  for (TextMotionPhaseKind kind = TextMotionPhaseIn; kind <= TextMotionPhaseWords; ++kind)
     for (NSString *name in TextMotionPresetNames(kind))
       assert([TextMotionPresetName(TextMotionPreset(name, kind), kind) isEqualToString:name]);
   assert(TextMotionPreset(@"None", TextMotionPhaseIn).isEmpty && !TextMotionPreset(@"Wobble", TextMotionPhaseHold).isEmpty);
   TextMotion *odd = Motion(@{@"in" : @{@"whole" : @[ Fade(0, 1, 333) ]}});
   assert(!TextMotionPresetName(odd.in, TextMotionPhaseIn));
+  // Word by Word offers the in phase's entrances, as each word plays them.
+  assert([TextMotionPresetNames(TextMotionPhaseWords) isEqualToArray:TextMotionPresetNames(TextMotionPhaseIn)]);
+  TextMotionPhase *pop = TextMotionPreset(@"Pop", TextMotionPhaseWords), *inPop = TextMotionPreset(@"Pop", TextMotionPhaseIn);
+  assert(!pop.whole.count && pop.word.count == inPop.word.count);
+  assert(TextMotionPreset(@"Fade", TextMotionPhaseWords).word.count == TextMotionPreset(@"Fade", TextMotionPhaseIn).whole.count);
 }
 
 // Sine and triangle waves swing to their amplitude a quarter of a period in
@@ -202,6 +219,7 @@ int main(void) {
     testEasings();
     testTracksHoldTheirEnds();
     testWordsComeOnTogether();
+    testWordByWordPhaseRoundTrips();
     testOutFinishesWithTheClip();
     testOutFinishesOnTheLastShownFrame();
     testPhasesCanBeTurnedOff();

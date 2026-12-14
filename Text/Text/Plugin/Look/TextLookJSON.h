@@ -23,7 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
 //      {"kind": "face"}],
 //    "accent": {"font": "InstrumentSerif-Italic", "scale": 1.3, "color": "#ffd60a"},
 //    "arrangement": "lines" | "stack" | "staircase", "step": 1,
-//    "motion": {"in": PHASE, "hold": PHASE, "out": PHASE},
+//    "motion": {"in": PHASE, "words": [TRACK], "hold": PHASE, "out": PHASE},
 //    "motionBlur": "blend" | "smear" | "off"}
 //
 // A look without "layers" has the face alone; one without "accent" sets no
@@ -36,7 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 // easing one of linear, ease-in, ease-out, ease-in-out and back-out; in the
 // hold phase a TRACK carries "wave": {"shape": "sine" | "triangle" | "noise",
 // "amplitude": 2, "periodMs": 1600, "staggerMs": 120} in place of keyframes.
-// A layer's own "motion" moves its controls (TextLayerMotion.h).
+// "words" is the Word by Word phase, each word's tracks as it is said
+// (TextMotion.h). A layer's own "motion" moves its controls
+// (TextLayerMotion.h).
 
 // "#rrggbb" or "#rrggbbaa", in either case.
 BOOL TextColourFromHex(id _Nullable hex, TextColour *colour);

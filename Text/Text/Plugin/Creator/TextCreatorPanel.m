@@ -7,7 +7,7 @@
 
 @import InspectorControls;
 
-#import "TextMotionPresets.h"
+#import "TextCreatorMotion.h"
 
 static const CGFloat TextPanelSectionGap = 10;
 
@@ -199,15 +199,18 @@ static TextColour TextColourOf(NSColor *color) {
   [self add:heading];
   __weak TextCreatorPanel *weakSelf = self;
   TextCreatorModel *model = _model;
-  NSArray<NSString *> *labels = @[ @"In", @"Hold", @"Out" ];
-  for (TextMotionPhaseKind kind = TextMotionPhaseIn; kind <= TextMotionPhaseOut; ++kind) {
-    ICPopUpRow *row = [[ICPopUpRow alloc] initWithLabel:labels[kind] items:TextMotionPresetNames(kind)];
-    TextMotionPhase *phase = kind == TextMotionPhaseIn ? _model.inPhase : kind == TextMotionPhaseHold ? _model.holdPhase : _model.outPhase;
-    row.selection = TextMotionPresetName(phase, kind) ?: @"Custom";
+  // Word by Word is how each word comes on as it is said, so it sits by In.
+  NSArray<NSNumber *> *kinds = @[ @(TextMotionPhaseIn), @(TextMotionPhaseWords), @(TextMotionPhaseHold), @(TextMotionPhaseOut) ];
+  NSArray<NSString *> *labels = @[ @"In", @"Word by Word", @"Hold", @"Out" ];
+  for (NSUInteger i = 0; i < kinds.count; ++i) {
+    TextMotionPhaseKind kind = kinds[i].integerValue;
+    ICPopUpRow *row = [[ICPopUpRow alloc] initWithLabel:labels[i] items:TextMotionPresetNames(kind)];
+    row.selection = TextMotionPresetName(TextCreatorPhase(_model, kind), kind) ?: @"Custom";
     row.onChange = ^(NSString *selection) {
       if ([selection isEqualToString:@"Custom"]) return;
       TextMotionPhase *picked = TextMotionPreset(selection, kind);
       if (kind == TextMotionPhaseIn) model.inPhase = picked;
+      else if (kind == TextMotionPhaseWords) model.wordsPhase = picked;
       else if (kind == TextMotionPhaseHold) model.holdPhase = picked;
       else model.outPhase = picked;
       [weakSelf changed];

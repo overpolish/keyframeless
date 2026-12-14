@@ -140,6 +140,13 @@
   return longest;
 }
 
+- (BOOL)hasWordByWordMotion {
+  if (!self.motion.words.isEmpty) return YES;
+  for (TextLayer *layer in self.layers)
+    if (layer.motion.words.count) return YES;
+  return NO;
+}
+
 - (double)outDuration {
   double longest = self.motion.out.duration;
   for (TextLayer *layer in self.layers) longest = MAX(longest, layer.motion.outDuration);

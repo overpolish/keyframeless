@@ -164,6 +164,25 @@ static void testWordByWordPlaysTheEntranceOnce(void) {
   assert(wholeDrop > 5 && Near(eachDrop, wholeDrop, 2));
 }
 
+// With Word by Word on, a look's Word by Word phase moves each word as it is
+// said in place of the in phase, which then plays on nothing, and a word
+// stays hidden until it is said whatever the phase moves.
+static void testWordByWordPhaseReplacesTheEntrance(void) {
+  NSString *held = @"\"motion\": {\"in\": {\"whole\": [{\"property\": \"offsetY\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]},"
+                   @" \"words\": [{\"property\": \"offsetX\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]}";
+  TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
+  CGRect still = InkRect(plain);
+  NSString *look = [NSString stringWithFormat:@"{\"words\": {\"reveal\": true}, %@}", held];
+  CGRect each = InkRect(SpeechScene(@"one two three", look, (TextTiming){2.9, 3, Both, 0}));
+  assert(Near(CGRectGetMinY(each), CGRectGetMinY(still), 1) && CGRectGetMinX(each) - CGRectGetMinX(still) > 5);
+  CGRect whole = InkRect(SpeechScene(@"one two three", [NSString stringWithFormat:@"{%@}", held], (TextTiming){2.9, 3, Both, 0}));
+  assert(CGRectGetMinY(still) - CGRectGetMinY(whole) > 5 && Near(CGRectGetMinX(whole), CGRectGetMinX(still), 1));
+  CGRect first = InkRect(SpeechScene(@"one two three", look, (TextTiming){0.5, 3, Both, 0}));
+  assert(CGRectGetMaxX(first) < CGRectGetMinX(plain.layout.words[1].bounds));
+}
+
 // A word fading in under the pill fades in already turned dark, never showing
 // its own white first, and the pill sliding to the next word blurs itself:
 // its edges soften without the frame being drawn at samples.
@@ -335,6 +354,7 @@ int main(void) {
     testWordGlowsHandOver();
     testRevealedWordsComeAndGo();
     testWordByWordPlaysTheEntranceOnce();
+    testWordByWordPhaseReplacesTheEntrance();
     testPillTurnsTheWordAsItFadesIn();
     testPillsCrossOverToAnotherLine();
     testSlideTimesComeFromTheShader();

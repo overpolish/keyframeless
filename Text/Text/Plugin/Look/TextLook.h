@@ -113,6 +113,10 @@ typedef NS_ENUM(NSInteger, TextMotionBlur) {
 // How long the in and out phases run, in seconds: the longest of the
 // motion's tracks and the layers' (TextLayerMotion.h).
 @property(nonatomic, readonly) double inDuration, outDuration;
+// Whether the motion or a layer has Word by Word tracks. Without any, words
+// that come on as they are said play the in phase each instead, so any look
+// can go word by word.
+@property(nonatomic, readonly) BOOL hasWordByWordMotion;
 @end
 
 // The most layers a look holds, so a template cannot make a render endless.

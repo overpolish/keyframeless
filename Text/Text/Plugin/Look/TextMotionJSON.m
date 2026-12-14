@@ -137,14 +137,17 @@ static NSDictionary *TextPhaseJSON(TextMotionPhase *phase) {
 + (instancetype)motionWithJSONObject:(id)object {
   NSDictionary *json = [object isKindOfClass:NSDictionary.class] ? object : @{};
   return [[self alloc] initWithIn:TextPhaseFromJSON(json[@"in"], NO)
+                            words:[[TextMotionPhase alloc] initWithWhole:@[] word:TextTracksOfJSON(json[@"words"], NO, NO)]
                              hold:TextPhaseFromJSON(json[@"hold"], YES)
                               out:TextPhaseFromJSON(json[@"out"], NO)];
 }
 
-// A look without a hold phase leaves it out, as the bundled ones mostly do.
+// A look without a hold or Word by Word phase leaves it out, as the bundled
+// ones mostly do.
 - (NSDictionary<NSString *, id> *)JSONObject {
   NSMutableDictionary *json = [@{@"in" : TextPhaseJSON(self.in), @"out" : TextPhaseJSON(self.out)} mutableCopy];
   if (!self.hold.isEmpty) json[@"hold"] = TextPhaseJSON(self.hold);
+  if (!self.words.isEmpty) json[@"words"] = TextTracksJSON(self.words.word);
   return json;
 }
 

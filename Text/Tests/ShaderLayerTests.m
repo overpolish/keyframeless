@@ -158,6 +158,19 @@ static void testWordsGrowTheirOwnExtrusions(void) {
   Ink face = at(plain, second), arriving = at(json, second), landed = at(json, second + 1);
   assert(Near((double)arriving.right, face.right, 3) && Near((double)face.lowRow - arriving.lowRow, 54, 3));
   assert(Near((double)landed.right - face.right, 54, 3) && Near((double)face.lowRow - landed.lowRow, 54, 3));
+  // A look with Word by Word motion plays its layers' Word by Word tracks
+  // instead: none on the block leaves every word's whole, and tracks of its
+  // own grow each word's.
+  NSArray *steady = @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @1}, @{@"atMs" : @10000, @"value" : @1} ]} ];
+  NSMutableDictionary *own = [json mutableCopy], *ownPlain = [plain mutableCopy];
+  own[@"motion"] = ownPlain[@"motion"] = @{@"words" : steady};
+  Ink ownFace = at(ownPlain, second), whole = at(own, second);
+  assert(Near((double)whole.right - ownFace.right, 54, 3));
+  NSMutableDictionary *byWord = [growing mutableCopy];
+  byWord[@"motion"] = @{@"words" : growing[@"motion"][@"in"]};
+  own[@"layers"] = @[ byWord, @{@"shader" : @"face"} ];
+  Ink grows = at(own, second);
+  assert(Near((double)grows.right, ownFace.right, 3) && Near((double)ownFace.lowRow - grows.lowRow, 54, 3));
 }
 
 // Label's tail draws out of the box once the text has arrived, reaches its

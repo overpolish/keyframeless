@@ -38,9 +38,24 @@ static NSArray<NSArray *> *TextHoldPresets(void) {
   ];
 }
 
-// In order of the pop-up. Each is a phase in TextLookJSON.h's form.
+static NSArray<NSArray *> *TextPresets(TextMotionPhaseKind kind);
+
+// The in phase's ways of coming on, each word's tracks, or the whole text's
+// where it has none, as a word plays them when it is said.
+static NSArray<NSArray *> *TextWordsPresets(void) {
+  NSMutableArray<NSArray *> *presets = [NSMutableArray array];
+  for (NSArray *preset in TextPresets(TextMotionPhaseIn)) {
+    NSDictionary *phase = preset[1];
+    [presets addObject:@[ preset[0], [phase[@"word"] count] ? phase[@"word"] : phase[@"whole"] ]];
+  }
+  return presets;
+}
+
+// In order of the pop-up. Each is a phase in TextLookJSON.h's form, or for
+// Word by Word its list of tracks.
 static NSArray<NSArray *> *TextPresets(TextMotionPhaseKind kind) {
   if (kind == TextMotionPhaseHold) return TextHoldPresets();
+  if (kind == TextMotionPhaseWords) return TextWordsPresets();
   if (kind == TextMotionPhaseOut) {
     NSDictionary *fade = Track(@"opacity", @[ Key(0, 1), Key(150, 0) ]);
     return @[
@@ -76,10 +91,11 @@ NSArray<NSString *> *TextMotionPresetNames(TextMotionPhaseKind kind) {
 }
 
 // A phase is read in its own place in a motion, as only the hold phase takes
-// waves.
-static TextMotionPhase *TextPhaseFromJSON(NSDictionary *json, TextMotionPhaseKind kind) {
-  TextMotion *motion = [TextMotion motionWithJSONObject:@{kind == TextMotionPhaseHold ? @"hold" : @"in" : json}];
-  return kind == TextMotionPhaseHold ? motion.hold : motion.in;
+// waves and the Word by Word phase is a list of tracks.
+static TextMotionPhase *TextPhaseFromJSON(id json, TextMotionPhaseKind kind) {
+  if (kind == TextMotionPhaseHold) return [TextMotion motionWithJSONObject:@{@"hold" : json}].hold;
+  if (kind == TextMotionPhaseWords) return [TextMotion motionWithJSONObject:@{@"words" : json}].words;
+  return [TextMotion motionWithJSONObject:@{@"in" : json}].in;
 }
 
 TextMotionPhase *TextMotionPreset(NSString *name, TextMotionPhaseKind kind) {
@@ -91,7 +107,7 @@ TextMotionPhase *TextMotionPreset(NSString *name, TextMotionPhaseKind kind) {
 // Phases compare by their JSON, which rounds times to whole milliseconds.
 static NSDictionary *TextPhaseJSON(TextMotionPhase *phase) {
   TextMotionPhase *none = [TextMotion still].in;
-  return [[TextMotion alloc] initWithIn:none hold:phase out:none].JSONObject[@"hold"];
+  return [[TextMotion alloc] initWithIn:none words:none hold:phase out:none].JSONObject[@"hold"];
 }
 
 NSString *TextMotionPresetName(TextMotionPhase *phase, TextMotionPhaseKind kind) {

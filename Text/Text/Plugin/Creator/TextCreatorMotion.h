@@ -6,11 +6,12 @@
 #pragma once
 
 #import "TextCreatorModel.h"
+#import "TextMotionPresets.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 // The style's motion as one JSON document for the Creator's Motion tab: the
-// in, hold and out phases (TextLookJSON.h) and a "layers" list with an entry
+// in, Word by Word, hold and out phases (TextLookJSON.h) and a "layers" list with an entry
 // for each layer, back to front as the style lists them, naming the layer
 // and holding its own tracks (TextLayerMotion.h).
 NSString *TextCreatorMotionText(TextCreatorModel *model);
@@ -19,5 +20,8 @@ NSString *TextCreatorMotionText(TextCreatorModel *model);
 // JSON or does not list one entry for each layer.
 BOOL TextCreatorTakeMotion(NSString *text, TextCreatorModel *model, NSString *_Nullable *_Nonnull problem,
                            NSInteger *line);
+
+// The model's phase of `kind`.
+TextMotionPhase *TextCreatorPhase(TextCreatorModel *model, TextMotionPhaseKind kind);
 
 NS_ASSUME_NONNULL_END

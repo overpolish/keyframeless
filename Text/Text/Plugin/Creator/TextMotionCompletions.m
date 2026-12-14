@@ -26,11 +26,13 @@ static NSArray<CECompletion *> *TextKeysFor(NSArray<TextOpen *> *open) {
   TextOpen *top = open.lastObject, *parent = open.count > 1 ? open[open.count - 2] : nil;
   if (!top || top.bracket != '{') return @[];
   if (open.count == 1)
-    return TextChoices(@[ @[ @"in", @"comes on" ], @[ @"hold", @"keeps moving" ], @[ @"out", @"goes off" ], @[ @"layers", @"each layer's own" ] ]);
+    return TextChoices(@[ @[ @"in", @"comes on" ], @[ @"words", @"each word as it is said" ], @[ @"hold", @"keeps moving" ],
+                          @[ @"out", @"goes off" ], @[ @"layers", @"each layer's own" ] ]);
   if (open.count == 2) return TextChoices(@[ @[ @"whole", @"the text as one" ], @[ @"word", @"each word in turn" ] ]);
   BOOL inLayers = [open[1].key isEqualToString:@"layers"];
   if (inLayers && open.count == 3)
-    return TextChoices(@[ @[ @"layer", @"its title" ], @[ @"in", @"comes on" ], @[ @"hold", @"keeps moving" ], @[ @"out", @"goes off" ] ]);
+    return TextChoices(@[ @[ @"layer", @"its title" ], @[ @"in", @"comes on" ], @[ @"words", @"each word as it is said" ],
+                          @[ @"hold", @"keeps moving" ], @[ @"out", @"goes off" ] ]);
   if ([top.key isEqualToString:@"wave"])
     return TextChoices(@[ @[ @"shape", @"sine, triangle or noise" ], @[ @"amplitude", @"how far it swings" ],
                           @[ @"periodMs", @"once around, in ms" ], @[ @"staggerMs", @"each word behind the last" ] ]);

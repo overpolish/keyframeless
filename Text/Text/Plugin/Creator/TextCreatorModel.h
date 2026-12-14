@@ -48,6 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 // `forward` is NO; does nothing at either end.
 - (void)moveLayerAtIndex:(NSUInteger)index forward:(BOOL)forward;
 @property(nonatomic) TextMotionPhase *inPhase;
+// Word tracks only (TextMotion.h).
+@property(nonatomic) TextMotionPhase *wordsPhase;
 @property(nonatomic) TextMotionPhase *holdPhase;
 @property(nonatomic) TextMotionPhase *outPhase;
 @property(nonatomic) TextMotionBlur motionBlur;
