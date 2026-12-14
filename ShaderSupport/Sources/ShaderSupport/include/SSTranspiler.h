@@ -23,17 +23,23 @@ NS_ASSUME_NONNULL_BEGIN
 // added once for each control of that kind after `declarations`, with
 // `$name` replaced by the control's uniform name and `$index` by its place
 // among the shader's controls, from 0: a host's own forms of a control, such
-// as its value somewhere else.
+// as its value somewhere else. `outputs` names vec4s the shader may write
+// besides its colour, through the host's helpers, to color attachments 1
+// onwards: each starts at 0 and is blended over what its target holds by
+// its alpha (SSPipelines.h), so a shader that leaves one alone changes
+// nothing there.
 @interface SSHost : NSObject
 - (instancetype)initWithUniformCount:(NSUInteger)uniformCount
                         declarations:(NSString *)declarations
                  controlDeclarations:(NSDictionary<NSNumber *, NSString *> *)controlDeclarations
                             textures:(NSArray<NSString *> *)textures
+                             outputs:(NSArray<NSString *> *)outputs
                            fragCoord:(NSString *)fragCoord;
 @property(nonatomic, readonly) NSUInteger uniformCount;
 @property(nonatomic, readonly, copy) NSString *declarations;
 @property(nonatomic, readonly, copy) NSDictionary<NSNumber *, NSString *> *controlDeclarations;
 @property(nonatomic, readonly, copy) NSArray<NSString *> *textures;
+@property(nonatomic, readonly, copy) NSArray<NSString *> *outputs;
 @property(nonatomic, readonly, copy) NSString *fragCoord;
 @end
 

@@ -89,7 +89,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
 fi
 
 # Layout, looks, templates, motion and drawing, without a host or a GPU.
-for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests SpeechTests ShaderLayerTests PenTests; do
+for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTests SpeechTests ShaderLayerTests MotionBlurTests PenTests; do
   # shellcheck disable=SC2086
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined \
     $includes -I "$plugin/Tests" -F "$sdk" $modules \

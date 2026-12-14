@@ -9,11 +9,13 @@
 static SSHost *TestHost(void) {
   return [[SSHost alloc] initWithUniformCount:1
                                  declarations:@"#define iTime ssLanes[0].x\n"
+                                               "void mark(float v) { ssMark = vec4(v, 0.0, 0.0, 1.0); }\n"
                           controlDeclarations:@{
                             @(SSParameterFloat) : @"#define $name_twice ($name * 2.0)",
                             @(SSParameterColor) : @"const int $name_index = $index;"
                           }
                                      textures:@[ @"iChannel0" ]
+                                      outputs:@[ @"ssMark" ]
                                     fragCoord:@"gl_FragCoord.xy"];
 }
 
@@ -90,7 +92,8 @@ static void testShadersAreKeptAndReflected(void) {
 
 // Drawn into a 4 by 2 target, the shader sees the host's lane, its controls'
 // values and the host's forms of them by kind, Metal's pixel centres as
-// gl_FragCoord, and the bound texture.
+// gl_FragCoord, and the bound texture; the host's output lands over its own
+// target where the shader writes it and leaves the rest as it was.
 static void testShadersDrawWithTheirInputs(void) {
   id<MTLDevice> device = MTLCreateSystemDefaultDevice();
   assert(device);
@@ -101,14 +104,16 @@ static void testShadersDrawWithTheirInputs(void) {
                       "void mainImage(out vec4 c, in vec2 p) {\n"
                       "  vec4 t = texture(iChannel0, vec2(0.5));\n"
                       "  c = vec4(p.x / 4.0, iTime + float(uTint_index), uAmount_twice + uTint.g, t.r);\n"
+                      "  if (p.x < 2.0) mark(0.5);\n"
                       "}\n";
   SSShader *shader = SSTranspile(source, TestHost());
   assert(shader.msl && shader.uniformCount == 3);
   SSPipelines *pipelines = [[SSPipelines alloc] initWithDevice:device];
   NSString *problem = nil;
-  id<MTLRenderPipelineState> pipeline = [pipelines pipelineForShader:shader format:MTLPixelFormatRGBA32Float error:&problem];
+  NSArray *formats = @[ @(MTLPixelFormatRGBA32Float), @(MTLPixelFormatR8Unorm) ];
+  id<MTLRenderPipelineState> pipeline = [pipelines pipelineForShader:shader formats:formats error:&problem];
   assert(pipeline && !problem);
-  assert([pipelines pipelineForShader:shader format:MTLPixelFormatRGBA32Float error:NULL] == pipeline);
+  assert([pipelines pipelineForShader:shader formats:formats error:NULL] == pipeline);
   MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
                                                                                        width:4
                                                                                       height:2
@@ -116,6 +121,11 @@ static void testShadersDrawWithTheirInputs(void) {
   descriptor.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
   descriptor.storageMode = MTLStorageModeShared;
   id<MTLTexture> target = [device newTextureWithDescriptor:descriptor];
+  descriptor.pixelFormat = MTLPixelFormatR8Unorm;
+  id<MTLTexture> marks = [device newTextureWithDescriptor:descriptor];
+  uint8_t before[8] = {64, 64, 64, 64, 64, 64, 64, 64};
+  [marks replaceRegion:MTLRegionMake2D(0, 0, 4, 2) mipmapLevel:0 withBytes:before bytesPerRow:4];
+  descriptor.pixelFormat = MTLPixelFormatRGBA32Float;
   descriptor.width = descriptor.height = 1;
   id<MTLTexture> input = [device newTextureWithDescriptor:descriptor];
   float red[4] = {0.75f, 0, 0, 1};
@@ -126,6 +136,9 @@ static void testShadersDrawWithTheirInputs(void) {
   pass.colorAttachments[0].texture = target;
   pass.colorAttachments[0].loadAction = MTLLoadActionClear;
   pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+  pass.colorAttachments[1].texture = marks;
+  pass.colorAttachments[1].loadAction = MTLLoadActionLoad;
+  pass.colorAttachments[1].storeAction = MTLStoreActionStore;
   id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
   simd_float4 lanes[3] = {{0.5f, 0, 0, 0}, shader.parameters[0].defaultValue, {0, 0.125f, 0, 1}};
   SSEncodeShader(encoder, pipeline, shader, lanes, @{@"iChannel0" : input}, sampler);
@@ -136,6 +149,9 @@ static void testShadersDrawWithTheirInputs(void) {
   [target getBytes:pixels bytesPerRow:4 * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, 4, 2) mipmapLevel:0];
   assert(Near(pixels[0][0][0], 0.125f, 1e-5f) && Near(pixels[1][3][0], 0.875f, 1e-5f));
   assert(Near(pixels[0][1][1], 1.5f, 1e-5f) && Near(pixels[0][1][2], 0.625f, 1e-5f) && Near(pixels[1][2][3], 0.75f, 1e-5f));
+  uint8_t marked[2][4];
+  [marks getBytes:marked bytesPerRow:4 fromRegion:MTLRegionMake2D(0, 0, 4, 2) mipmapLevel:0];
+  assert(abs(marked[0][0] - 128) <= 1 && abs(marked[1][1] - 128) <= 1 && marked[0][2] == 64 && marked[1][3] == 64);
 }
 
 int main(void) {

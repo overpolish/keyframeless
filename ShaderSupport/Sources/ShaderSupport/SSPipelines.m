@@ -22,12 +22,12 @@ static const NSUInteger SSPipelineLimit = 64;
   return self;
 }
 
-- (id<MTLRenderPipelineState>)pipelineForShader:(SSShader *)shader format:(MTLPixelFormat)format error:(NSString **)error {
+- (id<MTLRenderPipelineState>)pipelineForShader:(SSShader *)shader formats:(NSArray<NSNumber *> *)formats error:(NSString **)error {
   if (!shader.msl) {
     if (error) *error = shader.error.message ?: @"The shader did not compile.";
     return nil;
   }
-  NSString *key = [NSString stringWithFormat:@"%@ %lu", shader.digest, (unsigned long)format];
+  NSString *key = [NSString stringWithFormat:@"%@ %@", shader.digest, [formats componentsJoinedByString:@","]];
   @synchronized(self) {
     id<MTLRenderPipelineState> pipeline = _pipelines[key];
     if (pipeline) {
@@ -45,7 +45,14 @@ static const NSUInteger SSPipelineLimit = 64;
     MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
     descriptor.vertexFunction = vertex;
     descriptor.fragmentFunction = fragment;
-    descriptor.colorAttachments[0].pixelFormat = format;
+    [formats enumerateObjectsUsingBlock:^(NSNumber *format, NSUInteger i, BOOL *__unused stop) {
+      MTLRenderPipelineColorAttachmentDescriptor *attachment = descriptor.colorAttachments[i];
+      attachment.pixelFormat = (MTLPixelFormat)format.unsignedIntegerValue;
+      if (!i) return;
+      attachment.blendingEnabled = YES;
+      attachment.sourceRGBBlendFactor = attachment.sourceAlphaBlendFactor = MTLBlendFactorSourceAlpha;
+      attachment.destinationRGBBlendFactor = attachment.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    }];
     pipeline = [_device newRenderPipelineStateWithDescriptor:descriptor error:&problem];
   }
   if (!pipeline) {

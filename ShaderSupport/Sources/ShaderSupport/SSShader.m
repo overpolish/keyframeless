@@ -11,18 +11,21 @@
                         declarations:(NSString *)declarations
                  controlDeclarations:(NSDictionary<NSNumber *, NSString *> *)controlDeclarations
                             textures:(NSArray<NSString *> *)textures
+                             outputs:(NSArray<NSString *> *)outputs
                            fragCoord:(NSString *)fragCoord {
   if ((self = [super init])) {
     _uniformCount = uniformCount;
     _declarations = [declarations copy];
     _controlDeclarations = [controlDeclarations copy];
     _textures = [textures copy];
+    _outputs = [outputs copy];
     _fragCoord = [fragCoord copy];
     NSMutableString *perKind = [NSMutableString string];
     for (NSNumber *kind in [controlDeclarations.allKeys sortedArrayUsingSelector:@selector(compare:)])
       [perKind appendFormat:@"%@\n%@\n", kind, controlDeclarations[kind]];
-    _identity = SSDigest([NSString stringWithFormat:@"%lu\n%@\n%@\n%@\n%@", (unsigned long)uniformCount, declarations,
-                                                    perKind, [textures componentsJoinedByString:@","], fragCoord]);
+    _identity = SSDigest([NSString stringWithFormat:@"%lu\n%@\n%@\n%@\n%@\n%@", (unsigned long)uniformCount, declarations,
+                                                    perKind, [textures componentsJoinedByString:@","],
+                                                    [outputs componentsJoinedByString:@","], fragCoord]);
   }
   return self;
 }
@@ -80,6 +83,9 @@ NSString *SSWrappedSource(SSDirectives *directives, SSHost *host) {
   [host.textures enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *__unused stop) {
     [glsl appendFormat:@"layout(set = 0, binding = %lu) uniform sampler2D %@;\n", (unsigned long)i + 1, name];
   }];
+  [host.outputs enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *__unused stop) {
+    [glsl appendFormat:@"layout(location = %lu) out vec4 %@;\n", (unsigned long)i + 1, name];
+  }];
   NSArray<NSString *> *lines = [directives.strippedSource componentsSeparatedByString:@"\n"];
   [directives.parameters enumerateObjectsUsingBlock:^(SSParameter *parameter, NSUInteger i, BOOL *__unused stop) {
     [glsl appendFormat:@"#define %@ %@\n", parameter.name, SSLaneRead(parameter, host.uniformCount + i)];
@@ -95,12 +101,15 @@ NSString *SSWrappedSource(SSDirectives *directives, SSHost *host) {
   [glsl appendString:@"\n#line 1\n"];
   [glsl appendString:[lines componentsJoinedByString:@"\n"]];
   [glsl appendFormat:@"\n#line %lu\n", (unsigned long)SSWrapperLine + 1];
+  NSMutableString *cleared = [NSMutableString string];
+  for (NSString *name in host.outputs) [cleared appendFormat:@"  %@ = vec4(0.0);\n", name];
   [glsl appendFormat:@"layout(location = 0) out vec4 ssFragColor;\n"
                       "void main() {\n"
+                      "%@"
                       "  vec4 ssColour = vec4(0.0);\n"
                       "  mainImage(ssColour, %@);\n"
                       "  ssFragColor = ssColour;\n"
                       "}\n",
-                     host.fragCoord];
+                     cleared, host.fragCoord];
   return glsl;
 }

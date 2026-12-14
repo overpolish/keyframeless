@@ -103,7 +103,11 @@ typedef struct {
 // content moved while a shutter was open: one picture's worth of motion blur
 // for content that moved rigidly. Each pixel follows one of `motions`, the one
 // `owners` names in green as index / 255 where the pixel falls inside it, or
-// motion 0; a motion is two simd_float4, (a, b, c, d) and (tx, ty, 0, 0),
+// motion 0. `claims`, nil or a texture the size of `source`, names one in red
+// the same way for content drawn apart from the shape `owners` was measured
+// from, such as an extrusion running off a letter towards another: it
+// decides for a pixel more than one of the owners' pixels from that shape, as
+// their red measures, where it names one. A motion is two simd_float4, (a, b, c, d) and (tx, ty, 0, 0),
 // the affine map from where content is at the end to where it was at the
 // start. Each pixel averages the source along the way from it to where its
 // content ended up, so content leaves a trail it covered for part of the time,
@@ -111,6 +115,7 @@ typedef struct {
 // catch thin lines such as outlines only now and then. Overlapping or turning content smears only what the one
 // picture shows of it.
 BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
-                   RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination);
+                   id<MTLTexture> _Nullable claims, RSSmearPlacement placement, NSData *motions,
+                   id<MTLTexture> destination);
 
 NS_ASSUME_NONNULL_END

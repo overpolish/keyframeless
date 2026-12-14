@@ -75,6 +75,11 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    the word before, each at its word's opacity
 //   textWord(p), iWordCount          the index of the word covering p, its smoothed edge
 //                                    included, -1 between words, and how many words there are
+//   claimWord(word, coverage)        says the pixel shows word `word`'s content, where it
+//                                    covers any of it, for content drawn apart from
+//                                    the word's glyphs, as an extrusion is: the smear
+//                                    then moves it with that word rather than with the
+//                                    word whose glyph is nearest. The topmost claim holds
 //   wordValue(uControl, word)        a control's value at a word: while words come on as
 //                                    they are said, each plays the layer's in tracks
 //                                    itself (TextLayerMotion.h), and the control's

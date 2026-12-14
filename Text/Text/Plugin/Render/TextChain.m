@@ -117,8 +117,8 @@ static id<MTLTexture> TextNoBackdrop(RSMetal *metal) {
 }
 
 BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextBackdrop *backdrop, TextInputs **used,
-                     BOOL *fresh, NSError **error) {
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, id<MTLTexture> claims, TextBackdrop *backdrop,
+                     TextInputs **used, BOOL *fresh, NSError **error) {
   *used = nil;
   *fresh = NO;
   if (frame.width <= 0 || frame.height <= 0) {
@@ -148,11 +148,13 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   NSUInteger width = (NSUInteger)CGRectGetWidth(work), height = (NSUInteger)CGRectGetHeight(work);
   id<MTLTexture> current = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height forCommands:commands];
   id<MTLTexture> next = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:width height:height forCommands:commands];
-  if (!current || !next) {
+  id<MTLTexture> claimed = [metal scratchTextureWithFormat:MTLPixelFormatR8Unorm width:width height:height forCommands:commands];
+  if (!current || !next || !claimed) {
     if (error) *error = TextChainError(@"The GPU could not make room for the text.");
     return NO;
   }
   TextClear(commands, current);
+  TextClear(commands, claimed);
   if (scene && !empty) {
     CGFloat scaleX = CGRectGetWidth(image) / frame.width, scaleY = CGRectGetHeight(image) / frame.height;
     TextRenderPlacement placement = {frame,
@@ -175,12 +177,17 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     for (NSUInteger index = 0; index < layers.count; ++index) {
       TextLayer *layer = layers[index];
       SSShader *shader = shaders[index];
-      id<MTLRenderPipelineState> pipeline = [pipelines pipelineForShader:shader format:MTLPixelFormatRGBA16Float error:NULL];
+      id<MTLRenderPipelineState> pipeline = [pipelines pipelineForShader:shader
+                                                                           formats:@[ @(MTLPixelFormatRGBA16Float), @(MTLPixelFormatR8Unorm) ]
+                                                                             error:NULL];
       if (!pipeline) continue;
       MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
       pass.colorAttachments[0].texture = next;
       pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
       pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+      pass.colorAttachments[1].texture = claimed;
+      pass.colorAttachments[1].loadAction = MTLLoadActionLoad;
+      pass.colorAttachments[1].storeAction = MTLStoreActionStore;
       id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
       encoder.label = layer.title;
       NSMutableData *lanes = TextLayerLanes(shader, layer, host, scene);
@@ -207,6 +214,21 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
     }
   }
   simd_uint2 origin = {(unsigned)(CGRectGetMinX(work) - CGRectGetMinX(tile)), (unsigned)(CGRectGetMinY(work) - CGRectGetMinY(tile))};
+  if (claims) {
+    // Copied as they are: a draw would treat word numbers as colours.
+    TextClear(commands, claims);
+    id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
+    [blit copyFromTexture:claimed
+              sourceSlice:0
+              sourceLevel:0
+             sourceOrigin:MTLOriginMake(0, 0, 0)
+               sourceSize:MTLSizeMake(MIN(width, claims.width - origin.x), MIN(height, claims.height - origin.y), 1)
+                toTexture:claims
+         destinationSlice:0
+         destinationLevel:0
+        destinationOrigin:MTLOriginMake(origin.x, origin.y, 0)];
+    [blit endEncoding];
+  }
   if (!RSEncodeCopy(metal, commands, current, output, origin)) {
     if (error) *error = TextChainError(@"The GPU could not draw into the output.");
     return NO;
@@ -227,7 +249,7 @@ BOOL TextRenderScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
   commands.label = @"Text Render";
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, backdrop, &inputs, &fresh, error)) return NO;
+  if (!TextEncodeScene(scene, frame, image, tile, metal, commands, output, nil, backdrop, &inputs, &fresh, error)) return NO;
   [commands commit];
   [commands waitUntilCompleted];
   if (commands.status != MTLCommandBufferStatusCompleted) {

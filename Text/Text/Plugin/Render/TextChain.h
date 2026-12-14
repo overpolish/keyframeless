@@ -54,11 +54,15 @@ BOOL TextRenderScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGR
 
 // The same render encoded into `commands` without committing it, for a
 // caller that runs several in turn on one queue or works on the picture
-// further. `inputs` receives the glyph inputs it read, nil without a scene;
-// `fresh` says they were drawn anew, so TextInputsKeep may keep them once
-// `commands` has completed.
+// further. `claims`, an R8Unorm texture the size of `output` or nil, receives
+// the words the layers claimed (claimWord in TextShaderHost.h), word + 1 in
+// 255ths and 0 where none did, for the smear to move each pixel with
+// (RSEncodeSmear). `inputs` receives the glyph inputs it read, nil without a
+// scene; `fresh` says they were drawn anew, so TextInputsKeep may keep them
+// once `commands` has completed.
 BOOL TextEncodeScene(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
-                     id<MTLCommandBuffer> commands, id<MTLTexture> output, TextBackdrop *_Nullable backdrop,
-                     TextInputs *_Nullable *_Nonnull inputs, BOOL *fresh, NSError **error);
+                     id<MTLCommandBuffer> commands, id<MTLTexture> output, id<MTLTexture> _Nullable claims,
+                     TextBackdrop *_Nullable backdrop, TextInputs *_Nullable *_Nonnull inputs, BOOL *fresh,
+                     NSError **error);
 
 NS_ASSUME_NONNULL_END

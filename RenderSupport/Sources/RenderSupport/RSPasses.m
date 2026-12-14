@@ -183,7 +183,7 @@ BOOL RSEncodeDownsample(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTex
 }
 
 BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
-                   RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination) {
+                   id<MTLTexture> claims, RSSmearPlacement placement, NSData *motions, id<MTLTexture> destination) {
   NSUInteger count = motions.length / (2 * sizeof(simd_float4));
   id<MTLComputePipelineState> smear = count ? [metal computePipelineWithFunction:@"RSSmear"] : nil;
   id<MTLComputeCommandEncoder> encoder = smear ? [commands computeCommandEncoder] : nil;
@@ -192,13 +192,16 @@ BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture>
   struct {
     simd_float2 pixel, origin;
     simd_float4 ownerFrame, ownerMap, ownerShift;
-    uint32_t motions;
-  } settings = {placement.pixel, placement.origin, placement.ownerFrame, placement.ownerMap, placement.ownerShift, (uint32_t)count};
+    uint32_t motions, claimed;
+  } settings = {placement.pixel,      placement.origin, placement.ownerFrame, placement.ownerMap,
+                placement.ownerShift, (uint32_t)count,  claims != nil};
   encoder.label = @"Smear";
   [encoder setComputePipelineState:smear];
   [encoder setTexture:source atIndex:0];
   [encoder setTexture:owners atIndex:1];
   [encoder setTexture:destination atIndex:2];
+  // Unread without claims, but a texture must be bound.
+  [encoder setTexture:claims ?: source atIndex:3];
   [encoder setBytes:&settings length:sizeof settings atIndex:0];
   id<MTLBuffer> motionBuffer = [metal.device newBufferWithBytes:motions.bytes length:motions.length options:MTLResourceStorageModeShared];
   if (!motionBuffer) {

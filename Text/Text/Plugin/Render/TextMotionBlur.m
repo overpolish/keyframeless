@@ -90,7 +90,7 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
     // not kept for later frames.
     TextInputs *drawn = nil;
     BOOL fresh = NO;
-    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, backdrop, &drawn, &fresh, error) ||
+    if (!sample || !TextEncodeScene(scene, frame, image, tile, metal, commands, sample, nil, backdrop, &drawn, &fresh, error) ||
         !RSEncodeAccumulate(metal, commands, sample, sum, 1.0f / samples, index == 0)) {
       if (error && !*error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
       [commands commit];
@@ -113,18 +113,21 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
 }
 
 // One render smeared along the way each word went: every pixel follows the
-// word nearest it, so what a layer draws around a word moves with it, and
-// pixels beyond reach of any word follow the whole text.
+// word nearest it, so what a layer draws around a word moves with it, or the
+// word a layer claimed it for away from the glyphs, as an extrusion running
+// towards another word is, and pixels beyond reach of any word follow the
+// whole text.
 static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame, CGRect image, CGRect tile,
                               RSMetal *metal, id<MTLTexture> output, TextBackdrop *backdrop, NSError **error) {
   id<MTLCommandBuffer> commands = [[metal nextQueue] commandBuffer];
   id<MTLTexture> picture = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
   id<MTLTexture> smeared = [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:output.width height:output.height forCommands:commands];
-  if (!commands || !picture || !smeared) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
+  id<MTLTexture> claims = [metal scratchTextureWithFormat:MTLPixelFormatR8Unorm width:output.width height:output.height forCommands:commands];
+  if (!commands || !picture || !smeared || !claims) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
   commands.label = @"Text Smear";
   TextInputs *inputs = nil;
   BOOL fresh = NO;
-  if (!TextEncodeScene(closed, frame, image, tile, metal, commands, picture, backdrop, &inputs, &fresh, error)) {
+  if (!TextEncodeScene(closed, frame, image, tile, metal, commands, picture, claims, backdrop, &inputs, &fresh, error)) {
     [commands commit];
     return NO;
   }
@@ -167,7 +170,7 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
                                 {(float)rest.a, (float)rest.b, (float)rest.c, (float)rest.d},
                                 {(float)rest.tx, (float)rest.ty, 0, 0}};
   if (!owners || (measure && !RSEncodeDistanceField(metal, commands, coverage, words, (simd_uint2){0, 0}, reach, owners)) ||
-      !RSEncodeSmear(metal, commands, picture, owners, placement, motions, smeared) ||
+      !RSEncodeSmear(metal, commands, picture, owners, claims, placement, motions, smeared) ||
       !RSEncodeCopy(metal, commands, smeared, output, (simd_uint2){0, 0})) {
     if (error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
     [commands commit];

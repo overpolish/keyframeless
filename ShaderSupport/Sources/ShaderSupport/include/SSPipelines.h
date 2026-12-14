@@ -13,14 +13,17 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // Render pipelines for transpiled shaders on one GPU, compiled once per
-// Metal source and pixel format and kept for the most recent ones.
+// Metal source and pixel formats and kept for the most recent ones.
 @interface SSPipelines : NSObject
 - (instancetype)initWithDevice:(id<MTLDevice>)device;
 @property(nonatomic, readonly) id<MTLDevice> device;
 // Nil, with `error` saying why, for a shader that did not transpile or that
-// Metal rejects. Fragments replace what the target holds.
+// Metal rejects. `formats` are the color attachments' pixel formats, the
+// colour's first and then one for each of the host's outputs. Fragments
+// replace what the colour target holds; each output is blended over its
+// target by its alpha.
 - (nullable id<MTLRenderPipelineState>)pipelineForShader:(SSShader *)shader
-                                                  format:(MTLPixelFormat)format
+                                                 formats:(NSArray<NSNumber *> *)formats
                                                    error:(NSString *_Nullable *_Nullable)error;
 @end
 

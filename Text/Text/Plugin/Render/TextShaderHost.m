@@ -75,6 +75,11 @@ static NSString *const TextPrelude =
      "vec4 ssWordColour(vec4 c, float f) { return vec4(c.rgb, c.a * f); }\n"
      "vec3 ssWordColour(vec3 c, float f) { return c; }\n"
      "#define wordValue(name, word) name##_word(word)\n"
+     // Claims for the smear (TextChain.h): word + 1 in an 8-bit target, at
+     // full strength or not at all, so a claim never blends into another.
+     "void claimWord(int word, float coverage) {\n"
+     "  if (word >= 0 && word < 255 && coverage > 0.0) ssClaim = vec4(float(word + 1) / 255.0, 0.0, 0.0, 1.0);\n"
+     "}\n"
      "float random(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n"
      "float noise(vec2 p) {\n"
      "  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);\n"
@@ -163,6 +168,7 @@ static NSDictionary<NSNumber *, NSString *> *TextWordForms(void) {
                                          @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner", @"iBackdrop",
                                          @"iTextInside", @"iWordFactors"
                                        ]
+                                        outputs:@[ @"ssClaim" ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });
   return host;

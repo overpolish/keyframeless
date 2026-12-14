@@ -34,6 +34,7 @@ static NSArray<NSArray<NSString *> *> *TextShaderEntries(void) {
     @[ @"iHasBackdrop", @"bool: there is a picture under the title", @"iHasBackdrop" ],
     @[ @"textWord", @"int textWord(vec2 p): -1 between words", @"textWord(" ], @[ @"iWordCount", @"int: how many words", @"iWordCount" ],
     @[ @"wordValue", @"wordValue(uControl, int word): a control's value at a word, which words coming on as said move each", @"wordValue(" ],
+    @[ @"claimWord", @"void claimWord(int word, float coverage): this pixel shows word's content, drawn apart from its glyphs, for motion blur", @"claimWord(" ],
     @[ @"iInEnd", @"float: seconds when the in motion has finished", @"iInEnd" ],
     @[ @"iExposure", @"float: seconds the shutter is open for, 0 when sharp", @"iExposure" ],
     @[ @"exposureSteps", @"int exposureSteps(float travel): moments to draw something moving at", @"exposureSteps(" ],

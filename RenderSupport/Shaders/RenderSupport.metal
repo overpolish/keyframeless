@@ -222,21 +222,36 @@ struct RSSmearSettings {
   float4 ownerMap;
   float4 ownerShift;
   uint motions;
+  uint claimed;
 };
 
-// The motion `owners` names for `place`, 0 outside it or past the motions.
-static uint RSSmearOwner(texture2d<float> owners, sampler nearest, float2 place, constant RSSmearSettings &settings) {
+// The motion for source pixel position `pixel` at `place`: the one `owners`
+// names, 0 outside it, or past a pixel of the owners from their shape the
+// one `claims` names there, where one does; 0 past the motions.
+static uint RSSmearOwner(texture2d<float> owners, texture2d<float> claims, sampler nearest, float2 place, float2 pixel,
+                         constant RSSmearSettings &settings) {
   float4 m = settings.ownerMap;
   float2 owned = float2(m.x * place.x + m.z * place.y, m.y * place.x + m.w * place.y) + settings.ownerShift.xy;
   float2 uv = (owned - settings.ownerFrame.xy) / settings.ownerFrame.zw;
   uint owner = 0;
-  if (all(uv >= 0.0) && all(uv <= 1.0)) owner = uint(owners.sample(nearest, uv).g * 255.0 + 0.5);
+  bool apart = true;
+  if (all(uv >= 0.0) && all(uv <= 1.0)) {
+    float4 nearestOwner = owners.sample(nearest, uv);
+    owner = uint(nearestOwner.g * 255.0 + 0.5);
+    apart = nearestOwner.r > 1.0;
+  }
+  if (settings.claimed && apart) {
+    float2 last = float2(claims.get_width(), claims.get_height()) - 1.0;
+    uint claim = uint(claims.read(uint2(clamp(floor(pixel), 0.0, last))).r * 255.0 + 0.5);
+    if (claim) owner = claim;
+  }
   return owner < settings.motions ? owner : 0;
 }
 
 // Averages `source` along how its content moved: each pixel follows the motion
 // `owners` names in green, as (index) / 255 where its place falls in
-// `ownerFrame`, else motion 0. Motions are two float4 each, an affine map
+// `ownerFrame`, else motion 0, or the one `claims` names in red the same way
+// where it names one and the owners put the pixel apart from their shape. Motions are two float4 each, an affine map
 // (a, b, c, d) and (tx, ty) from where content is at the end to where it was
 // at the start, in the space `pixel` and `origin` place pixels in. A pixel
 // that content crossed takes it for the share of the time it was there, so
@@ -246,6 +261,7 @@ static uint RSSmearOwner(texture2d<float> owners, sampler nearest, float2 place,
 kernel void RSSmear(texture2d<float> source [[texture(0)]],
                     texture2d<float> owners [[texture(1)]],
                     texture2d<float, access::write> destination [[texture(2)]],
+                    texture2d<float> claims [[texture(3)]],
                     constant RSSmearSettings &settings [[buffer(0)]],
                     constant float4 *motions [[buffer(1)]],
                     uint2 at [[thread_position_in_grid]]) {
@@ -253,7 +269,7 @@ kernel void RSSmear(texture2d<float> source [[texture(0)]],
   constexpr sampler nearest(coord::normalized, filter::nearest, address::clamp_to_edge);
   constexpr sampler linear(coord::normalized, filter::linear, address::clamp_to_zero);
   float2 place = (float2(at) + 0.5) * settings.pixel + settings.origin;
-  uint owner = RSSmearOwner(owners, nearest, place, settings);
+  uint owner = RSSmearOwner(owners, claims, nearest, place, float2(at) + 0.5, settings);
   float4 map = motions[2 * owner], shift = motions[2 * owner + 1];
   float2 start = float2(map.x * place.x + map.z * place.y + shift.x, map.y * place.x + map.w * place.y + shift.y);
   float2 travel = (place - start) / settings.pixel;
@@ -263,7 +279,7 @@ kernel void RSSmear(texture2d<float> source [[texture(0)]],
   for (uint k = 0; k < steps; ++k) {
     float along = steps > 1 ? (float(k) + 0.5) / float(steps) : 0.0;
     float2 there = float2(at) + 0.5 + along * travel;
-    if (k == 0 || RSSmearOwner(owners, nearest, there * settings.pixel + settings.origin, settings) == owner)
+    if (k == 0 || RSSmearOwner(owners, claims, nearest, there * settings.pixel + settings.origin, there, settings) == owner)
       sum += source.sample(linear, there / size);
   }
   destination.write(sum / float(steps), at);

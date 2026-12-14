@@ -64,21 +64,20 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float along = 0.0, closest = ssFar, closestAlong = 0.0, before = 0.0, beforeD = ssFar, own = depth;
     float least = max(0.5 * iPixel, depth / 128.0);
     bool landed = false;
+    int owner = -1;
     for (int i = 0; i < 160 && along <= depth; ++i) {
       float d = textDistance(fragCoord - back * along);
       if (d <= -0.5 * iPixel) {
         float landing = beforeD < ssFar ? mix(before, along, clamp(beforeD / (beforeD - d), 0.0, 1.0)) : along;
-        float word = depth;
-        if (uneven) {
-          int which = textWord(fragCoord - back * along);
-          if (which < 0) which = wordNear(fragCoord - back * along, d);
-          word = which < 0 ? 0.0 : wordDepth(which, centre, back);
-        }
+        int which = textWord(fragCoord - back * along);
+        if (which < 0) which = wordNear(fragCoord - back * along, d);
+        float word = !uneven ? depth : which < 0 ? 0.0 : wordDepth(which, centre, back);
         if (word > 0.0 && landing <= word + iPixel) {
           closest = max(d, landing - word - 0.5 * iPixel);
           closestAlong = landing;
           own = word;
           landed = true;
+          owner = which;
           break;
         }
         closest = ssFar;
@@ -95,14 +94,19 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       beforeD = d;
       along += max(d, least);
     }
-    if (uneven && !landed && closest < 0.5 * iPixel) {
-      int near = wordNear(fragCoord - back * closestAlong, closest);
-      own = near < 0 ? 0.0 : wordDepth(near, centre, back);
-      closest = own > 0.0 ? max(closest, closestAlong - own - 0.5 * iPixel) : ssFar;
+    if (!landed && closest < 0.5 * iPixel) {
+      owner = wordNear(fragCoord - back * closestAlong, closest);
+      if (uneven) {
+        own = owner < 0 ? 0.0 : wordDepth(owner, centre, back);
+        closest = own > 0.0 ? max(closest, closestAlong - own - 0.5 * iPixel) : ssFar;
+      }
     }
     vec2 hit = fragCoord - back * closestAlong;
     float shade = own > 0.0 ? clamp(closestAlong / own, 0.0, 1.0) : 0.0;
     block = premultiplied(mix(uFront, uBack, shade)) * edge(closest) * textNearOpacity(hit);
+    // The block runs away from its glyph, often nearer another word's, so it
+    // tells the smear whose it is.
+    claimWord(owner, edge(closest));
   }
   fragColor = over(block, below(fragCoord));
 }

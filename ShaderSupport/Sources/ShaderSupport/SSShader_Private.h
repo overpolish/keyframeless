@@ -27,7 +27,7 @@ FOUNDATION_EXPORT NSString *SSDigest(NSString *text);
 - (void)setTextureIndex:(NSUInteger)texture sampler:(NSUInteger)sampler forName:(NSString *)name;
 @end
 
-// The full GLSL glslang compiles: the block, the host's textures and
+// The full GLSL glslang compiles: the block, the host's textures, outputs and
 // declarations, each control's declarations by kind, the shader's own source with its control uniforms fed from
 // the block, and a main that calls mainImage. The shader's source starts at
 // line 1, and everything the wrapper adds sits at line 1000000 or past it, so
