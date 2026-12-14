@@ -21,6 +21,12 @@ NS_ASSUME_NONNULL_BEGIN
 // frame, for the shaders to find it.
 @interface TextInputs : NSObject
 @property(nonatomic, readonly) id<MTLTexture> shape, opacity, words, textField, saidField;
+// Which piece each pixel moves with for the smear: its character while the
+// scene's characters move and number no more than TextOwnedCharacterLimit,
+// numbered as `words` is, else its word, `words` itself.
+@property(nonatomic, readonly) id<MTLTexture> owners;
+// Whether `owners` numbers characters.
+@property(nonatomic, readonly) BOOL ownersAreCharacters;
 // How far inside the glyphs each pixel is from their edge, in red, measured
 // with textField, so the two make a signed distance.
 @property(nonatomic, readonly) id<MTLTexture> insideField;
@@ -67,14 +73,17 @@ TextInputs *_Nullable TextInputsFor(TextScene *_Nullable scene, CGSize frame, CG
                                     RSMetal *metal, id<MTLCommandBuffer> commands, BOOL measureText,
                                     BOOL measureSaid, BOOL measureStrokes, BOOL *fresh);
 void TextInputsKeep(TextInputs *inputs);
-// Encodes the glyphs' shape, opacity and word numbers as the distance fields
-// see them, at their resolution over their frame, for those of `coverage`,
-// `values` and `words` given: the glyph textures themselves when the two
+// The most characters the smear tells apart, as their numbers are bytes.
+static const NSUInteger TextOwnedCharacterLimit = 254;
+
+// Encodes the glyphs' shape, opacity and owners' numbers as the distance
+// fields see them, at their resolution over their frame, for those of
+// `coverage`, `values` and `owners` given: the glyph textures themselves when the two
 // match, else reduced into scratch textures for `commands` or, without
 // `scratch`, textures of their own.
 BOOL TextInputsEncodeFieldCoverage(TextInputs *inputs, RSMetal *metal, id<MTLCommandBuffer> commands, BOOL scratch,
                                    id<MTLTexture> _Nullable *_Nullable coverage, id<MTLTexture> _Nullable *_Nullable values,
-                                   id<MTLTexture> _Nullable *_Nullable words);
+                                   id<MTLTexture> _Nullable *_Nullable owners);
 // Keeps `owners`, measured for `inputs` by commands that have completed, with
 // them.
 void TextInputsKeepOwners(TextInputs *inputs, id<MTLTexture> owners);

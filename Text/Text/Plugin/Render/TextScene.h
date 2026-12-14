@@ -100,8 +100,9 @@ typedef struct {
 // as the outline of what shows, so a word that is not showing is left out.
 - (void)drawGlyphs:(TextGlyphs)which words:(TextWordPick)pick shape:(BOOL)shape inContext:(CGContextRef)context;
 // Draws word `index`'s glyphs alone at full strength, in its pose, if it
-// shows.
+// shows; and the same for character `index` while characters move.
 - (void)drawGlyphsOfWord:(NSUInteger)index inContext:(CGContextRef)context;
+- (void)drawGlyphsOfCharacter:(NSUInteger)index inContext:(CGContextRef)context;
 // Everything the glyph inputs depend on from the scene: the text and its
 // markup, style, placement and look, every word's and character's pose and
 // the word being said; the frame and the region drawn are the caller's to add. Equal keys draw equal inputs, so frames that hold still

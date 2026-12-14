@@ -22,6 +22,8 @@ static const CGFloat TextInsideReach = 0.5;
 static const double TextInputsIdleSeconds = 5, TextInputsIdleCheck = 2;
 
 @interface TextInputs ()
+@property(nonatomic) id<MTLTexture> owners;
+@property(nonatomic) BOOL ownersAreCharacters;
 @property(nonatomic) id<MTLTexture> shape, opacity, words, textField, insideField, saidField, strokeField, strokeSegments,
     strokeOwner;
 @property(nonatomic) CGRect frame, fieldFrame;
@@ -103,12 +105,12 @@ static CGRect TextFrameRectOf(CGRect host, CGRect image, CGFloat scaleX, CGFloat
 
 BOOL TextInputsEncodeFieldCoverage(TextInputs *inputs, RSMetal *metal, id<MTLCommandBuffer> commands, BOOL scratch,
                                    id<MTLTexture> _Nullable *coverage, id<MTLTexture> _Nullable *values,
-                                   id<MTLTexture> _Nullable *words) {
+                                   id<MTLTexture> _Nullable *owners) {
   if (inputs.fieldFactor == 1 && simd_equal(inputs.fieldOrigin, (simd_int2){0, 0}) && inputs.fieldWidth == inputs.shape.width &&
       inputs.fieldHeight == inputs.shape.height) {
     if (coverage) *coverage = inputs.shape;
     if (values) *values = inputs.opacity;
-    if (words) *words = inputs.words;
+    if (owners) *owners = inputs.owners;
     return YES;
   }
   id<MTLTexture> (^make)(MTLPixelFormat) = ^id<MTLTexture>(MTLPixelFormat format) {
@@ -124,7 +126,7 @@ BOOL TextInputsEncodeFieldCoverage(TextInputs *inputs, RSMetal *metal, id<MTLCom
       };
   return reduce(inputs.shape, RSDownsampleAverage, MTLPixelFormatRGBA8Unorm, coverage) &&
          reduce(inputs.opacity, RSDownsampleMax, MTLPixelFormatRGBA8Unorm, values) &&
-         reduce(inputs.words, RSDownsampleCentre, MTLPixelFormatR8Unorm, words);
+         reduce(inputs.owners, RSDownsampleCentre, MTLPixelFormatR8Unorm, owners);
 }
 
 TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect tile, RSMetal *metal,
@@ -162,8 +164,10 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   NSMutableData *shape = [NSMutableData dataWithLength:width * height * 4];
   NSMutableData *opacity = [NSMutableData dataWithLength:width * height * 4];
   NSMutableData *words = [NSMutableData dataWithLength:width * height];
-  if (!CGRectIsNull(region) &&
-      !TextRasterizeInputs(scene, frame, image, region, shape.mutableBytes, opacity.mutableBytes, words.mutableBytes))
+  BOOL ownCharacters = scene.characters && scene.characters.count <= TextOwnedCharacterLimit;
+  NSMutableData *characters = ownCharacters ? [NSMutableData dataWithLength:width * height] : nil;
+  if (!CGRectIsNull(region) && !TextRasterizeInputs(scene, frame, image, region, shape.mutableBytes, opacity.mutableBytes,
+                                                    words.mutableBytes, characters.mutableBytes))
     return nil;
   TextInputs *inputs = [[TextInputs alloc] init];
   // With no glyphs the inputs sit far off the frame, so every lookup misses
@@ -181,6 +185,8 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   inputs.shape = TextUploadedTexture(device, shape.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.opacity = TextUploadedTexture(device, opacity.bytes, width, height, MTLPixelFormatRGBA8Unorm, 4);
   inputs.words = TextUploadedTexture(device, words.bytes, width, height, MTLPixelFormatR8Unorm, 1);
+  inputs.ownersAreCharacters = ownCharacters;
+  inputs.owners = ownCharacters ? TextUploadedTexture(device, characters.bytes, width, height, MTLPixelFormatR8Unorm, 1) : inputs.words;
   BOOL said = measureSaid && scene && scene.said.word != NSNotFound;
   id<MTLTexture> unmeasured = (!measureText || !said || !measureStrokes)
                                   ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:1 height:1]
@@ -192,7 +198,7 @@ TextInputs *TextInputsFor(TextScene *scene, CGSize frame, CGRect image, CGRect t
   // Nothing inside a letter lies deeper than half its stroke, so the distance
   // inside is measured only half an em in.
   float insideReach = scene ? (float)(TextInsideReach * scene.em * scaleX / factor) : 1;
-  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.textField || !inputs.insideField || !inputs.saidField)
+  if (!inputs.shape || !inputs.opacity || !inputs.words || !inputs.owners || !inputs.textField || !inputs.insideField || !inputs.saidField)
     return nil;
   id<MTLTexture> coverage = nil, values = nil;
   if ((measureText || said) && !TextInputsEncodeFieldCoverage(inputs, metal, commands, YES, &coverage, &values, NULL))

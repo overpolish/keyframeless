@@ -223,6 +223,7 @@ struct RSSmearSettings {
   float4 ownerShift;
   uint motions;
   uint claimed;
+  uint claimShift;
 };
 
 // The motion for source pixel position `pixel` at `place`: the one `owners`
@@ -243,15 +244,16 @@ static uint RSSmearOwner(texture2d<float> owners, texture2d<float> claims, sampl
   if (settings.claimed && apart) {
     float2 last = float2(claims.get_width(), claims.get_height()) - 1.0;
     uint claim = uint(claims.read(uint2(clamp(floor(pixel), 0.0, last))).r * 255.0 + 0.5);
-    if (claim) owner = claim;
+    if (claim) owner = claim + settings.claimShift;
   }
   return owner < settings.motions ? owner : 0;
 }
 
 // Averages `source` along how its content moved: each pixel follows the motion
 // `owners` names in green, as (index) / 255 where its place falls in
-// `ownerFrame`, else motion 0, or the one `claims` names in red the same way
-// where it names one and the owners put the pixel apart from their shape. Motions are two float4 each, an affine map
+// `ownerFrame`, else motion 0, or the one `claims` names in red the same way,
+// `claimShift` further on, where it names one and the owners put the pixel
+// apart from their shape. Motions are two float4 each, an affine map
 // (a, b, c, d) and (tx, ty) from where content is at the end to where it was
 // at the start, in the space `pixel` and `origin` place pixels in. A pixel
 // that content crossed takes it for the share of the time it was there, so

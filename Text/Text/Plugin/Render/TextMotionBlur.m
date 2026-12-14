@@ -131,7 +131,8 @@ static BOOL TextRenderBlended(TextState *state, TextScene *closed, double opens,
 }
 
 // One render smeared along the way each word went: every pixel follows the
-// word nearest it, so what a layer draws around a word moves with it, or the
+// word nearest it, or its character while characters move, so what a layer
+// draws around a word moves with it, or the
 // word a layer claimed it for away from the glyphs, as an extrusion running
 // towards another word is, and pixels beyond reach of any word follow the
 // whole text.
@@ -149,30 +150,40 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
     [commands commit];
     return NO;
   }
-  // Which word each pixel follows: the word under the nearest glyph pixel,
-  // found across the inputs, which reach as far as the layers draw around the
-  // glyphs; a pixel past a nearer reach would stop smearing where a word's
-  // outline or glow trails behind it.
+  // Which piece each pixel follows: the piece under the nearest glyph pixel,
+  // its character while characters move, else its word, found across the
+  // inputs, which reach as far as the layers draw around the glyphs; a pixel
+  // past a nearer reach would stop smearing where a word's outline or glow
+  // trails behind it.
   // They depend only on the inputs, so inputs that are kept keep them too.
   // Measured at the distance fields' resolution over their frame.
   NSUInteger fieldWidth = inputs.fieldWidth, fieldHeight = inputs.fieldHeight;
   float reach = (float)MIN(MAX(fieldWidth, fieldHeight), 1024);
-  id<MTLTexture> owners = inputs.ownerField, coverage = nil, words = nil;
+  id<MTLTexture> owners = inputs.ownerField, coverage = nil, pieces = nil;
   BOOL measure = !owners;
   if (measure) {
     owners = inputs.keepable ? [metal textureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight]
                              : [metal scratchTextureWithFormat:MTLPixelFormatRGBA16Float width:fieldWidth height:fieldHeight forCommands:commands];
-    if (!TextInputsEncodeFieldCoverage(inputs, metal, commands, YES, &coverage, NULL, &words)) owners = nil;
+    if (!TextInputsEncodeFieldCoverage(inputs, metal, commands, YES, &coverage, NULL, &pieces)) owners = nil;
   }
-  // Motion 0 is the whole text's; motion k is word k - 1's, as the words input
-  // numbers them. Each maps where a point is now to where it was as the
-  // shutter opened.
-  NSUInteger count = closed.layout.words.count;
+  // Motion 0 is the whole text's; motion k is piece k - 1's, as the owners
+  // number them, and with characters the words' follow theirs, for what the
+  // layers claim for a word. Each maps where a point is now to where it was
+  // as the shutter opened.
+  NSArray<TextCharacter *> *characters = inputs.ownersAreCharacters ? closed.characters : nil;
+  NSUInteger shift = characters.count, words = closed.layout.words.count, count = shift + words;
   NSMutableData *motions = [NSMutableData dataWithLength:(count + 1) * 2 * sizeof(simd_float4)];
   simd_float4 *motion = motions.mutableBytes;
   for (NSUInteger k = 0; k <= count; ++k) {
-    CGAffineTransform now = k ? CGAffineTransformConcat([closed transformOfWord:k - 1], closed.wholeTransform) : closed.wholeTransform;
-    CGAffineTransform then = k ? CGAffineTransformConcat([opened transformOfWord:k - 1], opened.wholeTransform) : opened.wholeTransform;
+    CGAffineTransform now = closed.wholeTransform, then = opened.wholeTransform;
+    if (k && k <= shift) {
+      NSUInteger word = characters[k - 1].word;
+      now = CGAffineTransformConcat([closed transformOfCharacter:k - 1 word:word], now);
+      then = CGAffineTransformConcat([opened transformOfCharacter:k - 1 word:word], then);
+    } else if (k) {
+      now = CGAffineTransformConcat([closed transformOfWord:k - 1 - shift], now);
+      then = CGAffineTransformConcat([opened transformOfWord:k - 1 - shift], then);
+    }
     CGAffineTransform back = CGAffineTransformConcat(CGAffineTransformInvert(now), then);
     motion[2 * k] = (simd_float4){(float)back.a, (float)back.b, (float)back.c, (float)back.d};
     motion[2 * k + 1] = (simd_float4){(float)back.tx, (float)back.ty, 0, 0};
@@ -187,8 +198,8 @@ static BOOL TextRenderSmeared(TextScene *opened, TextScene *closed, CGSize frame
                                  (float)CGRectGetWidth(inputs.fieldFrame), (float)CGRectGetHeight(inputs.fieldFrame)},
                                 {(float)rest.a, (float)rest.b, (float)rest.c, (float)rest.d},
                                 {(float)rest.tx, (float)rest.ty, 0, 0}};
-  if (!owners || (measure && !RSEncodeDistanceField(metal, commands, coverage, words, (simd_uint2){0, 0}, reach, owners)) ||
-      !RSEncodeSmear(metal, commands, picture, owners, claims, placement, motions, smeared) ||
+  if (!owners || (measure && !RSEncodeDistanceField(metal, commands, coverage, pieces, (simd_uint2){0, 0}, reach, owners)) ||
+      !RSEncodeSmear(metal, commands, picture, owners, claims, (uint32_t)shift, placement, motions, smeared) ||
       !RSEncodeCopy(metal, commands, smeared, output, (simd_uint2){0, 0})) {
     if (error) *error = TextExposureError(@"The GPU could not blur the text's motion.");
     [commands commit];
@@ -217,10 +228,11 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
   TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
   NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
   if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
-  // The smear moves each pixel with its word, so characters moving on their
-  // own blend instead while they move.
-  BOOL charactersMove = TextCharacterTravel(opened, closed) * CGRectGetWidth(image) / frame.width >= TextExposureStill;
-  if (blur == TextMotionBlurSmear && !charactersMove)
+  // The smear tells characters apart by byte-sized numbers, so a text with
+  // more characters than that blends while its characters move.
+  BOOL tooMany = closed.characters.count > TextOwnedCharacterLimit &&
+                 TextCharacterTravel(opened, closed) * CGRectGetWidth(image) / frame.width >= TextExposureStill;
+  if (blur == TextMotionBlurSmear && !tooMany)
     return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, backdrop, error);
   if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
     return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);

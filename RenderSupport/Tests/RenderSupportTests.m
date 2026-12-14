@@ -319,7 +319,7 @@ static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
   RSSmearPlacement placement = {{1, 1}, {0, 0}, {0, 0, Width, Height}, {1, 0, 0, 1}, {0, 0, 0, 0}};
   NSData *motionData = [NSData dataWithBytes:motions length:sizeof motions];
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
-    return RSEncodeSmear(metal, commands, source, owners, nil, placement, motionData, smeared);
+    return RSEncodeSmear(metal, commands, source, owners, nil, 0, placement, motionData, smeared);
   });
   float out[Height][Width][4];
   [smeared getBytes:out bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
@@ -335,7 +335,7 @@ static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
   [owners replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:shifted bytesPerRow:Width * 16];
   placement.ownerShift = (simd_float4){-10, 0, 0, 0};
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
-    return RSEncodeSmear(metal, commands, source, owners, nil, placement, motionData, smeared);
+    return RSEncodeSmear(metal, commands, source, owners, nil, 0, placement, motionData, smeared);
   });
   float moved[Height][Width][4];
   [smeared getBytes:moved bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];
@@ -343,8 +343,9 @@ static void testSmearsFollowTheirOwnersMotion(RSMetal *metal) {
 }
 
 // Claims decide for pixels apart from the owners' shape: the moving column,
-// owned by the still motion but claimed by the moving one, trails as its own
-// motion would have it, while a claim on a pixel at the shape is passed over.
+// owned by the still motion but claimed by the moving one, which the claims
+// name one before it as they are shifted by one, trails as its own motion
+// would have it, while a claim on a pixel at the shape is passed over.
 static void testClaimsDecideApartFromTheShape(RSMetal *metal) {
   id<MTLTexture> source = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
   id<MTLTexture> owners = SharedTexture(metal.device, MTLPixelFormatRGBA32Float, MTLTextureUsageShaderRead);
@@ -365,7 +366,7 @@ static void testClaimsDecideApartFromTheShape(RSMetal *metal) {
       // its shape, the rest well apart from it.
       owned[y][x][0] = y >= 12 ? 0 : 6;
       owned[y][x][1] = 1.0f / 255;
-      claimed[y][x] = 2;
+      claimed[y][x] = 1;
     }
   [source replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:pictures bytesPerRow:Width * 16];
   [owners replaceRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0 withBytes:owned bytesPerRow:Width * 16];
@@ -376,7 +377,7 @@ static void testClaimsDecideApartFromTheShape(RSMetal *metal) {
   RSSmearPlacement placement = {{1, 1}, {0, 0}, {0, 0, Width, Height}, {1, 0, 0, 1}, {0, 0, 0, 0}};
   NSData *motionData = [NSData dataWithBytes:motions length:sizeof motions];
   Run(metal, ^BOOL(id<MTLCommandBuffer> commands) {
-    return RSEncodeSmear(metal, commands, source, owners, claims, placement, motionData, smeared);
+    return RSEncodeSmear(metal, commands, source, owners, claims, 1, placement, motionData, smeared);
   });
   float out[Height][Width][4];
   [smeared getBytes:out bytesPerRow:Width * 16 fromRegion:MTLRegionMake2D(0, 0, Width, Height) mipmapLevel:0];

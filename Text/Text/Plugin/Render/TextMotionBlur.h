@@ -33,8 +33,9 @@ extern const NSUInteger TextExposureSamplesFewest, TextExposureSamplesMost;
 // render of the layers at that moment, and averages them, so the text smears
 // along the path it took and anything a layer animates smears with it. Smear
 // draws it once and smears each pixel along the way the word nearest it went
-// (RSEncodeSmear), whole-text motion beyond reach of any word; a frame where
-// characters move on their own blends, as the smear moves pixels by word. What a layer
+// (RSEncodeSmear), or the character nearest it while characters move,
+// whole-text motion beyond reach of any; a frame moving more characters than
+// the smear tells apart (TextOwnedCharacterLimit) blends. What a layer
 // moves by itself, such as a mark sliding to the said word, a label's tail
 // drawing out or the pen writing, it blurs within its own pass from the
 // exposure it is given (iExposure in TextShaderHost.h), so that never needs

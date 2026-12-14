@@ -41,40 +41,50 @@ static BOOL TextRasterizePlane(TextScene *scene, TextGlyphs which, TextWordPick 
   return YES;
 }
 
-// Each word filled with its number, unsmoothed and replacing what is there,
-// so every pixel holds exactly the number of the word drawn last over it. The
-// outline is stroked too, three quarters of a pixel to either side, so every
-// pixel the smoothed glyphs touch, whose middle lies within 0.71 pixels of
-// the outline, has its word: an edge pixel is part of its word, not between
-// words.
-static BOOL TextRasterizeWords(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *words) {
-  CGContextRef context = TextPlaneContext(frame, image, region, words);
+// Each piece, a word or a character, filled with its number, unsmoothed and
+// replacing what is there, so every pixel holds exactly the number of the
+// piece drawn last over it. The outline is stroked too, three quarters of a
+// pixel to either side, so every pixel the smoothed glyphs touch, whose
+// middle lies within 0.71 pixels of the outline, has its piece: an edge pixel
+// is part of its piece, not between pieces.
+static BOOL TextRasterizePieces(CGSize frame, CGRect image, CGRect region, uint8_t *plane, NSUInteger count,
+                                void (^draw)(NSUInteger piece, CGContextRef context)) {
+  CGContextRef context = TextPlaneContext(frame, image, region, plane);
   if (!context) return NO;
   CGContextSetShouldAntialias(context, NO);
   CGContextSetBlendMode(context, kCGBlendModeCopy);
   CGContextSetTextDrawingMode(context, kCGTextFillStroke);
   CGContextSetLineWidth(context, 1.5 * frame.width / CGRectGetWidth(image));
   CGContextSetLineJoin(context, kCGLineJoinRound);
-  NSUInteger count = scene.layout.words.count;
   for (NSUInteger i = 0; i < count; ++i) {
     CGFloat number = MIN(i + 1, (NSUInteger)255) / 255.0;
     CGContextSetGrayFillColor(context, 1, number);
     CGContextSetGrayStrokeColor(context, 1, number);
-    [scene drawGlyphsOfWord:i inContext:context];
+    draw(i, context);
   }
   CGContextRelease(context);
   return YES;
 }
 
 BOOL TextRasterizeInputs(TextScene *scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
-                         uint8_t *opacity, uint8_t *words) {
+                         uint8_t *opacity, uint8_t *words, uint8_t *characters) {
   size_t width = (size_t)CGRectGetWidth(region), height = (size_t)CGRectGetHeight(region), pixels = width * height;
   if (!width || !height || frame.width <= 0 || frame.height <= 0) return NO;
   memset(shape, 0, pixels * 4);
   memset(opacity, 0, pixels * 4);
   memset(words, 0, pixels);
+  if (characters) memset(characters, 0, pixels);
   if (!scene) return YES;
-  if (!TextRasterizeWords(scene, frame, image, region, words)) return NO;
+  if (!TextRasterizePieces(frame, image, region, words, scene.layout.words.count, ^(NSUInteger word, CGContextRef context) {
+        [scene drawGlyphsOfWord:word inContext:context];
+      }))
+    return NO;
+  if (characters && scene.characters &&
+      !TextRasterizePieces(frame, image, region, characters, scene.characters.count,
+                           ^(NSUInteger character, CGContextRef context) {
+                             [scene drawGlyphsOfCharacter:character inContext:context];
+                           }))
+    return NO;
   // Classes a scene cannot have are skipped: no accent without accented
   // words, no said word in a look that does not follow speech.
   BOOL accents = scene.state.look.accent && scene.state.markup.accentRanges.count;

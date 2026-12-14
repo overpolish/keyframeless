@@ -24,10 +24,11 @@ NS_ASSUME_NONNULL_BEGIN
 // host's pixels, y up. `words`, a byte a pixel, holds one more than the
 // index of the word covering each pixel, up to 255, a pixel its smoothed edge
 // touches included, and 0 between words, so a shader can treat words apart
-// and a pixel near the glyphs can find its word. All three are cleared first, so a nil scene
-// yields empty ones.
+// and a pixel near the glyphs can find its word. `characters`, given while
+// the scene's characters move, holds the same for its characters, up to 255.
+// All are cleared first, so a nil scene yields empty ones.
 BOOL TextRasterizeInputs(TextScene *_Nullable scene, CGSize frame, CGRect image, CGRect region, uint8_t *shape,
-                         uint8_t *opacity, uint8_t *words);
+                         uint8_t *opacity, uint8_t *words, uint8_t *_Nullable characters);
 
 // A shader-readable texture holding `bytes`, `width` by `height` pixels of
 // `format` packed `bytesPerPixel` apart. Nil when the GPU cannot make room.

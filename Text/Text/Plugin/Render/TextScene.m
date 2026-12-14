@@ -181,6 +181,22 @@ static CGPoint TextCentre(CGRect rect) {
   if (index < _words.count) [self drawGlyphs:TextGlyphsAll only:index shape:YES inContext:context];
 }
 
+- (void)drawGlyphsOfCharacter:(NSUInteger)index inContext:(CGContextRef)context {
+  if (index >= _characters.count) return;
+  NSMutableData *picked = [NSMutableData dataWithLength:_characters.count * sizeof(CGFloat)];
+  CGFloat *alphas = picked.mutableBytes;
+  alphas[index] = ((const CGFloat *)_characterAlphas.bytes)[index] > 0 ? 1 : 0;
+  CGContextSaveGState(context);
+  CGContextConcatCTM(context, _inputTransform);
+  [self.layout drawGlyphs:TextGlyphsAll
+                inContext:context
+               characters:_characters
+               transforms:_characterTransforms.bytes
+                   alphas:alphas
+                    alpha:0];
+  CGContextRestoreGState(context);
+}
+
 // Every word, or word `only` alone with the spaces left out.
 - (void)drawGlyphs:(TextGlyphs)which only:(NSUInteger)only shape:(BOOL)shape inContext:(CGContextRef)context {
   NSUInteger count = _words.count;

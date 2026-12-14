@@ -107,7 +107,8 @@ typedef struct {
 // the same way for content drawn apart from the shape `owners` was measured
 // from, such as an extrusion running off a letter towards another: it
 // decides for a pixel more than one of the owners' pixels from that shape, as
-// their red measures, where it names one. A motion is two simd_float4, (a, b, c, d) and (tx, ty, 0, 0),
+// their red measures, where it names one, naming motion `claimShift` further
+// on than its number, so claims can name motions the owners do not. A motion is two simd_float4, (a, b, c, d) and (tx, ty, 0, 0),
 // the affine map from where content is at the end to where it was at the
 // start. Each pixel averages the source along the way from it to where its
 // content ended up, so content leaves a trail it covered for part of the time,
@@ -115,7 +116,7 @@ typedef struct {
 // catch thin lines such as outlines only now and then. Overlapping or turning content smears only what the one
 // picture shows of it.
 BOOL RSEncodeSmear(RSMetal *metal, id<MTLCommandBuffer> commands, id<MTLTexture> source, id<MTLTexture> owners,
-                   id<MTLTexture> _Nullable claims, RSSmearPlacement placement, NSData *motions,
+                   id<MTLTexture> _Nullable claims, uint32_t claimShift, RSSmearPlacement placement, NSData *motions,
                    id<MTLTexture> destination);
 
 NS_ASSUME_NONNULL_END

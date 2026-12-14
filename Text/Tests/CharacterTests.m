@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // Characters moving on their own: what a character is, each taking its set
-// of the cycle, word by word as its word is said, and blurred whole.
+// of the cycle, word by word as its word is said, and smeared each its own
+// way.
 #import "SceneSupport.h"
 #import "TextLookJSON.h"
 #import "TextMotionBlur.h"
@@ -81,14 +82,15 @@ static void testCharactersComeWithTheirWord(void) {
   assert(lift(3) > 10 && lift(3) < 100 && Near(lift(5), 108, 1));
 }
 
-// A frame where characters move on their own blends rather than smears,
-// as the smear moves pixels by word: a smearing look draws it as the same
-// look blending does.
-static void testMovingCharactersBlend(void) {
+// Characters moving apart within a word that holds still each smear their
+// own way: the smear reaches as far as blending whole renders does and
+// softens more edges than the sharp frame has, as it would not if pixels
+// followed their word.
+static void testMovingCharactersSmearApart(void) {
   NSMutableDictionary *look = [@{@"motion" : @{@"in" : @{@"character" : @{
     @"cycle" : @[ From(@"offsetX", -1), From(@"offsetX", 1) ], @"spreadMs" : @200
   }}}} mutableCopy];
-  float *(^render)(NSString *) = ^float *(NSString *blur) {
+  float *(^render)(NSString *, double) = ^float *(NSString *blur, double exposure) {
     look[@"motionBlur"] = blur;
     RSMetal *metal = TestMetal();
     MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float
@@ -98,21 +100,31 @@ static void testMovingCharactersBlend(void) {
     descriptor.usage = MTLTextureUsageRenderTarget;
     descriptor.storageMode = MTLStorageModeShared;
     id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
-    assert(TextRenderExposed(CharacterState(@"WORD", look, (TextTiming){0.15, 4, {YES, YES}, 1.0 / 30}), Frame.size, Frame, Frame,
+    assert(TextRenderExposed(CharacterState(@"WORD", look, (TextTiming){0.15, 4, {YES, YES}, exposure}), Frame.size, Frame, Frame,
                              metal, output, nil, NULL));
     float *pixels = malloc(1920 * 1080 * 4 * sizeof(float));
     [output getBytes:pixels bytesPerRow:1920 * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, 1920, 1080) mipmapLevel:0];
     return pixels;
   };
-  float *smeared = render(@"smear"), *blended = render(@"blend");
-  size_t inked = 0;
-  for (size_t i = 0; i < 1920 * 1080; ++i) {
-    assert(fabsf(smeared[4 * i + 3] - blended[4 * i + 3]) < 1e-4f);
-    inked += blended[4 * i + 3] > 0.5f;
-  }
-  assert(inked > 1000);
+  float *smeared = render(@"smear", 1.0 / 30), *blended = render(@"blend", 1.0 / 30), *sharp = render(@"smear", 0);
+  Ink (^bounds)(float *) = ^Ink(float *pixels) {
+    uint8_t *coverage = malloc(1920 * 1080);
+    for (size_t i = 0; i < 1920 * 1080; ++i) coverage[i] = (uint8_t)lroundf(fminf(fmaxf(pixels[4 * i + 3], 0), 1) * 255);
+    Ink ink = InkBounds(coverage, 1920, 1080);
+    free(coverage);
+    return ink;
+  };
+  size_t (^soft)(float *) = ^size_t(float *pixels) {
+    size_t count = 0;
+    for (size_t i = 0; i < 1920 * 1080; ++i) count += pixels[4 * i + 3] > 0.05f && pixels[4 * i + 3] < 0.9f;
+    return count;
+  };
+  Ink smear = bounds(smeared), blend = bounds(blended);
+  assert(labs((long)smear.left - (long)blend.left) <= 3 && labs((long)smear.right - (long)blend.right) <= 3);
+  assert(soft(smeared) > 2 * soft(sharp));
   free(smeared);
   free(blended);
+  free(sharp);
 }
 
 int main(void) {
@@ -120,7 +132,7 @@ int main(void) {
     testCharactersAreWhatReadersSee();
     testCharactersComeFromTheirSides();
     testCharactersComeWithTheirWord();
-    testMovingCharactersBlend();
+    testMovingCharactersSmearApart();
     puts("CharacterTests passed");
   }
   return 0;
