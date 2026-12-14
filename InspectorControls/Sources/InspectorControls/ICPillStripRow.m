@@ -9,7 +9,7 @@
 #import "ICInspectorRow.h"
 #import "InspectorTokens.h"
 
-static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6, ICKeyframeButtonSize = 16;
+static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6;
 
 @interface ICPillStripView : NSView
 @end
@@ -36,10 +36,6 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6, 
   _strip = [[ICPillStripView alloc] initWithFrame:NSZeroRect];
   _scrollView.documentView = _strip;
   [self addSubview:_scrollView];
-  _keyframeButton = [[ICKeyframeButton alloc] initWithFrame:NSMakeRect(0, 0, ICKeyframeButtonSize, ICKeyframeButtonSize)];
-  _keyframeButton.target = self;
-  _keyframeButton.action = @selector(keyframePressed:);
-  [self addSubview:_keyframeButton];
   _titles = @[];
   _pills = @[];
   _selectedIndex = -1;
@@ -86,8 +82,6 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6, 
 - (void)setEnabled:(BOOL)enabled {
   _enabled = enabled;
   for (NSButton *pill in _pills) pill.enabled = enabled;
-  _keyframeButton.enabled = enabled;
-  _keyframeButton.needsDisplay = YES;
   _titleLabel.textColor = enabled ? ICInspectorTokens.labelColor : ICInspectorTokens.disabledTextColor;
 }
 
@@ -98,16 +92,12 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6, 
   if (self.onPick) self.onPick((NSUInteger)pill.tag);
 }
 
-- (void)keyframePressed:(id)__unused sender {
-  if (self.onKeyframe) self.onKeyframe();
-}
-
 - (NSSize)intrinsicContentSize {
   return NSMakeSize(NSViewNoIntrinsicMetric, ICInspectorRowHeight);
 }
 
-// The label column of ICInspectorRow, the pills from the value column to the
-// value edge, and the keyframe button where the host centres its own.
+// The label column of ICInspectorRow and the pills from the value column to
+// the value edge.
 - (void)layout {
   [super layout];
   CGFloat width = NSWidth(self.bounds);
@@ -115,8 +105,6 @@ static const CGFloat ICPillGap = 4, ICPillMinimumWidth = 30, ICPillPadding = 6, 
   _titleLabel.frame = NSMakeRect(ICInspectorLabelInset, ICInspectorLabelY, MAX(0, labelWidth - 27), ICInspectorTextHeight);
   _scrollView.frame = NSMakeRect(labelWidth, 0, MAX(0, ICInspectorValueEdge(width) - labelWidth), ICInspectorRowHeight);
   [_strip setFrameSize:NSMakeSize(NSWidth(_strip.frame), ICInspectorRowHeight)];
-  _keyframeButton.frame = NSMakeRect(width - ICInspectorKeyframeCentreInset - ICKeyframeButtonSize / 2,
-                                     (ICInspectorRowHeight - ICKeyframeButtonSize) / 2, ICKeyframeButtonSize, ICKeyframeButtonSize);
   [_scrollView reflectScrolledClipView:_scrollView.contentView];
 }
 

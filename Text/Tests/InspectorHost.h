@@ -6,7 +6,7 @@
 // custom view uses. It answers the parameter APIs with the string and number
 // methods the rows call, without claiming the rest of those protocols.
 // `refuseWrites` makes it turn down parameter writes, as a host may.
-@interface InspectorHost : NSObject <PROAPIAccessing, FxCustomParameterActionAPI_v4, FxUndoAPI, FxKeyframeAPI_v3>
+@interface InspectorHost : NSObject <PROAPIAccessing, FxCustomParameterActionAPI_v4, FxUndoAPI>
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, id> *values;
 @property(nonatomic) BOOL refuseWrites;
 @property(nonatomic) NSInteger actionDepth, undoDepth, writes, depthAtWrite, undoDepthAtWrite;
@@ -17,14 +17,12 @@
 @property(nonatomic) NSInteger rangeChanges;
 // Flags set through the parameter setting API, by parameter ID.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *flags;
-// How many times the keyframe API was asked about keyframes, and how many of
-// those from the main thread.
-@property(atomic) NSInteger keyframeQueries, mainThreadKeyframeQueries;
 // The playhead, one second in unless set.
 @property(nonatomic) CMTime time;
-// Keyframes by parameter ID: each a time in seconds and the number set
-// there, in time order. A keyframed number reads as the last keyframe at or
-// before the time, or the first, and a write at a keyframe's time sets it;
-// one with no keyframes reads and writes `values`.
+// Keyframes of Said Word, a custom parameter, as the host keeps them: each a
+// time in seconds and the word set there, in time order. Keyframed, it reads
+// as the last keyframe at or before the time, or the first, and a value set
+// at a time sets the keyframe there or adds one; with none it reads and
+// writes `values`, as a number.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray<NSNumber *> *> *> *keyframes;
 @end

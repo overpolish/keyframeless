@@ -8,6 +8,7 @@
 #import "TextDrag.h"
 #import "TextFonts.h"
 #import "TextParameters.h"
+#import "TextSaidWordValue.h"
 
 @implementation TextOSC {
   // The geometry and box when the drag began; drags are measured from them.
@@ -110,6 +111,11 @@
   if (OSCHandleIsCorner(drag.handle)) return @"Scale Text";
   if (drag.handle == OSCHandleBody) return @"Move Text";
   return @"Change Text Width";
+}
+
+// The same table as the plugin's, as the host may decode through either.
+- (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
+  return TextCustomParameterClasses(parameterID);
 }
 
 @end

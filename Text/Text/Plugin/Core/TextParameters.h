@@ -22,11 +22,12 @@
 // - Line Spacing is in frame pixels; Tracking is a percentage of the size.
 // - Look holds the rest of the style as JSON (TextLookJSON.h), and Template
 //   the number of the template it came from, 0 for none.
-// - Word (Said Word in the inspector) is keyframed, by FCPXML or by hand, with
-//   when each word is said, counting the words: below 1 before the first,
-//   each word's number from 1 as it starts, one past the last once the marks
-//   clear (Core/TextState.m). The Said Word row edits and keyframes it, and
-//   dims while the clip's look ignores it.
+// - Said Word is keyframed, by FCPXML or in the inspector, with when each
+//   word is said, counting the words: 0 paces the words evenly where nothing
+//   is keyframed, and otherwise below 1 is before the first, each word's
+//   number from 1 as it starts, one past the last once the marks clear
+//   (Core/TextState.m). It is a custom parameter (TextSaidWordValue.h), so the
+//   host keyframes it natively beside its own view, the Said Word row.
 // - Animate In and Animate Out are whether the look's motion plays as the
 //   clip starts and ends, edited through the Animate row.
 // - Word by Word makes each word come on as it is said, playing the look's
@@ -36,7 +37,8 @@
 //
 // Retired IDs stay unused so an old project's value is never read as
 // something else: 3 was a font menu, which crashes FCPXML import and export
-// in FCP 13.0, and 9 the Alignment row, now in the Creator.
+// in FCP 13.0, 9 the Alignment row, now in the Creator, 21 Said Word as a
+// whole number and 25 a row of its own, before it was a custom parameter.
 enum {
   TextParameterString = 1,
   TextParameterPosition = 2,
@@ -56,17 +58,14 @@ enum {
   TextParameterAnimateIn = 18,
   TextParameterAnimateOut = 19,
   TextParameterTextRow = 20,
-  TextParameterWord = 21,
   TextParameterWordByWord = 22,
   TextParameterStyleRow = 23,
   TextParameterAnimateRow = 24,
-  TextParameterSaidWordRow = 25,
+  TextParameterSaidWord = 26,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";
 
-// Said Word's limit stays high so no keyframed count is ever clamped.
-static const int TextSaidWordMaximum = 10000;
 
 // Parameter ranges, shared by registration and the on-screen control's drags.
 static const double TextSizeMinimum = 1, TextSizeMaximum = 2000;

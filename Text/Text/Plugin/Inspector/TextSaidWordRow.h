@@ -10,24 +10,19 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// The inspector's Said Word row: Auto and a pill for each word of the clip's
-// text, bound to the hidden Said Word parameter (TextParameters.h), with its
-// own keyframe button as the host shows none for a hidden parameter.
+// The Said Word parameter's own inspector view (TextParameters.h): Auto and a
+// pill for each word of the clip's text. Said Word is a custom parameter the
+// host keyframes natively, with its own keyframe controls in the gutter
+// beside this view.
 //
-// On each refresh tick the pill of the word said at the playhead lights, or
-// Auto while the words are paced evenly, and the button fills on a keyframe
-// the row knows of: keyframes are read only while the row edits them, off the
-// main thread, never on the tick, as Final Cut Pro can hang reading them.
-// Picking a word sets it at the playhead, for the whole clip until Said Word
-// is keyframed and at a keyframe there once it is, as a host control does;
-// Auto takes the keyframes away and paces the words again. The button adds a
-// keyframe at the playhead or removes the one there. Each is one undo step.
-// The row dims while the clip's look ignores which word is said.
+// On each refresh tick the pill of the word said at the playhead lights, Auto
+// at 0. Picking a word sets it at the playhead in one undo step, and the host
+// keyframes it there when Said Word is keyframed, or sets the whole clip's
+// word when it is not, as it does for any parameter; Auto sets 0, pacing the
+// words evenly where nothing is keyframed. The row dims while the clip's look
+// ignores which word is said.
 @interface TextSaidWordRow : ICPillStripRow <KFInspectorRefreshable>
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock;
-// Whether an edit is still on its way to the host: edits run off the main
-// thread, as a keyframe call made from it can hang Final Cut Pro.
-@property(nonatomic, readonly, getter=isEditing) BOOL editing;
 @end
 
 NS_ASSUME_NONNULL_END

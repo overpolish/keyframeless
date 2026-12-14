@@ -20,6 +20,7 @@
 #import "TextTemplateRow.h"
 #import "TextAnimateRow.h"
 #import "TextSaidWordRow.h"
+#import "TextSaidWordValue.h"
 #import "TextStyleRow.h"
 #import "TextTextRow.h"
 
@@ -63,7 +64,7 @@ static TextTemplate *TextDefaultTemplate(void) {
 }
 
 // Everything but the Template row, Text, the Font row, the Style row, the
-// Animate row, Word by Word and the Said Word row is hidden: a template or the Creator sets it
+// Animate row, Word by Word and Said Word is hidden: a template or the Creator sets it
 // (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
@@ -90,7 +91,14 @@ static TextTemplate *TextDefaultTemplate(void) {
                                parameterID:TextParameterWordByWord
                               defaultValue:initial.look.words.reveal
                             parameterFlags:kFxParameterFlag_DEFAULT] &&
-         KFAddCustomView(creation, TextParameterSaidWordRow) &&
+         // A whole number in a custom parameter, so the host keyframes it
+         // natively beside the Said Word row and FCPXML can set it
+         // (docs/host/parameters.md); at 0 with no keyframes the words are
+         // paced evenly.
+         [creation addCustomParameterWithName:@"Said Word"
+                                  parameterID:TextParameterSaidWord
+                                 defaultValue:[TextSaidWordValue valueWithWord:0]
+                               parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH] &&
          KFAddHiddenString(creation, @"Text", TextParameterString, @"Text") &&
          KFAddHiddenString(creation, @"Font Name", TextParameterFontName, initial.fontName) &&
          KFAddHiddenString(creation, @"Look", TextParameterLook, initial.look.JSONString) &&
@@ -149,19 +157,7 @@ static TextTemplate *TextDefaultTemplate(void) {
                                  parameterID:TextParameterPosition
                                     defaultX:0.5
                                     defaultY:0.5
-                              parameterFlags:hidden] &&
-         // A whole number, so FCPXML or the Said Word row can keyframe which
-         // word is said when; at 0 with no keyframes the words are paced
-         // evenly.
-         [creation addIntSliderWithName:@"Said Word"
-                            parameterID:TextParameterWord
-                           defaultValue:0
-                           parameterMin:0
-                           parameterMax:TextSaidWordMaximum
-                              sliderMin:0
-                              sliderMax:TextSaidWordMaximum
-                                  delta:1
-                         parameterFlags:hidden];
+                              parameterFlags:hidden];
 }
 
 - (NSView *)createViewForParameterID:(UInt32)parameterID {
@@ -171,7 +167,7 @@ static TextTemplate *TextDefaultTemplate(void) {
   }
   if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow &&
       parameterID != TextParameterTextRow && parameterID != TextParameterStyleRow &&
-      parameterID != TextParameterAnimateRow && parameterID != TextParameterSaidWordRow)
+      parameterID != TextParameterAnimateRow && parameterID != TextParameterSaidWord)
     return nil;
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterTemplateRow) {
@@ -190,19 +186,13 @@ static TextTemplate *TextDefaultTemplate(void) {
     return [[TextStyleRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   if (parameterID == TextParameterAnimateRow)
     return [[TextAnimateRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
-  if (parameterID == TextParameterSaidWordRow)
+  if (parameterID == TextParameterSaidWord)
     return [[TextSaidWordRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
   return [[TextFontRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
 }
 
-// The rows' parameters hold no values of their own (KFAddCustomView), but the
-// host decodes every custom parameter through this table.
 - (NSSet<Class> *)classesForCustomParameterID:(UInt32)parameterID {
-  BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
-             parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow ||
-             parameterID == TextParameterStyleRow || parameterID == TextParameterAnimateRow ||
-             parameterID == TextParameterSaidWordRow;
-  return row ? [NSSet setWithObject:NSNumber.class] : [NSSet set];
+  return TextCustomParameterClasses(parameterID);
 }
 
 - (BOOL)pluginState:(NSData *_Nonnull *_Nullable)pluginState

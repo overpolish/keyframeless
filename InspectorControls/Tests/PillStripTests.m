@@ -2,7 +2,7 @@
 // The pill strip: one pill lit at a time, shown without reporting, a pick
 // reported once and kept lit even when the lit pill is clicked again, pills
 // rebuilt only for new titles, the strip scrolling the lit pill into view,
-// and the keyframe button in the host's gutter.
+// and the host's keyframe gutter left free.
 #import <AppKit/AppKit.h>
 #import <assert.h>
 #import <math.h>
@@ -19,13 +19,10 @@ static NSArray<NSString *> *Words(NSUInteger count) {
 
 static void testOnePillIsLit(void) {
   ICPillStripRow *row = [[ICPillStripRow alloc] initWithLabel:@"Said Word"];
-  __block NSInteger picks = 0, picked = -1, keyframes = 0;
+  __block NSInteger picks = 0, picked = -1;
   row.onPick = ^(NSUInteger index) {
     ++picks;
     picked = (NSInteger)index;
-  };
-  row.onKeyframe = ^{
-    ++keyframes;
   };
   row.titles = Words(4);
   NSArray<NSButton *> *first = row.pills;
@@ -45,16 +42,13 @@ static void testOnePillIsLit(void) {
   assert(row.selectedIndex == -1);
   row.selectedIndex = 7;
   assert(row.selectedIndex == -1);
-  [row.keyframeButton performClick:nil];
-  assert(keyframes == 1);
-  row.keyframeButton.keyed = YES;
   row.enabled = NO;
-  assert(!row.pills[0].enabled && !row.keyframeButton.enabled && [row.titleLabel.textColor isEqual:ICInspectorTokens.disabledTextColor]);
+  assert(!row.pills[0].enabled && [row.titleLabel.textColor isEqual:ICInspectorTokens.disabledTextColor]);
 }
 
 // Sized by constraints as an inspector sizes it, the strip runs from the
-// value column to the value edge, the keyframe button sits where the host
-// centres its own, and lighting a pill out of sight scrolls it into view.
+// value column to the value edge, leaving the host's keyframe gutter free,
+// and lighting a pill out of sight scrolls it into view.
 static void testTheStripScrollsToTheLitPill(void) {
   NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 100)
                                                  styleMask:NSWindowStyleMaskTitled
@@ -74,7 +68,7 @@ static void testTheStripScrollsToTheLitPill(void) {
   [window layoutIfNeeded];
   assert(fabs(NSHeight(row.frame) - ICInspectorRowHeight) < 0.5);
   assert(fabs(NSMaxX(row.scrollView.frame) - ICInspectorValueEdge(400)) < 0.5);
-  assert(fabs(NSMidX(row.keyframeButton.frame) - (400 - ICInspectorKeyframeCentreInset)) < 0.5);
+  for (NSView *view in row.subviews) assert(NSMaxX(view.frame) <= ICInspectorValueEdge(400) + 0.5);
   NSClipView *clip = row.scrollView.contentView;
   assert(NSMinX(clip.bounds) == 0 && row.scrollView.edgeFades.start == 0 && row.scrollView.edgeFades.end > 0);
   row.selectedIndex = 29;
@@ -90,6 +84,6 @@ int main(void) {
     testOnePillIsLit();
     testTheStripScrollsToTheLitPill();
   }
-  puts("PillStripTests: one lit pill, quiet showing, picks, rebuilding, scrolling to the lit pill and the keyframe gutter passed");
+  puts("PillStripTests: one lit pill, quiet showing, picks, rebuilding, scrolling to the lit pill and a free keyframe gutter passed");
   return 0;
 }

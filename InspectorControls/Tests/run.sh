@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICPanelRow ICToggleRow ICInspectorButton ICKeyframeButton ICPillStripRow; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICPanelRow ICToggleRow ICInspectorButton ICPillStripRow; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -126,7 +126,7 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -fsanitize=address,undefined \
   -I "$root/InspectorControls/Sources/InspectorControls/include" \
-  "$root/InspectorControls/Tests/PillStripTests.m" "$test_tmp/ICPillStripRow.o" "$test_tmp/ICKeyframeButton.o" \
+  "$root/InspectorControls/Tests/PillStripTests.m" "$test_tmp/ICPillStripRow.o" \
   "$test_tmp/ICInspectorButton.o" "$test_tmp/ICFadingScrollView.o" "$test_tmp/ICInspectorRow.o" "$test_tmp/InspectorTokens.o" \
   "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueFieldEditor.o" "$test_tmp/ICValueTextField+Scrub.o" \
   "$test_tmp/ICValueFieldNavigation.o" "$test_tmp/ICContextMenu.o" \

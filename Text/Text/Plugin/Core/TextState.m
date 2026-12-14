@@ -8,6 +8,7 @@
 #import "TextArrangement.h"
 #import "TextLookJSON.h"
 #import "TextParameters.h"
+#import "TextSaidWordValue.h"
 
 // Alignment and Anchor arrive as numbers, also from FCPXML, so anything
 // outside their three values is taken as the middle one.
@@ -36,7 +37,7 @@ static TextTiming TextTimingAt(id<PROAPIAccessing> apiManager, CMTime time, Text
                           isfinite(frameSeconds) ? frameSeconds : 0, play);
 }
 
-// The Word parameter is read at the frame's own time, where keyframes set in
+// Said Word is read at the frame's own time, where keyframes set in
 // Final Cut Pro sit. FCPXML that writes them scales its times to the title's
 // timeline, which FCP stretches over the clip (docs/host/parameters.md); a
 // reading past the clip's end would only find the value there.
@@ -50,9 +51,9 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   CMTimeScale scale = time.timescale ?: 60000;
   double first = CMTimeGetSeconds(start);
   return TextWordTimesCounted(^double(double seconds) {
-    int value = 0;
-    [get getIntValue:&value fromParameter:TextParameterWord atTime:CMTimeMakeWithSeconds(first + seconds, scale)];
-    return (double)value;
+    NSObject<NSSecureCoding, NSCopying> *value = nil;
+    [get getCustomParameterValue:&value fromParameter:TextParameterSaidWord atTime:CMTimeMakeWithSeconds(first + seconds, scale)];
+    return [value isKindOfClass:TextSaidWordValue.class] ? (double)((TextSaidWordValue *)value).word : 0;
   }, CMTimeGetSeconds(duration), CMTimeGetSeconds(time) - first, count, look.words.visible);
 }
 

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 #import "InspectorHost.h"
 
+#import "TextSaidWordValue.h"
+
 @implementation InspectorHost
 - (instancetype)init {
   if ((self = [super init])) {
@@ -26,11 +28,6 @@
 }
 - (NSMutableArray<NSMutableArray<NSNumber *> *> *)keysOf:(NSUInteger)parameterID {
   return self.keyframes[@(parameterID)];
-}
-- (NSMutableArray<NSNumber *> *)keyAt:(CMTime)time of:(NSUInteger)parameterID {
-  for (NSMutableArray<NSNumber *> *key in [self keysOf:parameterID])
-    if (fabs(key[0].doubleValue - CMTimeGetSeconds(time)) < 1e-6) return key;
-  return nil;
 }
 - (BOOL)startUndoGroup:(NSString *)name {
   self.undoDepth++;
@@ -59,97 +56,50 @@
   return [self write:string to:parameterID];
 }
 - (BOOL)getIntValue:(int *)value fromParameter:(UInt32)parameterID atTime:(CMTime)time {
-  NSArray<NSMutableArray<NSNumber *> *> *keys = [self keysOf:parameterID];
-  if (keys.count) {
-    NSNumber *found = keys.firstObject[1];
-    for (NSArray<NSNumber *> *key in keys)
-      if (key[0].doubleValue <= CMTimeGetSeconds(time) + 1e-6) found = key[1];
-    *value = found.intValue;
-    return YES;
-  }
   id stored = self.values[@(parameterID)];
   if (![stored isKindOfClass:NSNumber.class]) return NO;
   *value = [stored intValue];
   return YES;
 }
 - (BOOL)setIntValue:(int)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
-  NSMutableArray<NSNumber *> *key = [self keyAt:time of:parameterID];
-  if (key) {
-    self.writes++;
-    if (self.refuseWrites) return NO;
-    key[1] = @(value);
-    return YES;
-  }
   return [self write:@(value) to:parameterID];
 }
-- (NSError *)channelCount:(NSUInteger *)count forParameter:(NSUInteger)parameterID {
-  *count = 1;
-  return nil;
+- (BOOL)getCustomParameterValue:(NSObject<NSSecureCoding, NSCopying> **)value
+                  fromParameter:(UInt32)parameterID
+                         atTime:(CMTime)time {
+  NSArray<NSMutableArray<NSNumber *> *> *keys = [self keysOf:parameterID];
+  NSNumber *word = self.values[@(parameterID)];
+  if (keys.count) {
+    word = keys.firstObject[1];
+    for (NSArray<NSNumber *> *key in keys)
+      if (key[0].doubleValue <= CMTimeGetSeconds(time) + 1e-6) word = key[1];
+  }
+  if (!word) return NO;
+  *value = [TextSaidWordValue valueWithWord:word.intValue];
+  return YES;
 }
-- (NSError *)keyframeCount:(NSUInteger *)count forParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channelIndex {
-  self.keyframeQueries++;
-  if (NSThread.isMainThread) self.mainThreadKeyframeQueries++;
-  *count = [self keysOf:parameterID].count;
-  return nil;
-}
-- (NSError *)keyframe:(FxKeyframe *)keyframe
-         forParameter:(NSUInteger)parameterID
-              channel:(NSUInteger)channelIndex
-             andIndex:(NSUInteger)keyframeIndex {
-  NSArray *keys = [self keysOf:parameterID];
-  if (keyframeIndex >= keys.count) return [NSError errorWithDomain:@"InspectorHost" code:1 userInfo:nil];
-  memset(keyframe, 0, sizeof *keyframe);
-  keyframe->version = 1;
-  keyframe->time = CMTimeMakeWithSeconds([keys[keyframeIndex][0] doubleValue], 600);
-  return nil;
-}
-- (NSError *)setKeyframeIndex:(NSUInteger)keyframeIndex
-                 withKeyframe:(const FxKeyframe *)keyframe
-                 forParameter:(NSUInteger)parameterID
-                   andChannel:(NSUInteger)channelIndex {
-  return nil;
-}
-// A new keyframe takes the value the parameter has at its time.
-- (NSError *)addKeyframe:(const FxKeyframe *)keyframe toParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channelIndex {
-  int value = 0;
-  [self getIntValue:&value fromParameter:(UInt32)parameterID atTime:keyframe->time];
-  NSMutableArray *keys = [self keysOf:parameterID] ?: [NSMutableArray array];
-  self.keyframes[@(parameterID)] = keys;
-  [keys addObject:[@[ @(CMTimeGetSeconds(keyframe->time)), @(value) ] mutableCopy]];
-  [keys sortUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) {
-    return [a[0] compare:b[0]];
+- (BOOL)setCustomParameterValue:(NSObject<NSSecureCoding, NSCopying> *)value
+                    toParameter:(UInt32)parameterID
+                         atTime:(CMTime)time {
+  if (![value isKindOfClass:TextSaidWordValue.class]) return NO;
+  NSNumber *word = @(((TextSaidWordValue *)value).word);
+  NSMutableArray<NSMutableArray<NSNumber *> *> *keys = [self keysOf:parameterID];
+  if (!keys.count) return [self write:word to:parameterID];
+  self.writes++;
+  self.depthAtWrite = self.actionDepth;
+  self.undoDepthAtWrite = self.undoDepth;
+  if (self.refuseWrites) return NO;
+  double seconds = CMTimeGetSeconds(time);
+  for (NSMutableArray<NSNumber *> *key in keys)
+    if (fabs(key[0].doubleValue - seconds) < 1e-6) {
+      key[1] = word;
+      return YES;
+    }
+  [keys addObject:[@[ @(seconds), word ] mutableCopy]];
+  [keys sortUsingComparator:^NSComparisonResult(NSArray *x, NSArray *y) {
+    return [x[0] compare:y[0]];
   }];
-  return nil;
-}
-- (NSError *)removeKeyframeAtIndex:(NSUInteger)keyframeIndex fromParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channelIndex {
-  NSMutableArray *keys = [self keysOf:parameterID];
-  if (keyframeIndex >= keys.count) return [NSError errorWithDomain:@"InspectorHost" code:1 userInfo:nil];
-  // The value where the keyframes leave off stays as the parameter's own.
-  if (keys.count == 1) self.values[@(parameterID)] = keys[0][1];
-  [keys removeObjectAtIndex:keyframeIndex];
-  return nil;
-}
-- (NSError *)removeAllKeyframesForParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channelIndex {
-  [[self keysOf:parameterID] removeAllObjects];
-  return nil;
-}
-- (NSError *)parameter:(NSUInteger)parameterID channel:(NSUInteger)channelIndex hasKeyframe:(BOOL *)hasKeyframe atTime:(CMTime)time {
-  self.keyframeQueries++;
-  if (NSThread.isMainThread) self.mainThreadKeyframeQueries++;
-  *hasKeyframe = [self keyAt:time of:parameterID] != nil;
-  return nil;
-}
-- (NSError *)keyframe:(FxKeyframe *)keyframe
-       atOrBeforeTime:(CMTime)time
-        fromParameter:(NSUInteger)parameterID
-           andChannel:(NSUInteger)channelIndex {
-  return [NSError errorWithDomain:@"InspectorHost" code:1 userInfo:nil];
-}
-- (NSError *)keyframe:(FxKeyframe *)keyframe
-        atOrAfterTime:(CMTime)time
-        fromParameter:(NSUInteger)parameterID
-           andChannel:(NSUInteger)channelIndex {
-  return [NSError errorWithDomain:@"InspectorHost" code:1 userInfo:nil];
+  return YES;
 }
 - (BOOL)getBoolValue:(BOOL *)value fromParameter:(UInt32)parameterID atTime:(CMTime)time {
   id stored = self.values[@(parameterID)];
