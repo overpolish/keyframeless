@@ -67,14 +67,23 @@ static NSString *const TextPrelude =
      "  ivec2 texel = ivec2(clamp(uv * ssLanes[17].zw, vec2(0.0), ssLanes[17].zw - 1.0));\n"
      "  return int(texelFetch(iTextWords, texel, 0).r * 255.0 + 0.5) - 1;\n"
      "}\n"
-     // A control's factor at a word, from TextLayerWordFactors: 1 at no word.
-     "float ssWordFactor(int control, int word) {\n"
+     // A control's factor at a word `share` of the way through the exposure,
+     // from TextLayerWordFactors: the factors as the shutter closed, then as
+     // it opened; 1 at no word.
+     "float ssWordFactor(int control, int word, float share) {\n"
      "  ivec2 size = textureSize(iWordFactors, 0);\n"
-     "  return word < 0 || word >= size.x || control >= size.y ? 1.0 : texelFetch(iWordFactors, ivec2(word, control), 0).r;\n"
+     "  int controls = size.y / 2;\n"
+     "  if (word < 0 || word >= size.x || control >= controls) return 1.0;\n"
+     "  float closed = texelFetch(iWordFactors, ivec2(word, control), 0).r;\n"
+     "  return mix(texelFetch(iWordFactors, ivec2(word, control + controls), 0).r, closed, share);\n"
      "}\n"
      "vec4 ssWordColour(vec4 c, float f) { return vec4(c.rgb, c.a * f); }\n"
      "vec3 ssWordColour(vec3 c, float f) { return c; }\n"
-     "#define wordValue(name, word) name##_word(word)\n"
+     "#define iSaidWord int(ssLanes[35].y)\n"
+     "#define wordValue(name, word) name##_word(word, 1.0)\n"
+     "#define wordValueAt(name, word, share) name##_word(word, share)\n"
+     "#define saidValue(name) name##_word(iSaidWord, 1.0)\n"
+     "#define saidValueAt(name, share) name##_word(iSaidWord, share)\n"
      // Claims for the smear (TextChain.h): word + 1 in an 8-bit target, at
      // full strength or not at all, so a claim never blends into another.
      "void claimWord(int word, float coverage) {\n"
@@ -104,36 +113,20 @@ static NSString *const TextPrelude =
      "  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;\n"
      "}\n"
      // A mark's path: 0 arrived, 1 sliding along a line, 2 crossing lines.
-     "float ssSaidShare(float since, float duration) { return duration > 0.0 ? clamp(since / duration, 0.0, 1.0) : step(0.0, since); }\n"
-     "float ssSaidSlideSince(float since, float duration) {\n"
-     "  if (ssLanes[10].y != 1.0) return ssLanes[10].y == 0.0 ? 1.0 : 0.0;\n"
-     "  float t = ssSaidShare(since, duration);\n"
-     "  return 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);\n"
-     "}\n"
-     "float ssSaidCrossSince(float since, float duration) {\n"
-     "  float t = ssSaidShare(since, duration);\n"
-     "  return ssLanes[10].y == 2.0 ? t * t * (3.0 - 2.0 * t) : 0.0;\n"
-     "}\n"
-     "float saidSlide(float duration) { return ssSaidSlideSince(iSaidSince, duration); }\n"
-     "float saidCross(float duration) { return ssSaidCrossSince(iSaidSince, duration); }\n"
-     "float saidFade(float duration) { return ssLanes[10].y == 0.0 ? 1.0 : ssSaidShare(iSaidSince, duration); }\n"
-     // As many steps as keep a sliding mark's edge under a pixel from one to
-     // the next, as TextMotionBlur.h counts samples for moving words.
-     "int saidSteps(float duration) {\n"
-     "  vec4 opened = mix(iSaidFrom, iSaidTo, ssSaidSlideSince(ssLanes[35].x, duration));\n"
-     "  vec4 closed = mix(iSaidFrom, iSaidTo, saidSlide(duration));\n"
-     "  float travel = max(length(closed.xy - opened.xy), length(closed.xy + closed.zw - opened.xy - opened.zw)) / iPixel;\n"
-     "  return travel < 1.5 ? 1 : int(clamp(ceil(travel / 0.75) + 1.0, 8.0, 48.0));\n"
-     "}\n"
-     "float ssSaidStep(int i, int steps) { return steps > 1 ? (float(i) + 0.5) / float(steps) : 1.0; }\n"
-     "float ssSaidSinceAt(int i, int steps) { return mix(ssLanes[35].x, iSaidSince, ssSaidStep(i, steps)); }\n"
-     "float saidSlideAt(int i, int steps, float duration) { return ssSaidSlideSince(ssSaidSinceAt(i, steps), duration); }\n"
-     "float saidCrossAt(int i, int steps, float duration) { return ssSaidCrossSince(ssSaidSinceAt(i, steps), duration); }\n"
+     // Each takes how far the mark has come, which its shader reads from a
+     // control its Word by Word track moves (saidValue).
+     "float saidSlide(float arrive) { return ssLanes[10].y == 1.0 ? arrive : ssLanes[10].y == 0.0 ? 1.0 : 0.0; }\n"
+     "float saidCross(float arrive) { return ssLanes[10].y == 2.0 ? clamp(arrive, 0.0, 1.0) : 0.0; }\n"
+     "float saidFade(float arrive) { return ssLanes[10].y == 0.0 ? 1.0 : clamp(arrive, 0.0, 1.0); }\n"
+     // As many steps as keep something moving `travel` frame pixels while the
+     // shutter is open under a pixel from one to the next, as TextMotionBlur.h
+     // counts samples for moving words.
      "int exposureSteps(float travel) {\n"
      "  travel /= iPixel;\n"
      "  return iExposure <= 0.0 || travel < 1.5 ? 1 : int(clamp(ceil(travel / 0.75) + 1.0, 8.0, 48.0));\n"
      "}\n"
-     "float exposureTimeAt(int i, int steps) { return iTime - iExposure * (1.0 - ssSaidStep(i, steps)); }\n"
+     "float exposureShare(int i, int steps) { return steps > 1 ? (float(i) + 0.5) / float(steps) : 1.0; }\n"
+     "float exposureTimeAt(int i, int steps) { return iTime - iExposure * (1.0 - exposureShare(i, steps)); }\n"
      // The mean of clamp(x, 0, 1) as x runs evenly from `from` to `to`.
      "float rampAverage(float from, float to) {\n"
      "  if (abs(to - from) < 1e-6) return clamp(to, 0.0, 1.0);\n"
@@ -146,11 +139,11 @@ static NSString *const TextPrelude =
 // text box's centre scaled as TextLayerLanes scales it.
 static NSDictionary<NSNumber *, NSString *> *TextWordForms(void) {
   return @{
-    @(SSParameterFloat) : @"#define $name_word(w) ($name * ssWordFactor($index, w))",
-    @(SSParameterInt) : @"#define $name_word(w) ($name)",
-    @(SSParameterBool) : @"#define $name_word(w) ($name)",
-    @(SSParameterColor) : @"#define $name_word(w) ssWordColour($name, ssWordFactor($index, w))",
-    @(SSParameterPoint) : @"#define $name_word(w) (iBox.xy + 0.5 * iBox.zw + ($name - iBox.xy - 0.5 * iBox.zw) * ssWordFactor($index, w))"
+    @(SSParameterFloat) : @"#define $name_word(w, t) ($name * ssWordFactor($index, w, t))",
+    @(SSParameterInt) : @"#define $name_word(w, t) ($name)",
+    @(SSParameterBool) : @"#define $name_word(w, t) ($name)",
+    @(SSParameterColor) : @"#define $name_word(w, t) ssWordColour($name, ssWordFactor($index, w, t))",
+    @(SSParameterPoint) : @"#define $name_word(w, t) (iBox.xy + 0.5 * iBox.zw + ($name - iBox.xy - 0.5 * iBox.zw) * ssWordFactor($index, w, t))"
   };
 }
 
@@ -275,7 +268,8 @@ void TextFillHostLanes(simd_float4 *lanes, TextScene *scene, TextRenderPlacement
   // Without a picture under the title the lane still spans something, so a
   // shader's lookups divide by a size and read the empty stand-in.
   lanes[36] = backdrop ? TextRectLane(placement.backdropFrame) : (simd_float4){0, 0, 1, 1};
-  lanes[35] = (simd_float4){(float)MIN(geometry.sinceOpened, TextHostFarSeconds), 0, 0, 0};
+  NSUInteger saidWord = scene.said.word;
+  lanes[35] = (simd_float4){0, saidWord == NSNotFound ? -1.0f : (float)saidWord, 0, 0};
   CGAffineTransform input = scene.inputsToFrame;
   TextInverseLanes(input, &lanes[37], &lanes[38]);
   lanes[39] = (simd_float4){(float)hypot(input.a, input.b), (float)(scene.wholeOpacity / MAX(scene.inputOpacity, 1e-6)),

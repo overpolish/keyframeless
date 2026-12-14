@@ -334,7 +334,7 @@ static void testCreatorMotionDocument(void) {
   edited[@"words"] = @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @1} ]} ];
   data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
-  assert(model.wordsPhase.word.count == 1 && [model templateWithIdentifier:@"extrude" number:20].look.hasWordByWordMotion);
+  assert(model.wordsPhase.word.count == 1 && ![model templateWithIdentifier:@"extrude" number:20].look.motion.words.isEmpty);
   edited[@"layers"] = @[];
   data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(!TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));

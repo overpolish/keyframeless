@@ -12,8 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 // How a layer's controls move with the text (TextMotion.h): tracks of factors
 // on the controls' values, each naming its control by uniform. In tracks are
 // keyframes from the clip's start and out tracks keyframes finishing at its
-// end; Word by Word tracks are keyframes each word plays as it is said,
-// where words come on so; hold tracks are waves swinging the factor about 1, as strongly as the
+// end; Word by Word tracks are keyframes each word plays from when it is said,
+// which a shader reads per word (TextShaderHost.h); hold tracks are waves swinging the factor about 1, as strongly as the
 // hold phase plays. A factor scales a number, a point's offset from the text
 // box's centre, so 0 brings it to the centre, and a colour's opacity; ints and
 // switches do not move. With no tracks every factor is 1.
@@ -35,8 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) double inDuration, outDuration;
 // The factor on control `name` `elapsed` seconds into a clip `duration` long,
 // with the hold phase at `weight` (TextHoldWeight). Its in tracks play when
-// `play.in`; words that come on as they are said play their own tracks each
-// instead, from when they come on (inFactorForValue, wordsFactorForValue).
+// `play.in`; words that come on as they are said play the Word by Word
+// tracks each instead, or with none the in tracks, from when they come on
+// (inFactorForValue, wordsFactorForValue).
 - (CGFloat)factorForValue:(NSString *)name
                        at:(double)elapsed
                  duration:(double)duration

@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 // clip's start, on the whole text and on every word at once; the out phase is
 // timed to finish at the clip's end. Where words come on as they are said,
 // each plays the Word by Word phase instead of the in phase as it is said,
-// or the in phase where a look has no Word by Word motion (TextLook.h). These
+// or the in phase where there is no Word by Word phase. These
 // tracks are keyframes. The hold phase keeps the text moving in between with
 // waves, which ease in once the in phase is over and out before the out
 // phase starts.

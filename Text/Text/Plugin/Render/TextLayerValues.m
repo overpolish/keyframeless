@@ -44,8 +44,8 @@ static id<MTLTexture> TextFactorTexture(id<MTLDevice> device, const float *facto
   return texture;
 }
 
-// One texel of 1, one per device, for layers whose words all take the lanes'
-// values.
+// One texel, one per device, for layers whose words all take the lanes'
+// values: it holds no rows of factors, so every factor reads 1.
 static id<MTLTexture> TextNoWordFactors(id<MTLDevice> device) {
   static NSMutableDictionary<NSNumber *, id<MTLTexture>> *textures;
   static dispatch_once_t once;
@@ -53,8 +53,8 @@ static id<MTLTexture> TextNoWordFactors(id<MTLDevice> device) {
   @synchronized(textures) {
     NSNumber *key = @(device.registryID);
     if (!textures[key]) {
-      const float one = 1;
-      textures[key] = TextFactorTexture(device, &one, 1, 1);
+      const float none = 0;
+      textures[key] = TextFactorTexture(device, &none, 1, 1);
     }
     return textures[key];
   }
@@ -62,16 +62,20 @@ static id<MTLTexture> TextNoWordFactors(id<MTLDevice> device) {
 
 id<MTLTexture> TextLayerWordFactors(id<MTLDevice> device, SSShader *shader, TextLayer *layer, TextScene *scene) {
   NSUInteger words = scene.layout.words.count, controls = shader.parameters.count;
-  BOOL own = scene.state.look.hasWordByWordMotion;
   TextLayerMotion *motion = layer.motion;
-  if (!scene.revealsWords || !(own ? motion.words : motion.in).count || !words || !controls) return TextNoWordFactors(device);
-  NSMutableData *data = [NSMutableData dataWithLength:words * controls * sizeof(float)];
+  BOOL own = motion.words.count > 0;
+  if (!(own || (scene.revealsWords && motion.in.count)) || !words || !controls) return TextNoWordFactors(device);
+  double exposure = scene.state.timing.exposure;
+  NSMutableData *data = [NSMutableData dataWithLength:words * controls * 2 * sizeof(float)];
   float *factors = data.mutableBytes;
   for (NSUInteger control = 0; control < controls; ++control) {
     NSString *name = shader.parameters[control].name;
     for (NSUInteger word = 0; word < words; ++word)
-      factors[control * words + word] = (float)(own ? [motion wordsFactorForValue:name at:[scene sinceRevealOfWord:word]]
-                                                    : [motion inFactorForValue:name at:[scene sinceRevealOfWord:word]]);
+      for (NSUInteger opened = 0; opened < 2; ++opened) {
+        double since = [scene sinceSaidOfWord:word] - (opened ? exposure : 0);
+        factors[((opened ? controls : 0) + control) * words + word] =
+            (float)(own ? [motion wordsFactorForValue:name at:since] : [motion inFactorForValue:name at:since]);
+      }
   }
-  return TextFactorTexture(device, factors, words, controls);
+  return TextFactorTexture(device, factors, words, controls * 2);
 }

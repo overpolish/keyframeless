@@ -27,7 +27,7 @@
 // comes on as it is said brings its mark.
 - (TextSaidGeometry)saidGeometry {
   TextSaid said = self.said;
-  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, TextSaidPathArrived, 0, 0, 0, CGAffineTransformIdentity};
+  TextSaidGeometry geometry = {NO, CGRectZero, CGRectZero, 0, 0, 0, 0, TextSaidPathArrived, 0, 0, CGAffineTransformIdentity};
   if (said.word == NSNotFound) return geometry;
   NSUInteger to = said.word;
   NSUInteger from = to > 0 ? to - 1 : to;
@@ -44,7 +44,6 @@
                   : [self lineOfWord:from] == [self lineOfWord:to] ? TextSaidPathSlides
                                                                    : TextSaidPathCrosses;
   geometry.since = said.since;
-  geometry.sinceOpened = said.since - self.state.timing.exposure;
   geometry.opacity = alphas[to];
   geometry.transform = CGAffineTransformConcat(transforms[to], self.wholeTransform);
   return geometry;

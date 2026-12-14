@@ -16,7 +16,24 @@
         }
       },
       {
-        "shader": "face"
+        "shader": "face",
+        "motion": {
+          "words": [
+            {
+              "value": "uArrive",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 200,
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        }
       }
     ],
     "words": {

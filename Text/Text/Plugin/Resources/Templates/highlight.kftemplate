@@ -24,6 +24,56 @@
           "uColor": "#ffd60a",
           "uPadding": 0.12,
           "uRadius": 0.25
+        },
+        "motion": {
+          "in": [
+            {
+              "value": "uGrow",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 250,
+                  "value": 1,
+                  "easing": "ease-out"
+                }
+              ]
+            }
+          ],
+          "out": [
+            {
+              "value": "uGrow",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 1
+                },
+                {
+                  "atMs": 150,
+                  "value": 0,
+                  "easing": "ease-in"
+                }
+              ]
+            }
+          ],
+          "words": [
+            {
+              "value": "uArrive",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 300,
+                  "value": 1,
+                  "easing": "ease-out"
+                }
+              ]
+            }
+          ]
         }
       }
     ],

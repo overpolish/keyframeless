@@ -140,13 +140,6 @@
   return longest;
 }
 
-- (BOOL)hasWordByWordMotion {
-  if (!self.motion.words.isEmpty) return YES;
-  for (TextLayer *layer in self.layers)
-    if (layer.motion.words.count) return YES;
-  return NO;
-}
-
 - (double)outDuration {
   double longest = self.motion.out.duration;
   for (TextLayer *layer in self.layers) longest = MAX(longest, layer.motion.outDuration);
@@ -157,11 +150,11 @@
   TextWords *words = self.words;
   if (words.reveal || words.visible || words.coloured) return YES;
   // A shader that reads where the said word is, or its shapes, follows it.
-  // The face only colours a said word when the look gives it a colour, which
-  // the words settings already cover.
+  // The face only colours a said word, fading it in by its saidValue, when
+  // the look gives it a colour, which the words settings already cover.
   NSArray<NSString *> *names = @[
     @"iHasSaid", @"iSaidFrom", @"iSaidTo", @"iSaidLine", @"iSaidSince", @"iSaidOpacity", @"saidSlide", @"saidCross",
-    @"saidFade", @"saidSteps", @"saidRest",
+    @"saidFade", @"saidRest",
     @"saidDistance", @"saidNearOpacity", @"previousDistance", @"previousNearOpacity"
   ];
   for (TextLayer *layer in self.layers)

@@ -20,6 +20,56 @@
           "uColor": "#ffd60a",
           "uThickness": 0.08,
           "uBelow": 0.17
+        },
+        "motion": {
+          "in": [
+            {
+              "value": "uDraw",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 300,
+                  "value": 1,
+                  "easing": "ease-out"
+                }
+              ]
+            }
+          ],
+          "out": [
+            {
+              "value": "uDraw",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 1
+                },
+                {
+                  "atMs": 150,
+                  "value": 0,
+                  "easing": "ease-in"
+                }
+              ]
+            }
+          ],
+          "words": [
+            {
+              "value": "uArrive",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 300,
+                  "value": 1,
+                  "easing": "ease-out"
+                }
+              ]
+            }
+          ]
         }
       },
       {

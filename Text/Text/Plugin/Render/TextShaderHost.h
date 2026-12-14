@@ -26,10 +26,12 @@ NS_ASSUME_NONNULL_BEGIN
 //   iExposure                        how long the shutter is open, in seconds up to iTime;
 //                                    0 on a sharp frame. A layer whose drawing moves with
 //                                    time blurs itself across it:
-//   exposureSteps(travel), exposureTimeAt(i, steps)
+//   exposureSteps(travel), exposureShare(i, steps), exposureTimeAt(i, steps)
 //                                    how many moments to draw something that moved
-//                                    `travel` frame pixels at, and the time of each, to
-//                                    average; one, at iTime, when it holds still
+//                                    `travel` frame pixels at, how far through the
+//                                    exposure each is, 0 as the shutter opened and 1 at
+//                                    iTime, and its time, to average; one, at iTime, when
+//                                    it holds still
 //   rampAverage(from, to)            the mean of clamp(x, 0, 1) as x runs evenly from
 //                                    `from` to `to`: a reveal sliding along at a steady
 //                                    pace, blurred in one go
@@ -44,26 +46,25 @@ NS_ASSUME_NONNULL_BEGIN
 //   iTextColor, iAccentColor, iSaidColor, iAccentApart, iSaidApart
 //                                    the face's colours, straight alpha, and whether
 //                                    accented and said words take their own
-//   iHasSaid, iSaidFrom, iSaidTo, iSaidLine, iSaidSince, iSaidOpacity
-//                                    the word being said and the one before at rest
-//                                    (boxes; baselines and type sizes in iSaidLine as
-//                                    from baseline, from em, to baseline, to em), seconds
-//                                    since the said word was said, and its opacity
-//   saidSlide(seconds), saidCross(seconds), saidFade(seconds)
-//                                    a mark moving to the said word in `seconds`, which
-//                                    its shader chooses: how far it has slid along the
-//                                    line from the word before, eased out; how far it has
-//                                    crossed over to a said word on another line, eased
-//                                    in and out (drawn at mix(from, to, slide) with
-//                                    1 - cross of its opacity and at the said word with
-//                                    cross); and how far a glow has come up, evenly. Each
-//                                    is 1 once there, and with no word said before
-//   saidSteps(seconds), saidSlideAt(i, steps, seconds), saidCrossAt(i, steps, seconds)
-//                                    a mark moving while the shutter is open draws
-//                                    itself at saidSteps moments, the slide and cross
-//                                    at each from the helpers, and averages them, so it
-//                                    blurs without the frame being drawn again; one
-//                                    step, at the frame's own moment, when it holds still
+//   iHasSaid, iSaidWord, iSaidFrom, iSaidTo, iSaidLine, iSaidSince, iSaidOpacity
+//                                    the word being said, its index (-1 for none), and
+//                                    the one before at rest (boxes; baselines and type
+//                                    sizes in iSaidLine as from baseline, from em, to
+//                                    baseline, to em), seconds since the said word was
+//                                    said, and its opacity
+//   saidSlide(arrive), saidCross(arrive), saidFade(arrive)
+//                                    a mark `arrive` of the way, 0 to 1, from the word
+//                                    before to the said word, which its shader reads from
+//                                    a control its Word by Word track moves (saidValue):
+//                                    how far it has slid along the line, how far it has
+//                                    crossed over to a said word on another line (drawn
+//                                    at mix(from, to, slide) with 1 - cross of its opacity
+//                                    and at the said word with cross), and how far a glow
+//                                    has come up. Each is 1, and cross 0, with no word
+//                                    said before. A mark moving while the shutter is open
+//                                    draws itself at exposureSteps moments, each
+//                                    `arrive` from saidValueAt, and averages them, so it
+//                                    blurs without the frame being drawn again
 //   iChannel0, below(p)              what the layers below drew, which a layer's output replaces
 //   backdrop(p), iHasBackdrop        the picture under the title, the footage in Final Cut
 //                                    Pro and a sample picture in previews, premultiplied
@@ -80,11 +81,16 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    the word's glyphs, as an extrusion is: the smear
 //                                    then moves it with that word rather than with the
 //                                    word whose glyph is nearest. The topmost claim holds
-//   wordValue(uControl, word)        a control's value at a word: while words come on as
-//                                    they are said, each plays the layer's in tracks
-//                                    itself (TextLayerMotion.h), and the control's
-//                                    uniform leaves them out; the uniform's value at
-//                                    other times, at an int or switch, and at word -1
+//   wordValue(uControl, word), wordValueAt(uControl, word, share)
+//   saidValue(uControl), saidValueAt(uControl, share)
+//                                    a control's value at a word, or at the said word,
+//                                    now or `share` of the way through the exposure: each
+//                                    word plays the layer's Word by Word tracks from when
+//                                    it is said, or, with none, its in tracks while words
+//                                    come on as they are said, which the control's
+//                                    uniform then leaves out (TextLayerMotion.h); the
+//                                    uniform's value otherwise, at an int or switch, and
+//                                    at word -1
 //   random(p), noise(p)              a hash and smooth value noise, 0 to 1, for effects
 //                                    that vary by word, place or time
 //   textDistance(p)                  how far p is from the glyphs' edge, negative inside them

@@ -32,15 +32,15 @@ typedef NS_ENUM(NSInteger, TextSaidPath) {
 // The word being said and the one before, at rest in frame space, for the
 // marks that follow it: their boxes, baselines and type sizes (they share a
 // box when nothing was said before), how the mark gets from the one to the
-// other, seconds since the said word was said, now and as the shutter opened
-// `exposure` before, and the said word's pose: its transform and opacity. How
-// fast a mark moves is its shader's to decide (TextShaderHost.h).
+// other, seconds since the said word was said, and the said word's pose: its
+// transform and opacity. How a mark moves is its layer's Word by Word tracks'
+// to decide (TextShaderHost.h).
 typedef struct {
   BOOL said;
   CGRect from, to;
   CGFloat fromBaseline, toBaseline, fromEm, toEm;
   TextSaidPath path;
-  double since, sinceOpened;
+  double since;
   CGFloat opacity;
   CGAffineTransform transform;
 } TextSaidGeometry;
@@ -76,10 +76,11 @@ typedef struct {
 // each word's box moved as it is, for every word that shows. Null when none
 // does.
 @property(nonatomic, readonly) CGRect inputGlyphBounds;
-// Whether each word plays the in phase itself, from when it comes on as it is
-// said, and how long ago word `index` came on then.
+// Whether each word comes on as it is said, playing the Word by Word or in
+// phase itself, and how long ago word `index` was said: long ago on a still,
+// negative before it is said.
 @property(nonatomic, readonly) BOOL revealsWords;
-- (double)sinceRevealOfWord:(NSUInteger)index;
+- (double)sinceSaidOfWord:(NSUInteger)index;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
 // Whether every word shows at full opacity, so what shows of the glyphs is

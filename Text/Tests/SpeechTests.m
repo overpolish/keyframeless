@@ -66,11 +66,20 @@ static void testSpeechStopsWhereTheOutMotionStarts(void) {
 // A pill sits over the said word, padded past it, and slides from the word
 // before; the type it covers takes black, which reads on yellow, and type it
 // has not reached yet keeps the face's colour.
-// The pill's and underline's default Slide Time and Word Glow's Fade Time.
+// How long the bundled marks take to move to the said word: their Word by
+// Word track on Arrive, as a layer's "motion".
 static const double MarkTime = 0.3;
+static NSString *const MarkMotion = @"\"motion\": {\"words\": [{\"value\": \"uArrive\", \"keyframes\":"
+                                     @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 300, \"value\": 1, \"easing\": \"ease-out\"}]}]}";
+
+// A look of one marking layer, moving as the bundled marks do, given the
+// layer's other fields.
+static NSString *MarkLook(NSString *layer) {
+  return [NSString stringWithFormat:@"{\"layers\": [{%@, %@}]}", layer, MarkMotion];
+}
 
 static void testPillsSlideToTheSaidWord(void) {
-  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\", \"values\": {\"uPadding\": 0.1}}]}";
+  NSString *pill = MarkLook(@"\"shader\": \"pill\", \"values\": {\"uPadding\": 0.1}");
   TextScene *scene = SpeechScene(@"one two three", pill, (TextTiming){1.5, 3, Both, 0});
   NSArray<TextWord *> *words = scene.layout.words;
   CGRect box = InkRect(scene), word = words[1].bounds;
@@ -78,7 +87,7 @@ static void testPillsSlideToTheSaidWord(void) {
   TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1 + MarkTime / 2, 3, Both, 0});
   CGRect moving = InkRect(sliding);
   assert(CGRectGetMinX(moving) > CGRectGetMinX(words[0].bounds) && CGRectGetMinX(moving) < CGRectGetMinX(box) - 5);
-  NSString *onPill = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\"}]}";
+  NSString *onPill = [NSString stringWithFormat:@"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\", %@}]}", MarkMotion];
   TextScene *both = SpeechScene(@"one two three", onPill, (TextTiming){1.5, 3, Both, 0});
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   simd_float4 said = SolidColour(both, plain, word), other = SolidColour(both, plain, words[2].bounds);
@@ -113,7 +122,7 @@ static void testSaidWordsTakeTheirColour(void) {
 // A word's glow comes up as it is said while the glow on the word before
 // dies away, leaving the said word alone.
 static void testWordGlowsHandOver(void) {
-  NSString *look = @"{\"layers\": [{\"shader\": \"wordGlow\", \"values\": {\"uRadius\": 0.2}}]}";
+  NSString *look = MarkLook(@"\"shader\": \"wordGlow\", \"values\": {\"uRadius\": 0.2}");
   TextScene *fading = SpeechScene(@"one two three", look, (TextTiming){1 + MarkTime / 2, 3, Both, 0});
   NSArray<TextWord *> *words = fading.layout.words;
   CGRect both = InkRect(fading);
@@ -198,7 +207,7 @@ static void testPillTurnsTheWordAsItFadesIn(void) {
   assert(inked.w > 0.3 && inked.z / inked.w < 0.05);
   // The second word is said at a second, and the pill slides to it.
   const double frame = 1.0 / 30;
-  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\"}]}";
+  NSString *pill = MarkLook(@"\"shader\": \"pill\"");
   TextScene *sliding = SpeechScene(@"one two three", pill, (TextTiming){1.05, 3, Both, frame});
   TextScene *before = SpeechScene(@"one two three", pill, (TextTiming){1.05 - frame, 3, Both, 0});
   assert(TextExposureSamples(before, sliding, 1) == 0);
@@ -218,10 +227,10 @@ static void testPillTurnsTheWordAsItFadesIn(void) {
 }
 
 // To a word on another line the pill crosses over: it fades out on the word
-// before while it fades in on the said word, over its Slide Time, rather than
-// jumping between frames.
+// before while it fades in on the said word, as its Word by Word track
+// arrives, rather than jumping between frames.
 static void testPillsCrossOverToAnotherLine(void) {
-  NSString *pill = @"{\"layers\": [{\"shader\": \"pill\"}]}";
+  NSString *pill = MarkLook(@"\"shader\": \"pill\"");
   TextScene *(^at)(double) = ^TextScene *(double elapsed) {
     return SpeechScene(@"one two\nthree", pill, (TextTiming){elapsed, 3, Both, 0});
   };
@@ -238,17 +247,45 @@ static void testPillsCrossOverToAnotherLine(void) {
   assert(Near(CGRectGetMaxY(ink), CGRectGetMaxY(before), 1) && Near(CGRectGetMinY(ink), CGRectGetMinY(after), 1));
 }
 
-// A mark's shader sets how fast it moves: a pill given twice the Slide Time is
-// still on its way when one at the default has arrived, and one given none
-// is there as soon as the word is said.
-static void testSlideTimesComeFromTheShader(void) {
-  CGRect (^pillAt)(double, double) = ^CGRect(double slideTime, double elapsed) {
-    NSString *look = [NSString stringWithFormat:@"{\"layers\": [{\"shader\": \"pill\", \"values\": {\"uSlideTime\": %g}}]}", slideTime];
+// A mark moves as its layer's Word by Word track says: a pill whose track
+// runs twice as long is still on its way when the bundled one has arrived,
+// and one with no track is there as soon as the word is said.
+static void testMarksMoveByTheirTrack(void) {
+  CGRect (^pillAt)(double, double) = ^CGRect(double ms, double elapsed) {
+    NSString *motion = [MarkMotion stringByReplacingOccurrencesOfString:@"300" withString:[NSString stringWithFormat:@"%g", ms]];
+    NSString *look = ms ? [NSString stringWithFormat:@"{\"layers\": [{\"shader\": \"pill\", %@}]}", motion]
+                        : @"{\"layers\": [{\"shader\": \"pill\"}]}";
     return InkRect(SpeechScene(@"one two three", look, (TextTiming){elapsed, 3, Both, 0}));
   };
-  CGRect arrived = pillAt(MarkTime, 1 + MarkTime);
-  assert(CGRectGetMinX(pillAt(2 * MarkTime, 1 + MarkTime)) < CGRectGetMinX(arrived) - 5);
+  CGRect arrived = pillAt(MarkTime * 1000, 1 + MarkTime);
+  assert(CGRectGetMinX(pillAt(2 * MarkTime * 1000, 1 + MarkTime)) < CGRectGetMinX(arrived) - 5);
   assert(Near(CGRectGetMinX(pillAt(0, 1.001)), CGRectGetMinX(arrived), 1));
+}
+
+// An underline draws out from its left as its in track says, and the bundled
+// one reaches the said word's width once drawn.
+static void testUnderlinesDrawOn(void) {
+  NSString *look = @"{\"layers\": [{\"shader\": \"underline\", \"motion\": {\"in\": [{\"value\": \"uDraw\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 400, \"value\": 1}]}]}}]}";
+  TextScene *drawing = SpeechScene(@"one two three", look, (TextTiming){0.2, 3, Both, 0});
+  CGRect word = drawing.layout.words[0].bounds, half = InkRect(drawing);
+  CGRect whole = InkRect(SpeechScene(@"one two three", look, (TextTiming){0.9, 3, Both, 0}));
+  assert(Near(CGRectGetMinX(half), CGRectGetMinX(word), 1.5) && Near(CGRectGetWidth(half), CGRectGetWidth(word) / 2, 3));
+  assert(Near(CGRectGetWidth(whole), CGRectGetWidth(word), 3));
+}
+
+// A said colour moves over with its Word by Word track: halfway the said word
+// and the word before share it, and once there the said word has it alone.
+static void testSaidColoursFadeAcross(void) {
+  NSString *look = @"{\"words\": {\"color\": \"#00ff00\"}, \"layers\": [{\"shader\": \"face\", \"motion\": {\"words\":"
+                   @" [{\"value\": \"uArrive\", \"keyframes\": [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 200, \"value\": 1}]}]}}]}";
+  TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
+  TextScene *halfway = SpeechScene(@"one two three", look, (TextTiming){1.1, 3, Both, 0});
+  NSArray<TextWord *> *words = halfway.layout.words;
+  simd_float4 said = SolidColour(halfway, plain, words[1].bounds), before = SolidColour(halfway, plain, words[0].bounds);
+  assert(Near(said.x, 0.5, 0.05) && Near(said.y, 1, 0.01) && Near(before.x, 0.5, 0.05));
+  TextScene *there = SpeechScene(@"one two three", look, (TextTiming){1.5, 3, Both, 0});
+  assert(Near(SolidColour(there, plain, words[1].bounds).x, 0, 0.01) && Near(SolidColour(there, plain, words[0].bounds).x, 1, 0.01));
 }
 
 // The words settings and the marking layers keep what they set through JSON,
@@ -357,7 +394,9 @@ int main(void) {
     testWordByWordPhaseReplacesTheEntrance();
     testPillTurnsTheWordAsItFadesIn();
     testPillsCrossOverToAnotherLine();
-    testSlideTimesComeFromTheShader();
+    testMarksMoveByTheirTrack();
+    testUnderlinesDrawOn();
+    testSaidColoursFadeAcross();
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();

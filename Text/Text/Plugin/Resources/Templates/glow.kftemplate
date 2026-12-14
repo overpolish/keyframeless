@@ -12,6 +12,53 @@
         "values": {
           "uColor": "#ffd60a",
           "uRadius": 0.35
+        },
+        "motion": {
+          "in": [
+            {
+              "value": "uColor",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 200,
+                  "value": 1
+                }
+              ]
+            }
+          ],
+          "out": [
+            {
+              "value": "uColor",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 1
+                },
+                {
+                  "atMs": 150,
+                  "value": 0
+                }
+              ]
+            }
+          ],
+          "words": [
+            {
+              "value": "uArrive",
+              "keyframes": [
+                {
+                  "atMs": 0,
+                  "value": 0
+                },
+                {
+                  "atMs": 300,
+                  "value": 1
+                }
+              ]
+            }
+          ]
         }
       },
       {
