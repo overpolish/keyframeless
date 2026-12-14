@@ -19,9 +19,14 @@ static void At(InspectorHost *host, TextSaidWordRow *row, double seconds) {
   [row refreshInspectorValuesInAction:host];
 }
 
-// A click, then the refresh the inspector clock runs after it.
+// A click, the edit it queues off the main thread, then the refresh the
+// inspector clock runs after it.
 static void Click(InspectorHost *host, TextSaidWordRow *row, NSButton *button) {
   [button performClick:nil];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+  while (row.editing && limit.timeIntervalSinceNow > 0)
+    [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  assert(!row.editing);
   [row refreshInspectorValuesInAction:host];
 }
 
@@ -84,15 +89,23 @@ static void testKeyframesFollowThePlayhead(void) {
   assert(row.selectedIndex == 0);
 }
 
-// The refresh tick never asks the host about keyframes: Final Cut Pro
-// answers keyframe calls on its main thread, which may be waiting on the
-// inspector, and the two hung each other while typing.
-static void testRefreshesNeverAskForKeyframes(void) {
+// The refresh tick never asks the host about keyframes, and edits ask off the
+// main thread: Final Cut Pro answers keyframe calls on its main thread, which
+// may be waiting on the inspector's, and the two hung each other. While an
+// edit is on its way the tick leaves the picked pill lit.
+static void testKeyframesAreNeverAskedOnTheMainThread(void) {
   InspectorHost *host = [InspectorHost new];
   TextSaidWordRow *row = Row(host);
   host.keyframes[@(TextParameterWord)] = [@[ [@[ @0.5, @2 ] mutableCopy] ] mutableCopy];
   for (int i = 0; i < 5; ++i) At(host, row, i * 0.5);
   assert(host.keyframeQueries == 0 && row.selectedIndex == 2);
+  host.mainThreadKeyframeQueries = 0;
+  [row.pills[1] performClick:nil];
+  assert(row.editing && row.selectedIndex == 1);
+  [row refreshInspectorValuesInAction:host];
+  assert(row.selectedIndex == 1);
+  Click(host, row, row.keyframeButton);
+  assert(host.keyframeQueries > 0 && host.mainThreadKeyframeQueries == 0);
 }
 
 // The row dims while the clip ignores which word is said, and comes back with
@@ -119,7 +132,7 @@ int main(void) {
     testPicksSetTheWholeClipUntilKeyframed();
     testKeyframesFollowThePlayhead();
     testTheRowDimsWhenIgnored();
-    testRefreshesNeverAskForKeyframes();
+    testKeyframesAreNeverAskedOnTheMainThread();
   }
   puts("SaidWordRowTests: pills of the words, the said word lit, whole-clip picks, keyframes at the playhead, Auto and dimming passed");
   return 0;

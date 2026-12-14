@@ -17,6 +17,14 @@
   // Cut Pro answers keyframe calls on its main thread, which may be waiting on
   // this view, and the two would hang each other (docs/host/inspector.md).
   NSArray<NSNumber *> *_keyframeTimes;
+  // Edits run here, off the main thread: a keyframe call waits for Final Cut
+  // Pro's main thread, which may be waiting on this view's main thread to
+  // answer an accessibility query, and blocking the main thread then hangs
+  // both (docs/host/inspector.md).
+  dispatch_queue_t _hostQueue;
+  // Edits queued and not yet done, during which the tick leaves the lit pill
+  // as picked rather than showing the value before the edit.
+  NSUInteger _pendingEdits;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -25,6 +33,7 @@
   _clock = clock;
   self.titles = @[ @"Auto" ];
   _keyframeTimes = @[];
+  _hostQueue = dispatch_queue_create("com.keyframeless.Text.said-word", DISPATCH_QUEUE_SERIAL);
   __weak TextSaidWordRow *weakSelf = self;
   self.onPick = ^(NSUInteger index) {
     [weakSelf pickWord:index];
@@ -66,56 +75,64 @@ static BOOL TextAddKeyframe(id<FxKeyframeAPI_v3> keys, CMTime time) {
   return keys && ![keys addKeyframe:&keyframe toParameter:TextParameterWord andChannel:0];
 }
 
+// Runs `edit` on the host queue, in one host action and undo group named
+// `name`, then takes the keyframe times it leaves back to the main thread.
+- (void)edit:(NSString *)name with:(BOOL (^)(id<PROAPIAccessing> manager, id<FxKeyframeAPI_v3> keys, CMTime time))edit {
+  id<PROAPIAccessing> manager = _apiManager;
+  if (!manager) return;
+  ++_pendingEdits;
+  __weak TextSaidWordRow *weakSelf = self;
+  dispatch_async(_hostQueue, ^{
+    __block NSArray<NSNumber *> *times = nil;
+    KFHostEdit(manager, weakSelf, name, ^BOOL(CMTime time) {
+      id<FxKeyframeAPI_v3> keys = [manager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
+      BOOL done = edit(manager, keys, time);
+      times = TextKeyframeTimes(keys);
+      return done;
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{
+      TextSaidWordRow *row = weakSelf;
+      if (!row) return;
+      if (times) row->_keyframeTimes = times;
+      --row->_pendingEdits;
+      [row->_clock refreshNow];
+    });
+  });
+}
+
 // Word `index` at the playhead, Auto being 0: a keyframe there once Said Word
 // is keyframed, the whole clip's word until then. Auto takes the keyframes
 // away, as 0 paces the words only when nothing is keyframed.
 - (void)pickWord:(NSUInteger)index {
-  id<PROAPIAccessing> manager = _apiManager;
-  if (!manager) return;
-  KFHostEdit(manager, self, @"Said Word", ^BOOL(CMTime time) {
-    id<FxKeyframeAPI_v3> keys = [manager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
-    id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-    BOOL keyed = TextKeyframeCount(keys) > 0;
-    if (index == 0 && keyed) [keys removeAllKeyframesForParameter:TextParameterWord andChannel:0];
-    else if (keyed && !TextKeyframeAt(keys, time) && !TextAddKeyframe(keys, time)) return NO;
-    BOOL wrote = [set setIntValue:(int)index toParameter:TextParameterWord atTime:time];
-    [self noteKeyframes:keys];
-    return wrote;
-  });
-  [_clock refreshNow];
+  [self edit:@"Said Word"
+        with:^BOOL(id<PROAPIAccessing> manager, id<FxKeyframeAPI_v3> keys, CMTime time) {
+          id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+          BOOL keyed = TextKeyframeCount(keys) > 0;
+          if (index == 0 && keyed) [keys removeAllKeyframesForParameter:TextParameterWord andChannel:0];
+          else if (keyed && !TextKeyframeAt(keys, time) && !TextAddKeyframe(keys, time)) return NO;
+          return [set setIntValue:(int)index toParameter:TextParameterWord atTime:time];
+        }];
 }
 
 // A keyframe at the playhead holding the word said there, or none.
 - (void)toggleKeyframe {
-  id<PROAPIAccessing> manager = _apiManager;
-  if (!manager) return;
-  KFHostEdit(manager, self, @"Said Word Keyframe", ^BOOL(CMTime time) {
-    id<FxKeyframeAPI_v3> keys = [manager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
-    if (!keys) return NO;
-    NSUInteger count = TextKeyframeCount(keys);
-    for (NSUInteger i = 0; i < count; ++i) {
-      FxKeyframe keyframe;
-      FxInitKeyframe(keyframe, 1);
-      if (![keys keyframe:&keyframe forParameter:TextParameterWord channel:0 andIndex:i] &&
-          CMTimeCompare(keyframe.time, time) == 0) {
-        BOOL removed = ![keys removeKeyframeAtIndex:i fromParameter:TextParameterWord andChannel:0];
-        [self noteKeyframes:keys];
-        return removed;
-      }
-    }
-    id<FxParameterRetrievalAPI_v6> get = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-    id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-    int word = 0;
-    [get getIntValue:&word fromParameter:TextParameterWord atTime:time];
-    BOOL added = TextAddKeyframe(keys, time) && [set setIntValue:word toParameter:TextParameterWord atTime:time];
-    [self noteKeyframes:keys];
-    return added;
-  });
-  [_clock refreshNow];
-}
-
-- (void)noteKeyframes:(id<FxKeyframeAPI_v3>)keys {
-  _keyframeTimes = TextKeyframeTimes(keys);
+  [self edit:@"Said Word Keyframe"
+        with:^BOOL(id<PROAPIAccessing> manager, id<FxKeyframeAPI_v3> keys, CMTime time) {
+          if (!keys) return NO;
+          NSUInteger count = TextKeyframeCount(keys);
+          for (NSUInteger i = 0; i < count; ++i) {
+            FxKeyframe keyframe;
+            FxInitKeyframe(keyframe, 1);
+            if (![keys keyframe:&keyframe forParameter:TextParameterWord channel:0 andIndex:i] &&
+                CMTimeCompare(keyframe.time, time) == 0)
+              return ![keys removeKeyframeAtIndex:i fromParameter:TextParameterWord andChannel:0];
+          }
+          id<FxParameterRetrievalAPI_v6> get = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+          id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+          int word = 0;
+          [get getIntValue:&word fromParameter:TextParameterWord atTime:time];
+          return TextAddKeyframe(keys, time) && [set setIntValue:word toParameter:TextParameterWord atTime:time];
+        }];
 }
 
 // Registered only while on screen: the host keeps views it is not showing.
@@ -145,7 +162,7 @@ static BOOL TextAddKeyframe(id<FxKeyframeAPI_v3> keys, CMTime time) {
   BOOL follows = [read lookRevealingWords:wordByWord].followsSpeech;
   if (follows != self.enabled) self.enabled = follows;
   int word = 0;
-  if (![get getIntValue:&word fromParameter:TextParameterWord atTime:time]) return;
+  if (_pendingEdits || ![get getIntValue:&word fromParameter:TextParameterWord atTime:time]) return;
   // 0 is Auto, pacing the words, where nothing is keyframed; below 1 no word
   // is said yet, and past the last the marks have cleared.
   self.selectedIndex = word == 0 && !_keyframeTimes.count ? 0 : word >= 1 && word <= (int)words.count ? word : -1;
@@ -153,6 +170,10 @@ static BOOL TextAddKeyframe(id<FxKeyframeAPI_v3> keys, CMTime time) {
   for (NSNumber *keyTime in _keyframeTimes)
     if (fabs(keyTime.doubleValue - CMTimeGetSeconds(time)) < 1e-4) onKeyframe = YES;
   self.keyframeButton.keyed = onKeyframe;
+}
+
+- (BOOL)isEditing {
+  return _pendingEdits > 0;
 }
 
 - (NSView *)inspectorRefreshView {
