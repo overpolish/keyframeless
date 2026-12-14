@@ -75,6 +75,11 @@ NS_ASSUME_NONNULL_BEGIN
 //                                    the word before, each at its word's opacity
 //   textWord(p), iWordCount          the index of the word covering p, its smoothed edge
 //                                    included, -1 between words, and how many words there are
+//   wordValue(uControl, word)        a control's value at a word: while words come on as
+//                                    they are said, each plays the layer's in tracks
+//                                    itself (TextLayerMotion.h), and the control's
+//                                    uniform leaves them out; the uniform's value at
+//                                    other times, at an int or switch, and at word -1
 //   random(p), noise(p)              a hash and smooth value noise, 0 to 1, for effects
 //                                    that vary by word, place or time
 //   textDistance(p)                  how far p is from the glyphs' edge, negative inside them

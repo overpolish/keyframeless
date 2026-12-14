@@ -19,13 +19,20 @@ NS_ASSUME_NONNULL_BEGIN
 // lanes (`#define iTime ssHost[0].w`) and helper functions. `textures` are
 // sampler2D names the host binds. `fragCoord` is the GLSL expression
 // mainImage receives as its coordinate, written in terms of gl_FragCoord.
+// `controlDeclarations` is GLSL by control kind (an SSParameterKind number)
+// added once for each control of that kind after `declarations`, with
+// `$name` replaced by the control's uniform name and `$index` by its place
+// among the shader's controls, from 0: a host's own forms of a control, such
+// as its value somewhere else.
 @interface SSHost : NSObject
 - (instancetype)initWithUniformCount:(NSUInteger)uniformCount
                         declarations:(NSString *)declarations
+                 controlDeclarations:(NSDictionary<NSNumber *, NSString *> *)controlDeclarations
                             textures:(NSArray<NSString *> *)textures
                            fragCoord:(NSString *)fragCoord;
 @property(nonatomic, readonly) NSUInteger uniformCount;
 @property(nonatomic, readonly, copy) NSString *declarations;
+@property(nonatomic, readonly, copy) NSDictionary<NSNumber *, NSString *> *controlDeclarations;
 @property(nonatomic, readonly, copy) NSArray<NSString *> *textures;
 @property(nonatomic, readonly, copy) NSString *fragCoord;
 @end

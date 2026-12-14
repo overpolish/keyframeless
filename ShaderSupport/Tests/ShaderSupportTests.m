@@ -9,6 +9,10 @@
 static SSHost *TestHost(void) {
   return [[SSHost alloc] initWithUniformCount:1
                                  declarations:@"#define iTime ssLanes[0].x\n"
+                          controlDeclarations:@{
+                            @(SSParameterFloat) : @"#define $name_twice ($name * 2.0)",
+                            @(SSParameterColor) : @"const int $name_index = $index;"
+                          }
                                      textures:@[ @"iChannel0" ]
                                     fragCoord:@"gl_FragCoord.xy"];
 }
@@ -85,7 +89,8 @@ static void testShadersAreKeptAndReflected(void) {
 }
 
 // Drawn into a 4 by 2 target, the shader sees the host's lane, its controls'
-// values, Metal's pixel centres as gl_FragCoord, and the bound texture.
+// values and the host's forms of them by kind, Metal's pixel centres as
+// gl_FragCoord, and the bound texture.
 static void testShadersDrawWithTheirInputs(void) {
   id<MTLDevice> device = MTLCreateSystemDefaultDevice();
   assert(device);
@@ -95,7 +100,7 @@ static void testShadersDrawWithTheirInputs(void) {
                       "uniform vec4 uTint;\n"
                       "void mainImage(out vec4 c, in vec2 p) {\n"
                       "  vec4 t = texture(iChannel0, vec2(0.5));\n"
-                      "  c = vec4(p.x / 4.0, iTime, uAmount + uTint.g, t.r);\n"
+                      "  c = vec4(p.x / 4.0, iTime + float(uTint_index), uAmount_twice + uTint.g, t.r);\n"
                       "}\n";
   SSShader *shader = SSTranspile(source, TestHost());
   assert(shader.msl && shader.uniformCount == 3);
@@ -130,7 +135,7 @@ static void testShadersDrawWithTheirInputs(void) {
   float pixels[2][4][4];
   [target getBytes:pixels bytesPerRow:4 * 4 * sizeof(float) fromRegion:MTLRegionMake2D(0, 0, 4, 2) mipmapLevel:0];
   assert(Near(pixels[0][0][0], 0.125f, 1e-5f) && Near(pixels[1][3][0], 0.875f, 1e-5f));
-  assert(Near(pixels[0][1][1], 0.5f, 1e-5f) && Near(pixels[0][1][2], 0.375f, 1e-5f) && Near(pixels[1][2][3], 0.75f, 1e-5f));
+  assert(Near(pixels[0][1][1], 1.5f, 1e-5f) && Near(pixels[0][1][2], 0.625f, 1e-5f) && Near(pixels[1][2][3], 0.75f, 1e-5f));
 }
 
 int main(void) {

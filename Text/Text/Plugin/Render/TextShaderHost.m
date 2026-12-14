@@ -67,6 +67,14 @@ static NSString *const TextPrelude =
      "  ivec2 texel = ivec2(clamp(uv * ssLanes[17].zw, vec2(0.0), ssLanes[17].zw - 1.0));\n"
      "  return int(texelFetch(iTextWords, texel, 0).r * 255.0 + 0.5) - 1;\n"
      "}\n"
+     // A control's factor at a word, from TextLayerWordFactors: 1 at no word.
+     "float ssWordFactor(int control, int word) {\n"
+     "  ivec2 size = textureSize(iWordFactors, 0);\n"
+     "  return word < 0 || word >= size.x || control >= size.y ? 1.0 : texelFetch(iWordFactors, ivec2(word, control), 0).r;\n"
+     "}\n"
+     "vec4 ssWordColour(vec4 c, float f) { return vec4(c.rgb, c.a * f); }\n"
+     "vec3 ssWordColour(vec3 c, float f) { return c; }\n"
+     "#define wordValue(name, word) name##_word(word)\n"
      "float random(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n"
      "float noise(vec2 p) {\n"
      "  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);\n"
@@ -128,6 +136,19 @@ static NSString *const TextPrelude =
      "  return (area.y - area.x) / (to - from);\n"
      "}\n";
 
+// Each control's value at a word, which wordValue names: its lane's value with
+// that word's factor in place of the lanes' own, a point's offset from the
+// text box's centre scaled as TextLayerLanes scales it.
+static NSDictionary<NSNumber *, NSString *> *TextWordForms(void) {
+  return @{
+    @(SSParameterFloat) : @"#define $name_word(w) ($name * ssWordFactor($index, w))",
+    @(SSParameterInt) : @"#define $name_word(w) ($name)",
+    @(SSParameterBool) : @"#define $name_word(w) ($name)",
+    @(SSParameterColor) : @"#define $name_word(w) ssWordColour($name, ssWordFactor($index, w))",
+    @(SSParameterPoint) : @"#define $name_word(w) (iBox.xy + 0.5 * iBox.zw + ($name - iBox.xy - 0.5 * iBox.zw) * ssWordFactor($index, w))"
+  };
+}
+
 @implementation TextShaderHost
 
 + (SSHost *)host {
@@ -136,10 +157,11 @@ static NSString *const TextPrelude =
   dispatch_once(&once, ^{
     host = [[SSHost alloc] initWithUniformCount:TextHostLaneCount
                                    declarations:[TextPrelude stringByAppendingString:TextStrokePrelude]
+                            controlDeclarations:TextWordForms()
                                        textures:@[
                                          @"iChannel0", @"iTextShape", @"iTextOpacity", @"iTextWords", @"iTextDistance", @"iSaidDistance",
                                          @"iTextStroke", @"iTextStrokeSegments", @"iTextStrokeOwner", @"iBackdrop",
-                                         @"iTextInside"
+                                         @"iTextInside", @"iWordFactors"
                                        ]
                                       fragCoord:@"(gl_FragCoord.xy * ssLanes[16].xy + ssLanes[16].zw)"];
   });

@@ -9,15 +9,20 @@
 
 - (instancetype)initWithUniformCount:(NSUInteger)uniformCount
                         declarations:(NSString *)declarations
+                 controlDeclarations:(NSDictionary<NSNumber *, NSString *> *)controlDeclarations
                             textures:(NSArray<NSString *> *)textures
                            fragCoord:(NSString *)fragCoord {
   if ((self = [super init])) {
     _uniformCount = uniformCount;
     _declarations = [declarations copy];
+    _controlDeclarations = [controlDeclarations copy];
     _textures = [textures copy];
     _fragCoord = [fragCoord copy];
-    _identity = SSDigest([NSString stringWithFormat:@"%lu\n%@\n%@\n%@", (unsigned long)uniformCount, declarations,
-                                                    [textures componentsJoinedByString:@","], fragCoord]);
+    NSMutableString *perKind = [NSMutableString string];
+    for (NSNumber *kind in [controlDeclarations.allKeys sortedArrayUsingSelector:@selector(compare:)])
+      [perKind appendFormat:@"%@\n%@\n", kind, controlDeclarations[kind]];
+    _identity = SSDigest([NSString stringWithFormat:@"%lu\n%@\n%@\n%@\n%@", (unsigned long)uniformCount, declarations,
+                                                    perKind, [textures componentsJoinedByString:@","], fragCoord]);
   }
   return self;
 }
@@ -80,6 +85,13 @@ NSString *SSWrappedSource(SSDirectives *directives, SSHost *host) {
     [glsl appendFormat:@"#define %@ %@\n", parameter.name, SSLaneRead(parameter, host.uniformCount + i)];
   }];
   [glsl appendString:host.declarations];
+  [directives.parameters enumerateObjectsUsingBlock:^(SSParameter *parameter, NSUInteger i, BOOL *__unused stop) {
+    NSString *form = host.controlDeclarations[@(parameter.kind)];
+    if (!form) return;
+    form = [form stringByReplacingOccurrencesOfString:@"$name" withString:parameter.name];
+    form = [form stringByReplacingOccurrencesOfString:@"$index" withString:[NSString stringWithFormat:@"%lu", (unsigned long)i]];
+    [glsl appendFormat:@"\n%@\n", form];
+  }];
   [glsl appendString:@"\n#line 1\n"];
   [glsl appendString:[lines componentsJoinedByString:@"\n"]];
   [glsl appendFormat:@"\n#line %lu\n", (unsigned long)SSWrapperLine + 1];

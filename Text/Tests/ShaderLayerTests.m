@@ -138,6 +138,28 @@ static void testExtrusionsRunToTheirHandle(void) {
   assert(Near((double)half.right - face.right, 27, 3) && Near((double)grown.right - face.right, 54, 3));
 }
 
+// Words that come on as they are said grow their own blocks: as the second
+// word comes on, the first word's block runs to the handle and the second's
+// has not started; once both have landed, both blocks run to it.
+static void testWordsGrowTheirOwnExtrusions(void) {
+  NSDictionary *growing = @{
+    @"shader" : @"extrude",
+    @"values" : @{@"uDepth" : @[ @0.5, @-0.5 ]},
+    @"motion" : @{@"in" : @[ @{@"value" : @"uDepth", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0}, @{@"atMs" : @400, @"value" : @1} ]} ]}
+  };
+  NSDictionary *json = @{@"layers" : @[ growing, @{@"shader" : @"face"} ], @"words" : @{@"reveal" : @YES}};
+  NSDictionary *plain = @{@"layers" : @[ @{@"shader" : @"face"} ], @"words" : @{@"reveal" : @YES}};
+  Ink (^at)(NSDictionary *, double) = ^Ink(NSDictionary *look, double seconds) {
+    TextState *state = MakeState(@"Hi there", MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:look],
+                                 (TextTiming){seconds, 5, {YES, YES}, 0});
+    return SceneInk([TextScene sceneWithState:state frame:Frame.size]);
+  };
+  double second = TextWordSaidAt(1, 2, 5) + 0.01;
+  Ink face = at(plain, second), arriving = at(json, second), landed = at(json, second + 1);
+  assert(Near((double)arriving.right, face.right, 3) && Near((double)face.lowRow - arriving.lowRow, 54, 3));
+  assert(Near((double)landed.right - face.right, 54, 3) && Near((double)face.lowRow - landed.lowRow, 54, 3));
+}
+
 // Label's tail draws out of the box once the text has arrived, reaches its
 // tip, and draws back in before the text leaves; a still shows it whole.
 static void testLabelTailsDrawOutAndBack(void) {
@@ -527,6 +549,7 @@ int main(void) {
   @autoreleasepool {
     testWordsAreTold();
     testExtrusionsRunToTheirHandle();
+    testWordsGrowTheirOwnExtrusions();
     testLabelTailsDrawOutAndBack();
     testPaddingGrowsTheBox();
     testStillFramesShareTheirInputs();

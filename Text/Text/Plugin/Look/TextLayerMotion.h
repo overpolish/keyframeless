@@ -32,12 +32,16 @@ NS_ASSUME_NONNULL_BEGIN
 // How long its in and out tracks run: the longest of each.
 @property(nonatomic, readonly) double inDuration, outDuration;
 // The factor on control `name` `elapsed` seconds into a clip `duration` long,
-// with the hold phase at `weight` (TextHoldWeight).
+// with the hold phase at `weight` (TextHoldWeight). Its in tracks play when
+// `play.in`; words that come on as they are said play them each, from when
+// they come on (inFactorForValue).
 - (CGFloat)factorForValue:(NSString *)name
                        at:(double)elapsed
                  duration:(double)duration
                      play:(TextMotionPlay)play
                    weight:(CGFloat)weight;
+// The factor the in tracks put on control `name`, `elapsed` seconds into them.
+- (CGFloat)inFactorForValue:(NSString *)name at:(double)elapsed;
 // Nil when it has no tracks.
 @property(nonatomic, readonly, nullable) NSDictionary<NSString *, id> *JSONObject;
 @end

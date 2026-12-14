@@ -28,7 +28,7 @@ FOUNDATION_EXPORT NSString *SSDigest(NSString *text);
 @end
 
 // The full GLSL glslang compiles: the block, the host's textures and
-// declarations, the shader's own source with its control uniforms fed from
+// declarations, each control's declarations by kind, the shader's own source with its control uniforms fed from
 // the block, and a main that calls mainImage. The shader's source starts at
 // line 1, and everything the wrapper adds sits at line 1000000 or past it, so
 // an error's line says whose it is.

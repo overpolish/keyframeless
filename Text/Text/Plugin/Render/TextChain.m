@@ -8,6 +8,7 @@
 @import ShaderSupport;
 
 #import "TextInputs.h"
+#import "TextLayerValues.h"
 #import "TextShaderHost.h"
 
 // How far past the reached box the layers run, in ems, for the round end of a
@@ -37,35 +38,6 @@ static void TextClear(id<MTLCommandBuffer> commands, id<MTLTexture> texture) {
   pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0);
   pass.colorAttachments[0].storeAction = MTLStoreActionStore;
   [[commands renderCommandEncoderWithDescriptor:pass] endEncoding];
-}
-
-// A layer's lanes: the host's, then each control's value, scaled by its
-// factor at this moment (TextLayerMotion.h), a point moved from ems about the
-// text box's centre into frame pixels and a colour into linear light.
-static NSMutableData *TextLayerLanes(SSShader *shader, TextLayer *layer, const simd_float4 *host, TextScene *scene) {
-  NSMutableData *lanes = [NSMutableData dataWithLength:shader.uniformCount * sizeof(simd_float4)];
-  simd_float4 *values = lanes.mutableBytes;
-  memcpy(values, host, TextHostLaneCount * sizeof(simd_float4));
-  CGRect box = scene.layout.box;
-  TextTiming timing = scene.state.timing;
-  TextLayerMotion *motion = layer.motion;
-  [shader.parameters enumerateObjectsUsingBlock:^(SSParameter *parameter, NSUInteger i, BOOL *__unused stop) {
-    simd_float4 value = [layer valueForParameter:parameter];
-    float factor = motion.isEmpty ? 1
-                                  : (float)[motion factorForValue:parameter.name
-                                                               at:timing.elapsed
-                                                         duration:timing.duration
-                                                             play:timing.play
-                                                           weight:scene.holdWeight];
-    if (parameter.kind == SSParameterFloat) value.x *= factor;
-    if (parameter.kind == SSParameterPoint) value.xy *= factor;
-    if (parameter.kind == SSParameterColor) value.w *= factor;
-    if (parameter.kind == SSParameterPoint)
-      value = (simd_float4){(float)(CGRectGetMidX(box) + value.x * scene.em), (float)(CGRectGetMidY(box) + value.y * scene.em), 0, 0};
-    if (parameter.kind == SSParameterColor) value = TextLinearColour(value);
-    values[TextHostLaneCount + i] = value;
-  }];
-  return lanes;
 }
 
 // Where the layers run, in the host's pixels: within reach of the text, its
@@ -224,7 +196,8 @@ BOOL TextEncodeScene(TextScene *scene, CGSize frame, CGRect image, CGRect tile, 
                        @"iTextStroke" : inputs.strokeField,
                        @"iTextStrokeSegments" : inputs.strokeSegments,
                        @"iTextStrokeOwner" : inputs.strokeOwner,
-                       @"iBackdrop" : backdrop.texture ?: TextNoBackdrop(metal)
+                       @"iBackdrop" : backdrop.texture ?: TextNoBackdrop(metal),
+                       @"iWordFactors" : TextLayerWordFactors(metal.device, shader, layer, scene)
                      },
                      sampler);
       [encoder endEncoding];

@@ -76,6 +76,10 @@ typedef struct {
 // each word's box moved as it is, for every word that shows. Null when none
 // does.
 @property(nonatomic, readonly) CGRect inputGlyphBounds;
+// Whether each word plays the in phase itself, from when it comes on as it is
+// said, and how long ago word `index` came on then.
+@property(nonatomic, readonly) BOOL revealsWords;
+- (double)sinceRevealOfWord:(NSUInteger)index;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
 // Whether every word shows at full opacity, so what shows of the glyphs is

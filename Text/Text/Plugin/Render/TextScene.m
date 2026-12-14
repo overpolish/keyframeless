@@ -57,6 +57,7 @@ static CGPoint TextCentre(CGRect rect) {
   // Words that come on as they are said each play the in phase themselves,
   // so the whole text plays none of it.
   BOOL reveal = settings.reveal && timing.play.in && timing.duration > 0;
+  _revealsWords = reveal;
   TextPose whole = [motion wholePoseAt:timing.elapsed
                               duration:timing.duration
                                   play:(TextMotionPlay){timing.play.in && !reveal, timing.play.out}];
@@ -84,6 +85,8 @@ static CGPoint TextCentre(CGRect rect) {
   _transforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
   _alphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
   _inputAlphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
+  _reveals = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(double)];
+  double *reveals = _reveals.mutableBytes;
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;
   CGRect glyphs = CGRectNull;
@@ -91,6 +94,7 @@ static CGPoint TextCentre(CGRect rect) {
     TextPose pose;
     if (reveal) {
       double start = times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
+      reveals[i] = start;
       pose = [motion wordInPoseAt:timing.elapsed - start];
       TextMotionPlay outOnly = {NO, timing.play.out};
       pose = TextPoseCombined(pose, [motion wordPoseAt:timing.elapsed duration:timing.duration play:outOnly]);
@@ -111,6 +115,10 @@ static CGPoint TextCentre(CGRect rect) {
   }
   _inputGlyphBounds = CGRectIsNull(glyphs) ? glyphs : CGRectApplyAffineTransform(glyphs, _inputTransform);
   return self;
+}
+
+- (double)sinceRevealOfWord:(NSUInteger)index {
+  return index < _words.count ? self.state.timing.elapsed - ((const double *)_reveals.bytes)[index] : 0;
 }
 
 // Picking words leaves the rest at no opacity, which the layout skips, along

@@ -54,10 +54,7 @@ static double TextLongest(NSArray<TextMotionTrack *> *tracks) {
                  duration:(double)duration
                      play:(TextMotionPlay)play
                    weight:(CGFloat)weight {
-  CGFloat factor = 1;
-  if (play.in)
-    for (TextMotionTrack *track in self.in)
-      if ([track.valueName isEqualToString:name]) factor *= [track valueAtTime:elapsed];
+  CGFloat factor = play.in ? [self inFactorForValue:name at:elapsed] : 1;
   if (play.out) {
     double start = duration - self.outDuration;
     for (TextMotionTrack *track in self.out)
@@ -66,6 +63,13 @@ static double TextLongest(NSArray<TextMotionTrack *> *tracks) {
   if (weight > 0)
     for (TextMotionTrack *track in self.hold)
       if ([track.valueName isEqualToString:name]) factor *= 1 + weight * TextWaveAt(track.wave, elapsed, 0);
+  return factor;
+}
+
+- (CGFloat)inFactorForValue:(NSString *)name at:(double)elapsed {
+  CGFloat factor = 1;
+  for (TextMotionTrack *track in self.in)
+    if ([track.valueName isEqualToString:name]) factor *= [track valueAtTime:elapsed];
   return factor;
 }
 
