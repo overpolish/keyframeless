@@ -331,7 +331,7 @@ static void testCreatorMotionDocument(void) {
   NSData *data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
   assert(model.holdPhase.whole.count == 1 && model.holdPhase.whole[0].wave.amplitude == 2 && model.layers[0].motion.in.count == 1);
-  edited[@"words"] = @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @1} ]} ];
+  edited[@"words"] = @{@"word" : @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @1} ]} ]};
   data = [NSJSONSerialization dataWithJSONObject:edited options:0 error:NULL];
   assert(TextCreatorTakeMotion([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding], model, &problem, &line));
   assert(model.wordsPhase.word.count == 1 && ![model templateWithIdentifier:@"extrude" number:20].look.motion.words.isEmpty);
@@ -364,7 +364,11 @@ static void testMotionCompletionsFitTheirPlace(void) {
   assert([names(layers) isEqualToArray:(@[ @"uDepth", @"uFront" ])]);
   assert([names(@"{\"layers\": [{\"") containsObject:@"layer"] && [names(@"{\"") containsObject:@"hold"]);
   assert([names(@"{\"") containsObject:@"words"] && [names(@"{\"layers\": [{\"") containsObject:@"words"]);
-  assert([names(@"{\"words\": [{\"") isEqualToArray:(@[ @"property", @"keyframes" ])]);
+  assert([names(@"{\"words\": {\"word\": [{\"") isEqualToArray:(@[ @"property", @"keyframes" ])]);
+  assert([names(@"{\"in\": {\"") containsObject:@"character"]);
+  assert([names(@"{\"in\": {\"character\": {\"") isEqualToArray:(@[ @"cycle", @"spreadMs", @"order" ])]);
+  assert([names(@"{\"in\": {\"character\": {\"order\": \"") containsObject:@"middle"]);
+  assert([names(@"{\"in\": {\"character\": {\"cycle\": [[{\"") isEqualToArray:(@[ @"property", @"keyframes" ])]);
   assert(!names(@"{\"in\": {\"whole\": [{\"property\": ").count);
   assert([names(@"{\"layers\": [{\"layer\": \"Face\", \"hold\": [{\"") containsObject:@"wave"]);
 }

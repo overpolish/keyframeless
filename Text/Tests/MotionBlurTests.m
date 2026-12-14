@@ -151,7 +151,7 @@ static void testClaimedBlocksMoveWithTheirWord(void) {
   TextLook *look = [TextLook lookWithJSONObject:@{
     @"layers" : @[ @{@"shader" : @"extrude", @"values" : @{@"uDepth" : @[ @1.2, @-0.3 ]}}, @{@"shader" : @"face"} ],
     @"words" : @{@"reveal" : @YES},
-    @"motion" : @{@"words" : @[ pop ]},
+    @"motion" : @{@"words" : @{@"word" : @[ pop ]}},
     @"motionBlur" : @"smear"
   }];
   double second = TextWordSaidAt(1, 2, 4) + 0.03, frame = 1.0 / 30;

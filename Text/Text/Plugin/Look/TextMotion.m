@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextMotion.h"
+#import "TextMotion_Private.h"
 
 CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress) {
   switch (easing) {
@@ -123,14 +123,14 @@ CGFloat TextHoldWeight(double elapsed, double duration, TextMotionPlay play, dou
 }
 @end
 
-static double TextTracksDuration(NSArray<TextMotionTrack *> *tracks) {
+double TextTracksDuration(NSArray<TextMotionTrack *> *tracks) {
   double duration = 0;
   for (TextMotionTrack *track in tracks) duration = MAX(duration, track.duration);
   return duration;
 }
 
 // Each track sets its own property; a property no track moves stays at rest.
-static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time) {
+TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time) {
   TextPose pose = TextPoseRest;
   for (TextMotionTrack *track in tracks) {
     CGFloat value = [track valueAtTime:time];
@@ -163,7 +163,7 @@ static TextPose TextPoseOfTracks(NSArray<TextMotionTrack *> *tracks, double time
 
 // The hold phase's waves at `weight`, for word `word`: opacity and scale swing
 // about 1 and multiply, offsets and turns add.
-static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time, NSUInteger word, CGFloat weight) {
+TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time, NSUInteger word, CGFloat weight) {
   TextPose pose = TextPoseRest;
   if (weight <= 0) return pose;
   for (TextMotionTrack *track in tracks) {
@@ -196,20 +196,23 @@ static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time,
 }
 
 @implementation TextMotionPhase
-- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole word:(NSArray<TextMotionTrack *> *)word {
+- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole
+                         word:(NSArray<TextMotionTrack *> *)word
+                    character:(TextCharacterTracks *)character {
   if ((self = [super init])) {
     _whole = [whole copy];
     _word = [word copy];
+    _character = character;
   }
   return self;
 }
 
 - (BOOL)isEmpty {
-  return !self.whole.count && !self.word.count;
+  return !self.whole.count && !self.word.count && self.character.isEmpty;
 }
 
 - (double)duration {
-  return MAX(TextTracksDuration(self.whole), TextTracksDuration(self.word));
+  return MAX(MAX(TextTracksDuration(self.whole), TextTracksDuration(self.word)), self.character.duration);
 }
 @end
 
@@ -228,7 +231,7 @@ static TextPose TextPoseOfWaves(NSArray<TextMotionTrack *> *tracks, double time,
 }
 
 + (instancetype)still {
-  TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[]];
+  TextMotionPhase *none = [[TextMotionPhase alloc] initWithWhole:@[] word:@[] character:TextCharacterTracks.none];
   return [[self alloc] initWithIn:none words:none hold:none out:none];
 }
 

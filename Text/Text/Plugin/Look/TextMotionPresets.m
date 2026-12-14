@@ -23,11 +23,24 @@ static NSDictionary *Phase(NSArray *whole, NSArray *word) {
   return @{@"whole" : whole, @"word" : word};
 }
 
+// A phase moving only characters, taking `cycle`'s sets in turn over
+// `spreadMs` from the first to the last.
+static NSDictionary *CharacterPhase(NSArray<NSArray *> *cycle, double spreadMs) {
+  return @{@"whole" : @[], @"word" : @[], @"character" : @{@"cycle" : cycle, @"spreadMs" : @(spreadMs), @"order" : @"forward"}};
+}
+
+// A character arriving from `value` ems along `property`, fading in, as
+// Radial's and Cascade's do.
+static NSArray *From(NSString *property, double value) {
+  return @[ Track(property, @[ Key(0, value), EasedKey(260, 0, @"ease-out") ]), Track(@"opacity", @[ Key(0, 0), Key(100, 1) ]) ];
+}
+
 static NSDictionary *Wave(NSString *property, NSString *shape, double amplitude, double periodMs) {
   return @{@"property" : property, @"wave" : @{@"shape" : shape, @"amplitude" : @(amplitude), @"periodMs" : @(periodMs)}};
 }
 
 // Each word turns, rises or shakes on its own: noise differs word to word.
+// Wave runs a swell along the characters.
 static NSArray<NSArray *> *TextHoldPresets(void) {
   return @[
     @[ @"Wobble", Phase(@[], @[ Wave(@"rotate", @"noise", 2.5, 1400) ]) ],
@@ -35,24 +48,27 @@ static NSArray<NSArray *> *TextHoldPresets(void) {
     @[ @"Pulse", Phase(@[ Wave(@"scale", @"sine", 0.03, 1600) ], @[]) ],
     @[ @"Jitter", Phase(@[], @[ Wave(@"offsetX", @"noise", 0.015, 140), Wave(@"offsetY", @"noise", 0.015, 160),
                                 Wave(@"rotate", @"noise", 1.2, 150) ]) ],
+    @[ @"Wave", CharacterPhase(@[ @[ Wave(@"offsetY", @"sine", 0.06, 1200) ] ], 600) ],
   ];
 }
 
 static NSArray<NSArray *> *TextPresets(TextMotionPhaseKind kind);
 
 // The in phase's ways of coming on, each word's tracks, or the whole text's
-// where it has none, as a word plays them when it is said.
+// where it has none, and its characters', as a word plays them when it is
+// said.
 static NSArray<NSArray *> *TextWordsPresets(void) {
   NSMutableArray<NSArray *> *presets = [NSMutableArray array];
   for (NSArray *preset in TextPresets(TextMotionPhaseIn)) {
     NSDictionary *phase = preset[1];
-    [presets addObject:@[ preset[0], [phase[@"word"] count] ? phase[@"word"] : phase[@"whole"] ]];
+    NSMutableDictionary *words = [@{@"word" : [phase[@"word"] count] ? phase[@"word"] : phase[@"whole"]} mutableCopy];
+    if (phase[@"character"]) words[@"character"] = phase[@"character"];
+    [presets addObject:@[ preset[0], words ]];
   }
   return presets;
 }
 
-// In order of the pop-up. Each is a phase in TextLookJSON.h's form, or for
-// Word by Word its list of tracks.
+// In order of the pop-up. Each is a phase in TextLookJSON.h's form.
 static NSArray<NSArray *> *TextPresets(TextMotionPhaseKind kind) {
   if (kind == TextMotionPhaseHold) return TextHoldPresets();
   if (kind == TextMotionPhaseWords) return TextWordsPresets();
@@ -81,6 +97,9 @@ static NSArray<NSArray *> *TextPresets(TextMotionPhaseKind kind) {
     @[ @"Flip", Phase(@[], flip) ],
     @[ @"Slide", Phase(@[ Track(@"offsetX", @[ Key(0, -0.6), EasedKey(250, 0, @"ease-out") ]),
                           Track(@"opacity", @[ Key(0, 0), Key(150, 1) ]) ], @[]) ],
+    @[ @"Radial", CharacterPhase(@[ From(@"offsetX", -0.6), From(@"offsetY", -0.6), From(@"offsetX", 0.6), From(@"offsetY", 0.6) ], 300) ],
+    @[ @"Cascade", CharacterPhase(@[ From(@"offsetY", -0.5) ], 400) ],
+    @[ @"Typewriter", CharacterPhase(@[ @[ Track(@"opacity", @[ Key(0, 0), Key(1, 1) ]) ] ], 800) ],
   ];
 }
 
@@ -91,7 +110,7 @@ NSArray<NSString *> *TextMotionPresetNames(TextMotionPhaseKind kind) {
 }
 
 // A phase is read in its own place in a motion, as only the hold phase takes
-// waves and the Word by Word phase is a list of tracks.
+// waves and the Word by Word phase has no whole-text tracks.
 static TextMotionPhase *TextPhaseFromJSON(id json, TextMotionPhaseKind kind) {
   if (kind == TextMotionPhaseHold) return [TextMotion motionWithJSONObject:@{@"hold" : json}].hold;
   if (kind == TextMotionPhaseWords) return [TextMotion motionWithJSONObject:@{@"words" : json}].words;

@@ -134,11 +134,46 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 - (CGFloat)valueAtTime:(double)time;
 @end
 
-// The tracks for the whole text and for each word in one phase.
+// Which character of a word, or of the text, starts first.
+typedef NS_ENUM(NSInteger, TextCharacterOrder) {
+  TextCharacterForward,
+  TextCharacterBackward,
+  // From the middle out to both ends.
+  TextCharacterFromMiddle,
+  // In an order that looks random but is the same every frame.
+  TextCharacterRandom,
+};
+
+// How each character moves in one phase: a character is what a reader sees as
+// one, a letter with its accents or an emoji, and a ligature moves as one.
+// Characters take the `cycle`'s sets of tracks in turn, the first character
+// the first set, the next the next, starting again after the last, so 'WORD'
+// can come in from four sides; each starts up to `spread` seconds after the
+// first, at its place in `order`.
+@interface TextCharacterTracks : NSObject
+- (instancetype)initWithCycle:(NSArray<NSArray<TextMotionTrack *> *> *)cycle
+                       spread:(double)spread
+                        order:(TextCharacterOrder)order;
++ (instancetype)none;
+@property(nonatomic, readonly, copy) NSArray<NSArray<TextMotionTrack *> *> *cycle;
+@property(nonatomic, readonly) double spread;
+@property(nonatomic, readonly) TextCharacterOrder order;
+@property(nonatomic, readonly) BOOL isEmpty;
+// The longest track and the spread.
+@property(nonatomic, readonly) double duration;
+- (NSArray<TextMotionTrack *> *)tracksOfCharacter:(NSUInteger)index;
+// How long after the first character `index` of `count` starts.
+- (double)startOfCharacter:(NSUInteger)index count:(NSUInteger)count;
+@end
+
+// The tracks for the whole text, each word and each character in one phase.
 @interface TextMotionPhase : NSObject
-- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole word:(NSArray<TextMotionTrack *> *)word;
+- (instancetype)initWithWhole:(NSArray<TextMotionTrack *> *)whole
+                         word:(NSArray<TextMotionTrack *> *)word
+                    character:(TextCharacterTracks *)character;
 @property(nonatomic, readonly, copy) NSArray<TextMotionTrack *> *whole;
 @property(nonatomic, readonly, copy) NSArray<TextMotionTrack *> *word;
+@property(nonatomic, readonly) TextCharacterTracks *character;
 @property(nonatomic, readonly) BOOL isEmpty;
 // How long the phase runs: its longest track.
 @property(nonatomic, readonly) double duration;
@@ -152,7 +187,8 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 // No movement at all.
 + (instancetype)still;
 @property(nonatomic, readonly) TextMotionPhase *in;
-// Word tracks only: each word's own as it is said.
+// Word and character tracks only: each word's own as it is said, and its
+// characters'.
 @property(nonatomic, readonly) TextMotionPhase *words;
 // Wave tracks only.
 @property(nonatomic, readonly) TextMotionPhase *hold;
@@ -177,6 +213,27 @@ CGFloat TextEased(TextEasing easing, CGFloat overshoot, CGFloat progress);
 // and scale swing about 1 and multiply, those of offsets and turns add.
 - (TextPose)wholeHoldPoseAt:(double)elapsed weight:(CGFloat)weight;
 - (TextPose)holdPoseOfWord:(NSUInteger)word at:(double)elapsed weight:(CGFloat)weight;
+@end
+
+// Each character's own pose, on top of its word's, about its own middle.
+@interface TextMotion (Characters)
+// Whether any phase moves characters.
+@property(nonatomic, readonly) BOOL hasCharacterMotion;
+// Character `index` of the text's `count` in the in and out phases, the in
+// phase's spread from the clip's start and the out phase's finishing as the
+// clip does.
+- (TextPose)characterPoseOf:(NSUInteger)index
+                      count:(NSUInteger)count
+                         at:(double)elapsed
+                   duration:(double)duration
+                       play:(TextMotionPlay)play;
+// Character `index` of its word's `count` coming on with its word, `since`
+// seconds after the word is said: the Word by Word phase's character tracks,
+// or with no Word by Word phase the in phase's, spread across the word.
+- (TextPose)characterByWordPoseOf:(NSUInteger)index count:(NSUInteger)count since:(double)since;
+// The hold phase's character waves on character `index` of the text's
+// `count`, each wave behind the character before by its place in the spread.
+- (TextPose)holdPoseOfCharacter:(NSUInteger)index count:(NSUInteger)count at:(double)elapsed weight:(CGFloat)weight;
 @end
 
 NS_ASSUME_NONNULL_END

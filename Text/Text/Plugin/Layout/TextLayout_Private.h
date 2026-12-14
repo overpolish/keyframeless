@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (TextLine *)lineAtBaseline:(CGPoint)baseline text:(NSString *)text;
 @end
 
+@interface TextCharacter ()
+- (instancetype)initWithRange:(NSRange)range bounds:(CGRect)bounds word:(NSUInteger)word;
+@end
+
 @interface TextLayout ()
 @property(nonatomic, readonly, copy) NSString *text;
 @property(nonatomic, readonly, nullable) TextAccentSpans *accents;

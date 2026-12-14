@@ -18,6 +18,20 @@ static const CGFloat TextExposureSpacing = 0.75;
 // How many samples may wait on the GPU at once.
 static const long TextExposureSamplesAhead = 3;
 
+// How far a box's corners moved from `from` to `to`, at most.
+static CGFloat TextBoxTravel(CGRect box, CGAffineTransform from, CGAffineTransform to) {
+  CGPoint corners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)},
+                        {CGRectGetMaxX(box), CGRectGetMinY(box)},
+                        {CGRectGetMinX(box), CGRectGetMaxY(box)},
+                        {CGRectGetMaxX(box), CGRectGetMaxY(box)}};
+  CGFloat travel = 0;
+  for (int c = 0; c < 4; ++c) {
+    CGPoint a = CGPointApplyAffineTransform(corners[c], from), b = CGPointApplyAffineTransform(corners[c], to);
+    travel = MAX(travel, hypot(b.x - a.x, b.y - a.y));
+  }
+  return travel;
+}
+
 // How far any word's corner moved between the two scenes, in frame pixels: a
 // word's corners are as far from its middle as anything it draws, so that is
 // how far the furthest part of the text smears.
@@ -25,24 +39,28 @@ static CGFloat TextWordTravel(TextScene *opened, TextScene *closed) {
   NSArray<TextWord *> *words = closed.layout.words;
   if (opened.layout.words.count != words.count) return 0;
   CGFloat travel = 0;
-  for (NSUInteger i = 0; i < words.count; ++i) {
-    CGAffineTransform from = CGAffineTransformConcat([opened transformOfWord:i], opened.wholeTransform);
-    CGAffineTransform to = CGAffineTransformConcat([closed transformOfWord:i], closed.wholeTransform);
-    CGRect box = words[i].bounds;
-    CGPoint corners[4] = {{CGRectGetMinX(box), CGRectGetMinY(box)},
-                          {CGRectGetMaxX(box), CGRectGetMinY(box)},
-                          {CGRectGetMinX(box), CGRectGetMaxY(box)},
-                          {CGRectGetMaxX(box), CGRectGetMaxY(box)}};
-    for (int c = 0; c < 4; ++c) {
-      CGPoint a = CGPointApplyAffineTransform(corners[c], from), b = CGPointApplyAffineTransform(corners[c], to);
-      travel = MAX(travel, hypot(b.x - a.x, b.y - a.y));
-    }
+  for (NSUInteger i = 0; i < words.count; ++i)
+    travel = MAX(travel, TextBoxTravel(words[i].bounds, CGAffineTransformConcat([opened transformOfWord:i], opened.wholeTransform),
+                                       CGAffineTransformConcat([closed transformOfWord:i], closed.wholeTransform)));
+  return travel;
+}
+
+// The same for each character, while characters move.
+static CGFloat TextCharacterTravel(TextScene *opened, TextScene *closed) {
+  NSArray<TextCharacter *> *characters = closed.characters;
+  if (opened.characters.count != characters.count) return 0;
+  CGFloat travel = 0;
+  for (NSUInteger i = 0; i < characters.count; ++i) {
+    NSUInteger word = characters[i].word;
+    travel = MAX(travel, TextBoxTravel(characters[i].bounds,
+                                       CGAffineTransformConcat([opened transformOfCharacter:i word:word], opened.wholeTransform),
+                                       CGAffineTransformConcat([closed transformOfCharacter:i word:word], closed.wholeTransform)));
   }
   return travel;
 }
 
 NSUInteger TextExposureSamples(TextScene *opened, TextScene *closed, CGFloat pixels) {
-  CGFloat travel = TextWordTravel(opened, closed) * pixels;
+  CGFloat travel = MAX(TextWordTravel(opened, closed), TextCharacterTravel(opened, closed)) * pixels;
   if (travel < TextExposureStill) return 0;
   CGFloat count = ceil(travel / TextExposureSpacing) + 1;
   return (NSUInteger)MIN(MAX(count, TextExposureSamplesFewest), TextExposureSamplesMost);
@@ -199,7 +217,11 @@ BOOL TextRenderExposed(TextState *state, CGSize frame, CGRect image, CGRect tile
   TextScene *opened = exposed ? [TextScene sceneWithState:[state stateAtElapsed:opens] frame:frame] : nil;
   NSUInteger samples = opened ? TextExposureSamples(opened, closed, CGRectGetWidth(image) / frame.width) : 0;
   if (!samples) return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
-  if (blur == TextMotionBlurSmear) return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, backdrop, error);
+  // The smear moves each pixel with its word, so characters moving on their
+  // own blend instead while they move.
+  BOOL charactersMove = TextCharacterTravel(opened, closed) * CGRectGetWidth(image) / frame.width >= TextExposureStill;
+  if (blur == TextMotionBlurSmear && !charactersMove)
+    return TextRenderSmeared(opened, closed, frame, image, tile, metal, output, backdrop, error);
   if (metal.device.readWriteTextureSupport < MTLReadWriteTextureTier2)
     return TextRenderScene(closed, frame, image, tile, metal, output, backdrop, error);
   return TextRenderBlended(state, closed, opens, samples, frame, image, tile, metal, output, backdrop, error);

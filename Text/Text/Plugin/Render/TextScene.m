@@ -116,8 +116,51 @@ static CGPoint TextCentre(CGRect rect) {
     inputAlphas[i] = pose.opacity * _inputOpacity;
     if (inputAlphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(words[i].bounds, transforms[i]));
   }
+  if (motion.hasCharacterMotion && timing.duration > 0) glyphs = [self poseCharactersRevealing:reveal];
   _inputGlyphBounds = CGRectIsNull(glyphs) ? glyphs : CGRectApplyAffineTransform(glyphs, _inputTransform);
   return self;
+}
+
+// Each character's pose about its own middle, then its word's: in and out
+// across the whole text, or as its word is said, and the hold's waves. Returns
+// where the characters that show land.
+- (CGRect)poseCharactersRevealing:(BOOL)reveal {
+  TextTiming timing = _state.timing;
+  TextMotion *motion = _state.look.motion;
+  NSArray<TextCharacter *> *characters = _layout.characters;
+  NSUInteger count = characters.count;
+  _characters = characters;
+  _characterTransforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
+  _characterAlphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
+  CGAffineTransform *transforms = _characterTransforms.mutableBytes;
+  CGFloat *alphas = _characterAlphas.mutableBytes;
+  const CGAffineTransform *wordTransforms = _transforms.bytes;
+  const CGFloat *wordAlphas = _inputAlphas.bytes;
+  // Within its word: where each character stands and how many share it.
+  NSMutableData *perWord = [NSMutableData dataWithLength:MAX(_words.count, (NSUInteger)1) * sizeof(NSUInteger)];
+  NSUInteger *wordCounts = perWord.mutableBytes;
+  for (TextCharacter *character in characters) ++wordCounts[character.word];
+  NSMutableData *seen = [NSMutableData dataWithLength:perWord.length];
+  NSUInteger *before = seen.mutableBytes;
+  CGRect glyphs = CGRectNull;
+  for (NSUInteger i = 0; i < count; ++i) {
+    TextCharacter *character = characters[i];
+    NSUInteger word = character.word;
+    TextPose pose;
+    if (reveal) {
+      pose = [motion characterByWordPoseOf:before[word] count:wordCounts[word] since:[self sinceSaidOfWord:word]];
+      TextMotionPlay outOnly = {NO, timing.play.out};
+      pose = TextPoseCombined(pose, [motion characterPoseOf:i count:count at:timing.elapsed duration:timing.duration play:outOnly]);
+    } else {
+      pose = [motion characterPoseOf:i count:count at:timing.elapsed duration:timing.duration play:timing.play];
+    }
+    pose = TextPoseCombined(pose, [motion holdPoseOfCharacter:i count:count at:timing.elapsed weight:_holdWeight]);
+    ++before[word];
+    transforms[i] = CGAffineTransformConcat(TextPoseTransform(pose, TextCentre(character.bounds), _em), wordTransforms[word]);
+    alphas[i] = pose.opacity * wordAlphas[word];
+    if (alphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(character.bounds, transforms[i]));
+  }
+  return glyphs;
 }
 
 - (double)sinceSaidOfWord:(NSUInteger)index {
@@ -150,7 +193,22 @@ static CGPoint TextCentre(CGRect rect) {
   CGFloat between = only != NSNotFound ? 0 : shape ? (_inputOpacity > 0 ? 1 : 0) : _inputOpacity;
   CGContextSaveGState(context);
   CGContextConcatCTM(context, _inputTransform);
-  [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];
+  if (_characterTransforms) {
+    NSMutableData *pickedCharacters = [_characterAlphas mutableCopy];
+    CGFloat *characterAlphas = pickedCharacters.mutableBytes;
+    for (NSUInteger i = 0; i < _characters.count; ++i) {
+      if (only != NSNotFound && _characters[i].word != only) characterAlphas[i] = 0;
+      else if (shape && characterAlphas[i] > 0) characterAlphas[i] = 1;
+    }
+    [self.layout drawGlyphs:which
+                  inContext:context
+                 characters:_characters
+                 transforms:_characterTransforms.bytes
+                     alphas:characterAlphas
+                      alpha:between];
+  } else {
+    [self.layout drawGlyphs:which inContext:context transforms:_transforms.bytes alphas:alphas alpha:between];
+  }
   CGContextRestoreGState(context);
 }
 
@@ -175,6 +233,10 @@ static CGPoint TextCentre(CGRect rect) {
   [key appendBytes:numbers length:sizeof numbers];
   [key appendData:_transforms];
   [key appendData:_inputAlphas];
+  if (_characterTransforms) {
+    [key appendData:_characterTransforms];
+    [key appendData:_characterAlphas];
+  }
   return key;
 }
 
@@ -183,7 +245,19 @@ static CGPoint TextCentre(CGRect rect) {
   NSUInteger count = _inputAlphas.length / sizeof(CGFloat);
   for (NSUInteger i = 0; i < count; ++i)
     if (alphas[i] != 1) return NO;
+  const CGFloat *characterAlphas = _characterAlphas.bytes;
+  for (NSUInteger i = 0; i < _characters.count; ++i)
+    if (characterAlphas[i] != 1) return NO;
   return YES;
+}
+
+- (NSArray<TextCharacter *> *)characters {
+  return _characters;
+}
+
+- (CGAffineTransform)transformOfCharacter:(NSUInteger)character word:(NSUInteger)word {
+  if (!_characterTransforms || character == NSNotFound || character >= _characters.count) return [self transformOfWord:word];
+  return ((const CGAffineTransform *)_characterTransforms.bytes)[character];
 }
 
 - (CGAffineTransform)transformOfWord:(NSUInteger)index {

@@ -83,11 +83,17 @@ typedef struct {
 - (double)sinceSaidOfWord:(NSUInteger)index;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
-// Whether every word shows at full opacity, so what shows of the glyphs is
-// their whole shape.
+// Whether every word, and character, shows at full opacity, so what shows of
+// the glyphs is their whole shape.
 @property(nonatomic, readonly) BOOL wordsShowWhole;
 // Word `index`'s pose as a transform of frame space; none for NSNotFound.
 - (CGAffineTransform)transformOfWord:(NSUInteger)index;
+// The characters while the motion moves them, each in its own pose on top of
+// its word's; nil when only words move.
+@property(nonatomic, readonly, nullable) NSArray<TextCharacter *> *characters;
+// Character `character`'s pose, its word's included, as a transform of frame
+// space; word `word`'s while only words move.
+- (CGAffineTransform)transformOfCharacter:(NSUInteger)character word:(NSUInteger)word;
 // Draws the `which` glyphs of the `pick` words into `context`, whose
 // transform maps frame space to its pixels, in its current text drawing mode:
 // each word in its pose and at its opacity, or with `shape` at full strength,
@@ -97,8 +103,8 @@ typedef struct {
 // shows.
 - (void)drawGlyphsOfWord:(NSUInteger)index inContext:(CGContextRef)context;
 // Everything the glyph inputs depend on from the scene: the text and its
-// markup, style, placement and look, every word's pose and the word being
-// said; the frame and the region drawn are the caller's to add. Equal keys draw equal inputs, so frames that hold still
+// markup, style, placement and look, every word's and character's pose and
+// the word being said; the frame and the region drawn are the caller's to add. Equal keys draw equal inputs, so frames that hold still
 // can share them (TextInputs.h); the moment within a pose does not count.
 @property(nonatomic, readonly) NSData *inputKey;
 @end

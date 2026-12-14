@@ -62,6 +62,16 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 @property(nonatomic, readonly) CGRect bounds;
 @end
 
+// One character of a word as a reader sees it, a letter with its accents or
+// an emoji, or a ligature's letters together: its characters in the text, its
+// box in frame space from its glyph's start to its advance, as high as its
+// line's letters reach, and the word it belongs to, indexed like `words`.
+@interface TextCharacter : NSObject
+@property(nonatomic, readonly) NSRange range;
+@property(nonatomic, readonly) CGRect bounds;
+@property(nonatomic, readonly) NSUInteger word;
+@end
+
 // One laid-out line: its characters, its baseline's start in frame space, its
 // box, and words. The box runs from the start to the end of its glyphs and
 // from cap height to the baseline, out to the glyphs where descenders or
@@ -121,10 +131,14 @@ static inline CGPoint TextAnchorUnit(TextPlacement placement) {
 - (void)drawInContext:(CGContextRef)context;
 @end
 
-// Drawing word by word, so each word can move on its own.
+// Drawing word by word, or character by character, so each can move on its
+// own.
 @interface TextLayout (Glyphs)
 // Every word of every line, in reading order.
 @property(nonatomic, readonly, copy) NSArray<TextWord *> *words;
+// Every character of every word, in reading order; the spaces between words
+// are none.
+@property(nonatomic, readonly, copy) NSArray<TextCharacter *> *characters;
 // Which glyphs a drawing takes: all, or only those in or out of the
 // accent spans, so accented words can take a colour of their own.
 typedef NS_ENUM(NSInteger, TextGlyphs) {
@@ -142,11 +156,20 @@ typedef NS_ENUM(NSInteger, TextGlyphs) {
         transforms:(const CGAffineTransform *_Nullable)transforms
             alphas:(const CGFloat *_Nullable)alphas
              alpha:(CGFloat)alpha;
-// Calls `block` for every glyph in reading order with the word it belongs to,
-// indexed like `words` and NSNotFound between words, the characters it shows,
-// its font and glyph, and its baseline origin in frame space, unmoved.
-- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger word, NSString *characters, CTFontRef font, CGGlyph glyph,
-                                            CGPoint origin))block;
+// The same with each character's glyphs moved by `transforms[i]` and drawn at
+// `alphas[i]`, indexed like `characters`, which are this layout's.
+- (void)drawGlyphs:(TextGlyphs)which
+         inContext:(CGContextRef)context
+        characters:(NSArray<TextCharacter *> *)characters
+        transforms:(const CGAffineTransform *)transforms
+            alphas:(const CGFloat *)alphas
+             alpha:(CGFloat)alpha;
+// Calls `block` for every glyph in reading order with the word and character
+// it belongs to, indexed like `words` and `characters` and NSNotFound between
+// words, the characters it shows, its font and glyph, and its baseline origin
+// in frame space, unmoved.
+- (void)enumerateGlyphsUsingBlock:(void (^)(NSUInteger word, NSUInteger character, NSString *characters, CTFontRef font,
+                                            CGGlyph glyph, CGPoint origin))block;
 @end
 
 // Caret and selection geometry for editing in place. Insertion points run

@@ -163,7 +163,7 @@ static void testWordsGrowTheirOwnExtrusions(void) {
   // and a growing one grows each word's.
   NSArray *steady = @[ @{@"property" : @"scale", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @1}, @{@"atMs" : @10000, @"value" : @1} ]} ];
   NSMutableDictionary *own = [json mutableCopy], *ownPlain = [plain mutableCopy];
-  own[@"motion"] = ownPlain[@"motion"] = @{@"words" : steady};
+  own[@"motion"] = ownPlain[@"motion"] = @{@"words" : @{@"word" : steady}};
   Ink ownFace = at(ownPlain, second);
   assert(Near((double)at(own, second).right, ownFace.right, 3));
   NSMutableDictionary *held = [growing mutableCopy], *byWord = [growing mutableCopy];

@@ -22,15 +22,17 @@ static const CGFloat TextStrokeCoverageWidth = 1.5, TextStrokeNearestWidth = 2.5
 // traced from outlines rather than given by a stroke font.
 static NSArray<NSData *> *TextPosedStrokes(TextScene *scene, NSMutableIndexSet *traced) {
   NSMutableArray<NSData *> *strokes = [NSMutableArray array];
-  [scene.layout enumerateGlyphsUsingBlock:^(NSUInteger word, NSString *characters, CTFontRef font, CGGlyph glyph, CGPoint origin) {
+  [scene.layout enumerateGlyphsUsingBlock:^(NSUInteger word, NSUInteger character, NSString *characters, CTFontRef font,
+                                            CGGlyph glyph, CGPoint origin) {
     NSArray<NSData *> *glyphStrokes = TextGlyphStrokes(font, glyph, characters);
     if (!glyphStrokes.count) return;
     if (!TextGlyphHasPenStrokes(font, characters)) [traced addIndexesInRange:NSMakeRange(strokes.count, glyphStrokes.count)];
     CGFloat size = CTFontGetSize(font);
-    // Placed at the glyph, moved with its word, then with the whole text, as
-    // the glyphs are drawn; the thickness scales with them.
+    // Placed at the glyph, moved with its character and word, then with the
+    // whole text, as the glyphs are drawn; the thickness scales with them.
     CGAffineTransform place = CGAffineTransformConcat(
-        CGAffineTransformConcat(CGAffineTransformMake(size, 0, 0, size, origin.x, origin.y), [scene transformOfWord:word]),
+        CGAffineTransformConcat(CGAffineTransformMake(size, 0, 0, size, origin.x, origin.y),
+                                [scene transformOfCharacter:character word:word]),
         scene.wholeTransform);
     CGFloat thickness = sqrt(fabs(place.a * place.d - place.b * place.c));
     for (NSData *stroke in glyphStrokes) {

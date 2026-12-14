@@ -17,6 +17,10 @@ NS_ASSUME_NONNULL_BEGIN
   NSMutableData *_transforms, *_alphas, *_inputAlphas;
   // When each word is said, in seconds into the clip.
   NSMutableData *_saids;
+  // Each character, its transform, its word's included, and the opacity it
+  // is drawn into the inputs with, while characters move; nil otherwise.
+  NSArray<TextCharacter *> *_characters;
+  NSMutableData *_characterTransforms, *_characterAlphas;
 }
 @end
 

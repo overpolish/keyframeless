@@ -179,8 +179,8 @@ static void testWordByWordPlaysTheEntranceOnce(void) {
 static void testWordByWordPhaseReplacesTheEntrance(void) {
   NSString *held = @"\"motion\": {\"in\": {\"whole\": [{\"property\": \"offsetY\", \"keyframes\":"
                    @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]},"
-                   @" \"words\": [{\"property\": \"offsetX\", \"keyframes\":"
-                   @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]}";
+                   @" \"words\": {\"word\": [{\"property\": \"offsetX\", \"keyframes\":"
+                   @" [{\"atMs\": 0, \"value\": 0.25}, {\"atMs\": 10000, \"value\": 0.25}]}]}}";
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   CGRect still = InkRect(plain);
   NSString *look = [NSString stringWithFormat:@"{\"words\": {\"reveal\": true}, %@}", held];

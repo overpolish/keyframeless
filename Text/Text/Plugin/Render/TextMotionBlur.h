@@ -15,7 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // How many samples a frame's exposure needs, as Screenwide's compositor
 // counts them for travel: none when, between the shutter opening on `opened`
-// and closing on `closed`, no word travelled 1.5 pixels, so the frame is drawn
+// and closing on `closed`, no word or character travelled 1.5 pixels, so the
+// frame is drawn
 // sharp; else enough that consecutive samples land under a pixel apart, from
 // TextExposureSamplesFewest to TextExposureSamplesMost. `pixels` is how many
 // of the host's pixels a frame pixel covers. Unlike Screenwide, a word that
@@ -32,7 +33,8 @@ extern const NSUInteger TextExposureSamplesFewest, TextExposureSamplesMost;
 // render of the layers at that moment, and averages them, so the text smears
 // along the path it took and anything a layer animates smears with it. Smear
 // draws it once and smears each pixel along the way the word nearest it went
-// (RSEncodeSmear), whole-text motion beyond reach of any word. What a layer
+// (RSEncodeSmear), whole-text motion beyond reach of any word; a frame where
+// characters move on their own blends, as the smear moves pixels by word. What a layer
 // moves by itself, such as a mark sliding to the said word, a label's tail
 // drawing out or the pen writing, it blurs within its own pass from the
 // exposure it is given (iExposure in TextShaderHost.h), so that never needs

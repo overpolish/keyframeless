@@ -28,7 +28,12 @@ static NSArray<CECompletion *> *TextKeysFor(NSArray<TextOpen *> *open) {
   if (open.count == 1)
     return TextChoices(@[ @[ @"in", @"comes on" ], @[ @"words", @"each word as it is said" ], @[ @"hold", @"keeps moving" ],
                           @[ @"out", @"goes off" ], @[ @"layers", @"each layer's own" ] ]);
-  if (open.count == 2) return TextChoices(@[ @[ @"whole", @"the text as one" ], @[ @"word", @"each word in turn" ] ]);
+  if (open.count == 2)
+    return TextChoices(@[ @[ @"whole", @"the text as one" ], @[ @"word", @"each word in turn" ],
+                          @[ @"character", @"each character in turn" ] ]);
+  if (open.count == 3 && [top.key isEqualToString:@"character"])
+    return TextChoices(@[ @[ @"cycle", @"sets of tracks, character by character" ], @[ @"spreadMs", @"first to last start, in ms" ],
+                          @[ @"order", @"which starts first" ] ]);
   BOOL inLayers = [open[1].key isEqualToString:@"layers"];
   if (inLayers && open.count == 3)
     return TextChoices(@[ @[ @"layer", @"its title" ], @[ @"in", @"comes on" ], @[ @"words", @"each word as it is said" ],
@@ -53,6 +58,9 @@ static NSArray<CECompletion *> *TextValuesFor(NSString *key, NSArray<TextOpen *>
   if ([key isEqualToString:@"easing"])
     return TextChoices(@[ @[ @"linear", @"steady" ], @[ @"ease-in", @"starts slow" ], @[ @"ease-out", @"ends slow" ],
                           @[ @"ease-in-out", @"both" ], @[ @"back-out", @"past and back" ] ]);
+  if ([key isEqualToString:@"order"])
+    return TextChoices(@[ @[ @"forward", @"first to last" ], @[ @"backward", @"last to first" ], @[ @"middle", @"middle out" ],
+                          @[ @"random", @"any order" ] ]);
   if ([key isEqualToString:@"shape"])
     return TextChoices(@[ @[ @"sine", @"smooth swing" ], @[ @"triangle", @"even swing" ], @[ @"noise", @"wanders, word by word" ] ]);
   if ([key isEqualToString:@"property"])

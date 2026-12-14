@@ -16,6 +16,11 @@ static NSString *const TextPropertyNames[] = {@"opacity", @"scale",  @"offsetX",
 static const NSInteger TextPropertyCount = sizeof(TextPropertyNames) / sizeof(*TextPropertyNames);
 static NSString *const TextEasingNames[] = {@"linear", @"ease-in", @"ease-out", @"ease-in-out", @"back-out"};
 static NSString *const TextWaveShapeNames[] = {@"none", @"sine", @"triangle", @"noise"};
+// Indexed by TextCharacterOrder.
+static NSString *const TextCharacterOrderNames[] = {@"forward", @"backward", @"middle", @"random"};
+// The most sets a cycle holds and the longest a spread runs, in milliseconds.
+static const NSUInteger TextCharacterCycleLimit = 8;
+static const double TextCharacterSpreadHigh = 5000;
 // A wave's period and stagger in milliseconds, kept to what reads as motion.
 static const double TextWavePeriodLow = 100, TextWavePeriodHigh = 30000, TextWaveStaggerHigh = 5000;
 
@@ -87,10 +92,25 @@ NSArray<TextMotionTrack *> *TextValueTracksFromJSON(id object, BOOL hold) {
   return TextTracksOfJSON(object, hold, YES);
 }
 
-static TextMotionPhase *TextPhaseFromJSON(id object, BOOL hold) {
+static TextCharacterTracks *TextCharacterFromJSON(id object, BOOL hold) {
+  if (![object isKindOfClass:NSDictionary.class]) return TextCharacterTracks.none;
+  NSMutableArray<NSArray<TextMotionTrack *> *> *cycle = [NSMutableArray array];
+  id sets = object[@"cycle"];
+  if ([sets isKindOfClass:NSArray.class])
+    for (id set in sets)
+      if (cycle.count < TextCharacterCycleLimit) [cycle addObject:TextTracksOfJSON(set, hold, NO)];
+  NSInteger order = TextIndexOfName(object[@"order"], TextCharacterOrderNames, 4);
+  return [[TextCharacterTracks alloc] initWithCycle:cycle
+                                             spread:TextFinite(object[@"spreadMs"], 0, TextCharacterSpreadHigh, 0) / 1000
+                                              order:order < 0 ? TextCharacterForward : (TextCharacterOrder)order];
+}
+
+// Word by Word has no tracks for the whole text, which plays none of it.
+static TextMotionPhase *TextPhaseFromJSON(id object, BOOL hold, BOOL whole) {
   NSDictionary *json = [object isKindOfClass:NSDictionary.class] ? object : @{};
-  return [[TextMotionPhase alloc] initWithWhole:TextTracksOfJSON(json[@"whole"], hold, NO)
-                                           word:TextTracksOfJSON(json[@"word"], hold, NO)];
+  return [[TextMotionPhase alloc] initWithWhole:whole ? TextTracksOfJSON(json[@"whole"], hold, NO) : @[]
+                                           word:TextTracksOfJSON(json[@"word"], hold, NO)
+                                      character:TextCharacterFromJSON(json[@"character"], hold)];
 }
 
 // A value as JSON writes it shortest: a double such as 0.8 would otherwise
@@ -128,26 +148,39 @@ NSArray *TextTracksJSON(NSArray<TextMotionTrack *> *tracks) {
   return json;
 }
 
-static NSDictionary *TextPhaseJSON(TextMotionPhase *phase) {
-  return @{@"whole" : TextTracksJSON(phase.whole), @"word" : TextTracksJSON(phase.word)};
+// Characters show only where they move, as most phases leave them still.
+static NSDictionary *TextPhaseJSON(TextMotionPhase *phase, BOOL whole) {
+  NSMutableDictionary *json = [@{@"word" : TextTracksJSON(phase.word)} mutableCopy];
+  if (whole) json[@"whole"] = TextTracksJSON(phase.whole);
+  TextCharacterTracks *character = phase.character;
+  if (!character.isEmpty) {
+    NSMutableArray *cycle = [NSMutableArray array];
+    for (NSArray<TextMotionTrack *> *tracks in character.cycle) [cycle addObject:TextTracksJSON(tracks)];
+    json[@"character"] = @{
+      @"cycle" : cycle,
+      @"spreadMs" : @(round(character.spread * 1000)),
+      @"order" : TextCharacterOrderNames[character.order]
+    };
+  }
+  return json;
 }
 
 @implementation TextMotion (JSON)
 
 + (instancetype)motionWithJSONObject:(id)object {
   NSDictionary *json = [object isKindOfClass:NSDictionary.class] ? object : @{};
-  return [[self alloc] initWithIn:TextPhaseFromJSON(json[@"in"], NO)
-                            words:[[TextMotionPhase alloc] initWithWhole:@[] word:TextTracksOfJSON(json[@"words"], NO, NO)]
-                             hold:TextPhaseFromJSON(json[@"hold"], YES)
-                              out:TextPhaseFromJSON(json[@"out"], NO)];
+  return [[self alloc] initWithIn:TextPhaseFromJSON(json[@"in"], NO, YES)
+                            words:TextPhaseFromJSON(json[@"words"], NO, NO)
+                             hold:TextPhaseFromJSON(json[@"hold"], YES, YES)
+                              out:TextPhaseFromJSON(json[@"out"], NO, YES)];
 }
 
 // A look without a hold or Word by Word phase leaves it out, as the bundled
 // ones mostly do.
 - (NSDictionary<NSString *, id> *)JSONObject {
-  NSMutableDictionary *json = [@{@"in" : TextPhaseJSON(self.in), @"out" : TextPhaseJSON(self.out)} mutableCopy];
-  if (!self.hold.isEmpty) json[@"hold"] = TextPhaseJSON(self.hold);
-  if (!self.words.isEmpty) json[@"words"] = TextTracksJSON(self.words.word);
+  NSMutableDictionary *json = [@{@"in" : TextPhaseJSON(self.in, YES), @"out" : TextPhaseJSON(self.out, YES)} mutableCopy];
+  if (!self.hold.isEmpty) json[@"hold"] = TextPhaseJSON(self.hold, YES);
+  if (!self.words.isEmpty) json[@"words"] = TextPhaseJSON(self.words, NO);
   return json;
 }
 

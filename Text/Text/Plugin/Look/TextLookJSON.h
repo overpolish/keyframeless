@@ -23,21 +23,24 @@ NS_ASSUME_NONNULL_BEGIN
 //      {"kind": "face"}],
 //    "accent": {"font": "InstrumentSerif-Italic", "scale": 1.3, "color": "#ffd60a"},
 //    "arrangement": "lines" | "stack" | "staircase", "step": 1,
-//    "motion": {"in": PHASE, "words": [TRACK], "hold": PHASE, "out": PHASE},
+//    "motion": {"in": PHASE, "words": PHASE, "hold": PHASE, "out": PHASE},
 //    "motionBlur": "blend" | "smear" | "off"}
 //
 // A look without "layers" has the face alone; one without "accent" sets no
 // words apart; an accent without "color" takes the clip's Color; one without
 // "motionBlur" blends, which is right for any motion.
 //
-// PHASE is {"whole": [TRACK], "word": [TRACK]}, and TRACK is
+// PHASE is {"whole": [TRACK], "word": [TRACK], "character": CHARACTERS}, where
+// CHARACTERS is {"cycle": [[TRACK], ...], "spreadMs": 300, "order": "forward" |
+// "backward" | "middle" | "random"}, the characters taking the cycle's sets in
+// turn (TextMotion.h), and TRACK is
 // {"property": "opacity" | "scale" | "offsetX" | "offsetY" | "rotate" | "rotateX" | "rotateY",
 //  "keyframes": [{"atMs": 0, "value": 0, "easing": "ease-out", "overshoot": 2}]},
 // easing one of linear, ease-in, ease-out, ease-in-out and back-out; in the
 // hold phase a TRACK carries "wave": {"shape": "sine" | "triangle" | "noise",
 // "amplitude": 2, "periodMs": 1600, "staggerMs": 120} in place of keyframes.
-// "words" is the Word by Word phase, each word's tracks as it is said
-// (TextMotion.h). A layer's own "motion" moves its controls
+// "words" is the Word by Word phase, each word's and its characters' tracks as
+// it is said, with no "whole" (TextMotion.h). A layer's own "motion" moves its controls
 // (TextLayerMotion.h).
 
 // "#rrggbb" or "#rrggbbaa", in either case.

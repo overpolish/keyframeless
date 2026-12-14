@@ -57,16 +57,56 @@ static void testWordsComeOnTogether(void) {
   assert([[TextMotion still] wordInPoseAt:-0.1].opacity == 0 && TextPoseIsRest([[TextMotion still] wordInPoseAt:0]));
 }
 
-// The Word by Word phase is a list of word tracks in JSON, comes back as it
-// went, and keeps a word hidden until it is said whatever its tracks move.
+// The Word by Word phase is a phase of word and character tracks in JSON,
+// with none for the whole text, comes back as it went, and keeps a word
+// hidden until it is said whatever its tracks move.
 static void testWordByWordPhaseRoundTrips(void) {
   NSDictionary *nudge = @{@"property" : @"offsetX", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @0.5}, @{@"atMs" : @200, @"value" : @0} ]};
-  TextMotion *motion = Motion(@{@"words" : @[ nudge ]});
+  TextMotion *motion = Motion(@{@"words" : @{@"whole" : @[ nudge ], @"word" : @[ nudge ]}});
   assert(motion.words.word.count == 1 && !motion.words.whole.count && motion.in.isEmpty);
-  assert([Motion(motion.JSONObject).JSONObject isEqual:motion.JSONObject] && [motion.JSONObject[@"words"] count] == 1);
+  assert([Motion(motion.JSONObject).JSONObject isEqual:motion.JSONObject] && [motion.JSONObject[@"words"][@"word"] count] == 1);
+  assert(!motion.JSONObject[@"words"][@"whole"]);
   assert(!Motion(@{}).JSONObject[@"words"]);
   assert([motion wordByWordPoseAt:-0.1].opacity == 0 && Near([motion wordByWordPoseAt:0.1].offsetX, 0.25, 1e-9));
   assert(TextPoseIsRest([motion wordByWordPoseAt:1]));
+}
+
+// Characters take the cycle's sets in turn, starting again after the last, so
+// 'WORD' comes in from four sides and a fifth character from the first side
+// again; each starts at its place in the order across the spread, which the
+// phase's duration includes; the whole survives JSON, and a phase that moves
+// no characters writes none.
+static void testCharactersCycleAndSpread(void) {
+  NSArray *(^from)(NSString *, double) = ^NSArray *(NSString *property, double value) {
+    return @[ @{@"property" : property, @"keyframes" : @[ @{@"atMs" : @0, @"value" : @(value)}, @{@"atMs" : @200, @"value" : @0} ]} ];
+  };
+  NSDictionary *radial = @{
+    @"cycle" : @[ from(@"offsetX", -1), from(@"offsetY", -1), from(@"offsetX", 1), from(@"offsetY", 1) ],
+    @"spreadMs" : @300,
+    @"order" : @"forward"
+  };
+  TextMotion *motion = Motion(@{@"in" : @{@"character" : radial}});
+  TextCharacterTracks *characters = motion.in.character;
+  assert(characters.cycle.count == 4 && Near(characters.spread, 0.3, 1e-9) && Near(motion.in.duration, 0.5, 1e-9));
+  assert(motion.hasCharacterMotion && !Motion(@{}).hasCharacterMotion);
+  TextPose w = [motion characterPoseOf:0 count:5 at:0 duration:4 play:Both], o = [motion characterPoseOf:1 count:5 at:0.075 duration:4 play:Both];
+  TextPose r = [motion characterPoseOf:2 count:5 at:0.15 duration:4 play:Both], d = [motion characterPoseOf:3 count:5 at:0.225 duration:4 play:Both];
+  TextPose fifth = [motion characterPoseOf:4 count:5 at:0.3 duration:4 play:Both];
+  assert(Near(w.offsetX, -1, 1e-6) && Near(o.offsetY, -1, 1e-6) && Near(r.offsetX, 1, 1e-6) && Near(d.offsetY, 1, 1e-6));
+  assert(Near(fifth.offsetX, -1, 1e-6) && fifth.offsetY == 0 && o.offsetX == 0);
+  assert(TextPoseIsRest([motion characterPoseOf:4 count:5 at:0.5 duration:4 play:Both]));
+  assert(Near([characters startOfCharacter:4 count:5], 0.3, 1e-9) && [characters startOfCharacter:0 count:1] == 0);
+  TextCharacterTracks *(^ordered)(NSString *) = ^TextCharacterTracks *(NSString *order) {
+    NSMutableDictionary *json = [radial mutableCopy];
+    json[@"order"] = order;
+    return Motion(@{@"in" : @{@"character" : json}}).in.character;
+  };
+  assert(Near([ordered(@"backward") startOfCharacter:0 count:5], 0.3, 1e-9) && [ordered(@"backward") startOfCharacter:4 count:5] == 0);
+  assert([ordered(@"middle") startOfCharacter:2 count:5] == 0 && Near([ordered(@"middle") startOfCharacter:0 count:5], 0.3, 1e-9));
+  double random = [ordered(@"random") startOfCharacter:3 count:5];
+  assert(random >= 0 && random <= 0.3 && random == [ordered(@"random") startOfCharacter:3 count:5]);
+  assert([Motion(motion.JSONObject).JSONObject isEqual:motion.JSONObject] && [motion.JSONObject[@"in"][@"character"][@"order"] isEqual:@"forward"]);
+  assert(!Motion(@{@"in" : @{@"word" : from(@"scale", 0)}}).JSONObject[@"in"][@"character"]);
 }
 
 // The out phase is timed to finish as the clip does: before it the text is
@@ -220,6 +260,7 @@ int main(void) {
     testTracksHoldTheirEnds();
     testWordsComeOnTogether();
     testWordByWordPhaseRoundTrips();
+    testCharactersCycleAndSpread();
     testOutFinishesWithTheClip();
     testOutFinishesOnTheLastShownFrame();
     testPhasesCanBeTurnedOff();
