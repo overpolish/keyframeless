@@ -5,8 +5,9 @@
 // along a line, and crossing over, fading out and in, to a word on another
 // line. Arrive is how far it has come from the word before, which a Word by
 // Word track moves from 0 to 1 as each word is said; Grow is its size about
-// its middle, which in and out tracks can grow and shrink. The type
-// it covers takes black or white, whichever reads on it, unless the look gives
+// its middle, which in and out tracks can grow and shrink. It stays solid
+// from word to word, fading only with the whole text. The type it covers
+// takes black or white, whichever reads on it, unless the look gives
 // the said word a colour, so only what the box covers turns as it slides; it
 // goes in front of the face. Inside the box the type is drawn in that colour
 // at its own opacity in place of what is below, so a word fading in under the
@@ -45,6 +46,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     inside += mix(leaving, arrived, saidCross(arrive));
   }
   inside /= float(steps);
-  vec4 pill = over(premultiplied(iSaidColor) * textMasks(fragCoord).r, premultiplied(uColor) * iSaidOpacity);
+  // Solid as it moves from word to word, fading only with the whole text, so
+  // it never dims while a word that comes on as it is said fades in.
+  vec4 pill = over(premultiplied(iSaidColor) * textMasks(fragCoord).r, premultiplied(uColor) * iOpacity);
   fragColor = mix(fragColor, pill, inside);
 }

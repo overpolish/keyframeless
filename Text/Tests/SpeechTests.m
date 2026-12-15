@@ -243,8 +243,9 @@ static void testKeyframedWordsKnowTheirPace(void) {
 }
 
 // A word fading in under the pill fades in already turned dark, never showing
-// its own white first, and the pill sliding to the next word blurs itself:
-// its edges soften without the frame being drawn at samples.
+// its own white first, over a pill that stays solid, as it does on a word
+// that comes on as it is said; and the pill sliding to the next word blurs
+// itself: its edges soften without the frame being drawn at samples.
 static void testPillTurnsTheWordAsItFadesIn(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"face\"}, {\"shader\": \"pill\", \"values\": {\"uColor\": \"#ffd60a\"}}],"
                    @" \"motion\": {\"in\": {\"word\": [{\"property\": \"opacity\", \"keyframes\":"
@@ -252,9 +253,12 @@ static void testPillTurnsTheWordAsItFadesIn(void) {
   TextScene *fading = SpeechScene(@"one two three", look, (TextTiming){0.1, 3, Both, 0});
   TextScene *plain = SpeechScene(@"one two three", @"{}", TextTimingStill);
   simd_float4 inked = SolidColour(fading, plain, fading.layout.words[0].bounds);
-  // Dark type over the yellow pill, both half faded in; the white face showing
-  // through would bring in blue, which the pill has almost none of.
-  assert(inked.w > 0.3 && inked.z / inked.w < 0.05);
+  // Dark type half faded in over the solid yellow pill; the white face
+  // showing through would bring in blue, which the pill has almost none of.
+  assert(inked.w > 0.99 && inked.z / inked.w < 0.05);
+  NSString *revealed = [look stringByReplacingOccurrencesOfString:@"\"motion\"" withString:@"\"words\": {\"reveal\": true}, \"motion\""];
+  TextScene *arriving = SpeechScene(@"one two three", revealed, (TextTiming){1.05, 3, Both, 0});
+  assert(SolidColour(arriving, plain, arriving.layout.words[1].bounds).w > 0.99);
   // The second word is said at a second, and the pill slides to it.
   const double frame = 1.0 / 30;
   NSString *pill = MarkLook(@"\"shader\": \"pill\"");
