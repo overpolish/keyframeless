@@ -23,9 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 //
 // In JSON: {"shader": "outline", "values": {"uWidth": 0.04, "uColor": "#000000"}},
 // or {"source": "...", "values": {...}}, either with "motion" moving its
-// controls (TextLayerMotion.h). A number or int is a number, a switch true or
-// false, a colour a hex string, a point [x, y] in ems from the text box's
-// centre.
+// controls (TextLayerMotion.h) and "expose" listing, by uniform name, the
+// controls the clip's Style panel offers (TextExposure.h). A number or int is
+// a number, a switch true or false, a colour a hex string, a point [x, y] in
+// ems from the text box's centre.
 @interface TextLayer : NSObject <NSCopying>
 + (instancetype)layerWithShader:(NSString *)identifier;
 + (instancetype)layerWithSource:(NSString *)source;
@@ -54,6 +55,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (simd_float4)valueNamed:(NSString *)name fallback:(simd_float4)fallback;
 // How its controls move with the text; none by default.
 @property(nonatomic) TextLayerMotion *motion;
+// The uniform names of the controls a template offers in the Style panel, in
+// no particular order; none by default.
+@property(nonatomic, copy) NSArray<NSString *> *exposed;
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *JSONObject;
 @end
 

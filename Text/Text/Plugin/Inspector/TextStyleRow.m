@@ -5,12 +5,15 @@
 
 #import "TextStyleRow.h"
 
+#import "TextLookJSON.h"
 #import "TextParameters.h"
+#import "TextStylePanel.h"
 #import "TextTemplate.h"
 
 // Where the panel was left, its top-left corner in screen space, for every
 // clip and every launch.
 static NSString *const TextStylePanelPlace = @"StylePanelTopLeft";
+static const NSSize TextStylePanelSize = {320, 420};
 
 static NSValue *TextRememberedPanelPlace(void) {
   NSArray *stored = [NSUserDefaults.standardUserDefaults arrayForKey:TextStylePanelPlace];
@@ -22,10 +25,13 @@ static NSValue *TextRememberedPanelPlace(void) {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
   NSInteger _number;
+  // The Look parameter as last shown, to read the look again only when it
+  // changes.
+  NSString *_lookJSON;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
-  if (!(self = [super initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)])) return nil;
+  if (!(self = [super initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:TextStylePanelSize])) return nil;
   _apiManager = apiManager;
   _clock = clock;
   self.rememberedTopLeft = ^NSValue * {
@@ -36,8 +42,15 @@ static NSValue *TextRememberedPanelPlace(void) {
   };
   __weak TextStyleRow *weakSelf = self;
   self.onPanelOpen = ^(ICFloatingPanel *__unused panel) {
-    [weakSelf showTemplateName];
+    TextStyleRow *row = weakSelf;
+    [row showTemplateName];
+    [row->_clock refreshNow];
   };
+  _stylePanel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, TextStylePanelSize.width, TextStylePanelSize.height)];
+  _stylePanel.onEdit = ^(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value) {
+    [weakSelf write:value toParameter:parameter ofLayer:layerIndex];
+  };
+  self.panel.bodyView = _stylePanel;
   // Once clicked, the panel has the keyboard, so the host's shortcuts for
   // these go to it from here.
   void (^command)(FxCommand) = ^(FxCommand which) {
@@ -74,12 +87,38 @@ static NSValue *TextRememberedPanelPlace(void) {
   }
 }
 
+// The value is set in the look as it stands now, so edits made meanwhile
+// elsewhere, in the Creator or another panel, are kept.
+- (void)write:(simd_float4)value toParameter:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
+  id<PROAPIAccessing> manager = _apiManager;
+  if (!manager) return;
+  NSString *title = layerIndex < _stylePanel.look.layers.count ? _stylePanel.look.layers[layerIndex].title : @"Style";
+  KFHostEdit(manager, self, [NSString stringWithFormat:@"%@ %@", title, parameter.label], ^BOOL(CMTime __unused time) {
+    id<FxParameterRetrievalAPI_v6> get = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+    id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+    NSString *json = nil;
+    if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return NO;
+    TextLook *look = [TextLook lookWithJSONString:json];
+    if (layerIndex >= look.layers.count) return NO;
+    [look.layers[layerIndex] setValue:value forParameter:parameter];
+    return [set setStringParameterValue:look.JSONString toParameter:TextParameterLook];
+  });
+  [_clock refreshNow];
+}
+
 - (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   int number = 0;
-  if (![get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime] || number == _number) return;
-  _number = number;
-  [self showTemplateName];
+  if ([get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime] && number != _number) {
+    _number = number;
+    [self showTemplateName];
+  }
+  // The look is read only while the panel shows it.
+  if (!self.panel.showing) return;
+  NSString *json = nil;
+  if (![get getStringParameterValue:&json fromParameter:TextParameterLook] || [json isEqualToString:_lookJSON]) return;
+  _lookJSON = json;
+  [_stylePanel showLook:[TextLook lookWithJSONString:json]];
 }
 
 - (NSView *)inspectorRefreshView {

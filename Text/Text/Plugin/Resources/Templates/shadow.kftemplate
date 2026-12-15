@@ -14,14 +14,20 @@
           "uAngle": 180,
           "uDistance": 0.1,
           "uSoftness": 0.18
-        }
+        },
+        "expose": [
+          "uColor"
+        ]
       },
       {
         "shader": "outline",
         "values": {
           "uColor": "#000000",
           "uWidth": 0.04
-        }
+        },
+        "expose": [
+          "uColor"
+        ]
       },
       {
         "shader": "face"

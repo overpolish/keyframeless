@@ -12,6 +12,7 @@
 #import "TextShaderVocabulary.h"
 #import "TextStyleExchange.h"
 #import "TextFonts.h"
+#import "TextExposure.h"
 #import "TextLookJSON.h"
 #import "TextShaderLibrary.h"
 #import "TextTemplate.h"
@@ -308,6 +309,26 @@ static void testCreatorModelRoundTrip(void) {
   assert(TextNewTemplateNumber() >= 1000);
 }
 
+// A template's offered controls survive JSON, a name its shader does not
+// declare is passed over, and the groups come front layer first: the
+// bundled Shadow template offers its outline's colour, then its shadow's.
+static void testTemplatesOfferControls(void) {
+  TextLook *look = [TextLook lookWithJSONObject:@{
+    @"layers" : @[ @{@"shader" : @"shadow", @"expose" : @[ @"uColor", @"uNothing" ]}, @{@"shader" : @"face"} ]
+  }];
+  assert([[TextLook lookWithJSONString:look.JSONString].layers[0].exposed isEqualToArray:(@[ @"uColor", @"uNothing" ])]);
+  assert(!look.layers[1].JSONObject[@"expose"]);
+  NSArray<TextExposedGroup *> *groups = TextExposedGroups(look);
+  assert(groups.count == 1 && groups[0].layerIndex == 0 && groups[0].parameters.count == 1);
+  NSURL *templates = [NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))];
+  TextTemplate *shadow = nil;
+  for (TextTemplate *each in [[TextTemplateLibrary alloc] initWithBundledDirectory:templates userDirectory:nil].templates)
+    if ([each.identifier isEqualToString:@"shadow"]) shadow = each;
+  NSArray<TextExposedGroup *> *offered = TextExposedGroups(shadow.look);
+  assert(offered.count == 2 && [offered[0].title isEqualToString:@"Outline"] && [offered[1].title isEqualToString:@"Shadow"]);
+  assert([offered[0].parameters[0].name isEqualToString:@"uColor"] && [offered[0].parameters[0].label isEqualToString:@"Color"]);
+}
+
 // The Creator's Motion tab holds the style's phases and an entry for each
 // layer: taken back unchanged it leaves the style as it was, an edit lands in
 // the model, and a document that is not JSON or lists the wrong number of
@@ -432,6 +453,7 @@ int main(void) {
     testSavedTemplatesReload();
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
+    testTemplatesOfferControls();
     testCreatorMotionDocument();
     testMotionCompletionsFitTheirPlace();
     testStylesTravelAsText();

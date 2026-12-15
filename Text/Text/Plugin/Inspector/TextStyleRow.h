@@ -10,11 +10,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class TextStylePanel;
+
 // The inspector's Style row: a palette button opening a floating panel for
 // the clip's look, titled with its template's name, which reopens where the
-// user last left it. The panel is empty for now.
+// user last left it. The panel shows what the template offers to adjust
+// (TextStylePanel.h), read from the clip's Look parameter on every refresh
+// tick while it is open, so Undo and other clips show up; a change rewrites
+// that one value in the Look parameter in one undo step.
 @interface TextStyleRow : ICPanelRow <KFInspectorRefreshable>
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock;
+@property(nonatomic, readonly) TextStylePanel *stylePanel;
 @end
 
 NS_ASSUME_NONNULL_END

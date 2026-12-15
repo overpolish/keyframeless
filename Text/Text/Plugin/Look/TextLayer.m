@@ -21,6 +21,7 @@
   layer->_shader = [identifier copy];
   layer->_values = [NSMutableDictionary dictionary];
   layer->_motion = TextLayerMotion.none;
+  layer->_exposed = @[];
   return layer;
 }
 
@@ -29,6 +30,7 @@
   layer->_ownSource = [source copy];
   layer->_values = [NSMutableDictionary dictionary];
   layer->_motion = TextLayerMotion.none;
+  layer->_exposed = @[];
   return layer;
 }
 
@@ -43,6 +45,13 @@
       if ([key isKindOfClass:NSString.class]) layer->_values[key] = value;
     }];
   if (layer) layer->_motion = [TextLayerMotion layerMotionWithJSONObject:object[@"motion"]];
+  id exposed = object[@"expose"];
+  if (layer && [exposed isKindOfClass:NSArray.class]) {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (id name in exposed)
+      if ([name isKindOfClass:NSString.class] && ![names containsObject:name]) [names addObject:name];
+    layer->_exposed = names;
+  }
   return layer;
 }
 
@@ -52,6 +61,7 @@
   copy->_ownSource = _ownSource;
   copy->_values = [_values mutableCopy];
   copy->_motion = _motion;
+  copy->_exposed = _exposed;
   return copy;
 }
 
@@ -156,6 +166,7 @@ static BOOL TextLayerReadValue(id stored, SSParameter *parameter, simd_float4 *v
   else if (_shader) json[@"shader"] = _shader;
   if (_values.count) json[@"values"] = [_values copy];
   json[@"motion"] = _motion.JSONObject;
+  if (_exposed.count) json[@"expose"] = _exposed;
   return json;
 }
 
