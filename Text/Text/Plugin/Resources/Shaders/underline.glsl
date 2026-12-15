@@ -6,7 +6,8 @@
 // to a word on another line. Arrive is how far it has come from the word
 // before, which a Word by Word track moves from 0 to 1 as each word is said;
 // Draw is how much of the line is drawn from its left, which in and out
-// tracks can draw on and off.
+// tracks can draw on and off. It stays solid from word to word, fading only
+// with the whole text.
 
 // #color label="Color" default="#ffd60a"
 uniform vec4 uColor;
@@ -38,6 +39,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float leaving = edge(boxDistance(rest, line, 0.5 * line.w)), arrived = edge(boxDistance(rest, to, 0.5 * to.w));
     cover += mix(leaving, arrived, saidCross(arrive));
   }
-  cover *= iSaidOpacity / float(steps);
+  // Solid as it moves from word to word, fading only with the whole text, so
+  // it never dims while a word that comes on as it is said fades in.
+  cover *= iOpacity / float(steps);
   fragColor = over(premultiplied(uColor) * cover, fragColor);
 }

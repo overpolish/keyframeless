@@ -100,7 +100,8 @@ static void testPillsSlideToTheSaidWord(void) {
 }
 
 // An underline runs under the said word at its distance below the baseline,
-// as wide as the word.
+// as wide as the word, and stays solid under a word that comes on as it is
+// said while the word fades in.
 static void testUnderlinesSitUnderTheSaidWord(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"underline\", \"values\": {\"uThickness\": 0.08, \"uBelow\": 0.17}}]}";
   TextScene *scene = SpeechScene(@"one two three", look, (TextTiming){2.5, 3, Both, 0});
@@ -108,6 +109,14 @@ static void testUnderlinesSitUnderTheSaidWord(void) {
   assert(Near(CGRectGetMidY(line), scene.layout.lines[0].baseline.y - 0.17 * 108, 1.5));
   assert(Near(CGRectGetHeight(line), 0.08 * 108, 2));
   assert(Near(CGRectGetMinX(line), CGRectGetMinX(word), 1.5) && Near(CGRectGetMaxX(line), CGRectGetMaxX(word), 1.5));
+  NSString *revealed = @"{\"layers\": [{\"shader\": \"underline\"}], \"words\": {\"reveal\": true}, \"motion\": {\"in\": {\"word\":"
+                       @" [{\"property\": \"opacity\", \"keyframes\": [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 200, \"value\": 1}]}]}}}";
+  TextScene *arriving = SpeechScene(@"one two three", revealed, (TextTiming){1.05, 3, Both, 0});
+  CGRect second = arriving.layout.words[1].bounds;
+  float *pixels = Render(arriving, Frame, Frame);
+  simd_float4 under = PixelAt(pixels, (int)CGRectGetMidX(second), (int)(arriving.layout.lines[0].baseline.y - 0.17 * 108));
+  free(pixels);
+  assert(under.w > 0.99);
 }
 
 // A said colour paints the said word in it, the rest in the face's.
