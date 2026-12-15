@@ -87,11 +87,18 @@ TextWordTimes *TextWordTimesCounted(double (^countAt)(double seconds), double du
     [seconds addObject:@(high)];
     [words addObject:@(word)];
   }
-  // Before the first word nothing is said or shown yet, which a first word
-  // far off says.
-  if (!seconds.count) {
-    [seconds addObject:@(1e6)];
-    [words addObject:@1];
+  // The next word's start too, ahead, so a word's animation can finish by
+  // then, and before the first word, when it will start.
+  NSInteger next = MAX(reach, 0) + 1;
+  if (next <= (NSInteger)count && TextWordCounted(countAt, duration) >= next) {
+    double low = MAX(elapsed, 0), high = duration;
+    for (int step = 0; step < TextWordSearchSteps && high - low > 1e-4; ++step) {
+      double middle = (low + high) / 2;
+      if (TextWordCounted(countAt, middle) >= next) high = middle;
+      else low = middle;
+    }
+    [seconds addObject:@(high)];
+    [words addObject:@(next)];
   }
   return [TextWordTimes timesWithSeconds:seconds words:words];
 }

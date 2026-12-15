@@ -207,6 +207,30 @@ static void testWordsFitTheirAnimationBeforeTheNext(void) {
   assert(Near(drop(2, 2.5), 0.75, 1e-3));
 }
 
+// With Said Word keyframed word by word, a word knows when the next will be
+// said as soon as it is said itself, so it plays at the pace that fits from
+// its first frame: 'world', said a third of a second before 'hello', is
+// already well into its 1.2-second entrance a few frames in.
+static void testKeyframedWordsKnowTheirPace(void) {
+  double (^count)(double) = ^double(double t) {
+    return t < 1.95 ? 1 : t < 2.2833 ? 2 : 3;
+  };
+  NSString *look = @"{\"words\": {\"reveal\": true}, \"motion\": {\"words\": {\"word\": [{\"property\": \"offsetY\","
+                   @" \"keyframes\": [{\"atMs\": 0, \"value\": 1}, {\"atMs\": 1200, \"value\": 0}]}]}}}";
+  CGFloat (^drop)(double) = ^CGFloat(double elapsed) {
+    TextState *state = [[TextState alloc] initWithText:@"text world hello"
+                                                 style:MakeStyle(@"Helvetica Neue", 108)
+                                             placement:At(Centre)
+                                                  look:[TextLook lookWithJSONString:look]
+                                                timing:(TextTiming){elapsed, 5, Both, 0}
+                                             wordTimes:TextWordTimesCounted(count, 5, elapsed, 3, 0)];
+    return -[[TextScene sceneWithState:state frame:Frame.size] transformOfWord:1].ty / 108;
+  };
+  double pace = 1.2 / (2.2833 - 1.95);
+  assert(Near(drop(2.0), 1 - 0.05 * pace / 1.2, 0.01) && Near(drop(2.2), 1 - 0.25 * pace / 1.2, 0.01));
+  assert(Near(drop(2.3), 0, 1e-3));
+}
+
 // A word fading in under the pill fades in already turned dark, never showing
 // its own white first, and the pill sliding to the next word blurs itself:
 // its edges soften without the frame being drawn at samples.
@@ -370,9 +394,9 @@ static void testTimedWordsDriveTheMarks(void) {
 }
 
 // Read from a count rising linearly between keyframes, the times land where
-// each word's keyframe is, only recent words need searching, nothing is said
-// before the first word or once the count passes the last, and a count that
-// never rises gives no timings.
+// each word's keyframe is, only recent words need searching besides the next,
+// whose start is found ahead, nothing is said before the first word or once
+// the count passes the last, and a count that never rises gives no timings.
 static void testCountedWordsFindTheirKeyframes(void) {
   // Keyframes: 0 at 0s, 1 at 0.4s, 2 at 0.75s, 3 at 1.6s, 4 (one past) at 2.4s.
   double (^count)(double) = ^double(double t) {
@@ -384,7 +408,10 @@ static void testCountedWordsFindTheirKeyframes(void) {
   };
   TextWordTimes *before = TextWordTimesCounted(count, 3, 0.2, 3, 0);
   assert(before && [before saidAt:0.2 count:3].word == NSNotFound && isinf([before startOfWord:1]));
-  assert([before startOfWord:0] > 1000);
+  assert(Near([before startOfWord:0], 0.4, 1e-3));
+  // The next word's start is known before it is said, but it is not said yet.
+  TextWordTimes *second = TextWordTimesCounted(count, 3, 1.0, 3, 0);
+  assert([second saidAt:1.0 count:3].word == 1 && Near([second startOfWord:2], 1.6, 1e-3));
   TextWordTimes *third = TextWordTimesCounted(count, 3, 1.9, 3, 0);
   TextSaid said = [third saidAt:1.9 count:3];
   assert(said.word == 2 && Near(said.since, 0.3, 1e-3) && Near([third startOfWord:1], 0.75, 1e-3));
@@ -408,6 +435,7 @@ int main(void) {
     testWordByWordPlaysTheEntranceOnce();
     testWordByWordPhaseReplacesTheEntrance();
     testWordsFitTheirAnimationBeforeTheNext();
+    testKeyframedWordsKnowTheirPace();
     testPillTurnsTheWordAsItFadesIn();
     testPillsCrossOverToAnotherLine();
     testMarksMoveByTheirTrack();

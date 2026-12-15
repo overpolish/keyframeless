@@ -49,7 +49,8 @@ TextSaid TextSaidAt(double elapsed, NSUInteger count, double span);
 // started is found by halving the stretch before `elapsed`. Only the words
 // whose start still shows are searched: the one being said, the one before
 // it, and the `visible` before those that a visible-words window needs;
-// earlier words were said long before. Nil when the count stays below 1 now
+// earlier words were said long before. The next word's start is found ahead,
+// up to the clip's end, so a word's animation can fit before it. Nil when the count stays below 1 now
 // and at the clip's end, as it does with no keyframes, for words paced
 // evenly.
 TextWordTimes *_Nullable TextWordTimesCounted(double (^countAt)(double seconds), double duration, double elapsed,
