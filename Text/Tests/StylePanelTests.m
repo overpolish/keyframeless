@@ -36,6 +36,14 @@ static void testTabsShowOneLayerAtATime(void) {
   NSArray<NSView *> *rows = panel.rows;
   assert(rows.count == 2 && [rows[0] isKindOfClass:ICColorRow.class] && ((ICColorRow *)rows[0]).opensColorPanel);
   assert([Hex(rows[0]) isEqualToString:@"#ff0000ff"] && [Hex(rows[1]) isEqualToString:@"#00000066"]);
+  // Rows line up with the panel's title and end the same distance from its
+  // right edge, with no room kept for the inspector's gutters.
+  ICColorRow *first = (ICColorRow *)rows[0];
+  [first layoutSubtreeIfNeeded];
+  NSRect label = [panel convertRect:first.titleLabel.frame fromView:first];
+  NSRect hex = [panel convertRect:first.hexField.frame fromView:first];
+  assert(fabs(NSMinX(label) - 14) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14)) < 0.5);
+  assert(fabs(NSMaxX([panel convertRect:first.well.frame fromView:first]) + 6 - NSMinX(hex)) < 0.5);
   ICTabBar *bar = panel.tabBar;
   assert(bar.tabs.count == 2 && [bar.tabs[0].title isEqualToString:@"Outline"] && [bar.tabs[1].title isEqualToString:@"Shadow"]);
   assert(bar.selectedIndex == 0 && rows[0].window == nil && [rows[0] isDescendantOf:panel]);

@@ -9,7 +9,7 @@
 
 #import "InspectorTokens.h"
 
-static const CGFloat ICPanelHeaderHeight = 36, ICPanelAnchorGap = 8;
+static const CGFloat ICPanelCornerRadius = 12, ICPanelHeaderHeight = 36, ICPanelAnchorGap = 8;
 static const CGFloat ICPanelMinimumShownWidth = 80, ICPanelMinimumShownHeight = 40;
 
 static NSRect ICBestVisibleFrame(NSRect rect, NSArray<NSValue *> *visibleFrames) {
@@ -108,7 +108,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   self.movableByWindowBackground = NO;
   _content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
   _content.wantsLayer = YES;
-  _content.layer.cornerRadius = ICFloatingPanelCornerRadius;
+  _content.layer.cornerRadius = ICPanelCornerRadius;
   _content.layer.masksToBounds = YES;
   ICPanelHeaderView *header = [[ICPanelHeaderView alloc] init];
   header.panel = self;
@@ -134,7 +134,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _content.layer.backgroundColor = [NSColor colorWithWhite:0.12 alpha:0.6].CGColor;
   if (@available(macOS 26.0, *)) {
     NSGlassEffectView *glass = [[NSGlassEffectView alloc] initWithFrame:_content.frame];
-    glass.cornerRadius = ICFloatingPanelCornerRadius;
+    glass.cornerRadius = ICPanelCornerRadius;
     glass.contentView = _content;
     self.contentView = glass;
     return;
@@ -144,7 +144,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
   effect.state = NSVisualEffectStateActive;
   effect.wantsLayer = YES;
-  effect.layer.cornerRadius = ICFloatingPanelCornerRadius;
+  effect.layer.cornerRadius = ICPanelCornerRadius;
   effect.layer.masksToBounds = YES;
   _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [effect addSubview:_content];
@@ -171,9 +171,18 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _closeButton.frame = NSMakeRect(width - 12 - 18, (ICPanelHeaderHeight - 18) / 2, 18, 18);
   _titleLabel.frame = NSMakeRect(14, (ICPanelHeaderHeight - 17) / 2, MAX(0, NSMinX(_closeButton.frame) - 22), 17);
   _bodyView.frame = NSMakeRect(0, 0, width, MAX(0, top - ICPanelHeaderHeight));
-  // The shadow follows what is drawn; one made before the rounded content was
-  // laid out outlines the window's square corners instead.
+  [self shadowFollowsContent];
+}
+
+// The shadow is made from what the window last drew. One made as the panel
+// resizes still has the old content's square sides where the new bottom
+// corners are, so it is made again once the window has drawn at its new size.
+- (void)shadowFollowsContent {
   [self invalidateShadow];
+  __weak ICFloatingPanel *weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf invalidateShadow];
+  });
 }
 
 // Shown with orderFront, so opening leaves the host the keyboard; a click
@@ -213,7 +222,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
     [parent addChildWindow:self ordered:NSWindowAbove];
   }
   [self orderFront:nil];
-  [self invalidateShadow];
+  [self shadowFollowsContent];
   // Showing would put the caret in the first field, where Space and the
   // arrows belong to the field; the panel opens with none chosen.
   [self makeFirstResponder:nil];

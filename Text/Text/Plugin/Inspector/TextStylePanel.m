@@ -8,6 +8,17 @@
 #import "TextExposure.h"
 
 static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
+// The panel's side margin, where its header's title starts.
+static const CGFloat TextStylePanelInset = 14;
+
+// An inspector row leaves room on the left for the host's link badges and on
+// the right for its keyframe controls, neither of which the panel has, so each
+// row is widened past both: its label starts at the panel's margin and its
+// values end at the same margin from the right.
+static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
+  CGFloat x = TextStylePanelInset - ICInspectorLabelInset;
+  return NSMakeRect(x, y, width - TextStylePanelInset - x - ICInspectorValueEdge(0), ICInspectorRowHeight);
+}
 
 // One layer's rows, drawn from the top.
 @interface TextStyleGroupView : NSView
@@ -131,14 +142,14 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
     CGFloat y = TextStylePanelMargin;
     if (groups.count == 1) {
       NSTextField *heading = ICHeadingLabel(group.title);
-      heading.frame = NSMakeRect(ICInspectorLabelInset, y, width - ICInspectorLabelInset, TextStyleHeadingHeight);
+      heading.frame = NSMakeRect(TextStylePanelInset, y, width - 2 * TextStylePanelInset, TextStyleHeadingHeight);
       [view addSubview:heading];
       _placeholder = heading;
       y += TextStyleHeadingHeight;
     }
     for (SSParameter *parameter in group.parameters)
       for (NSView *row in [self rowsFor:parameter layer:group.layerIndex]) {
-        row.frame = NSMakeRect(0, y, width, ICInspectorRowHeight);
+        row.frame = TextStyleRowFrame(width, y);
         [view addSubview:row];
         y += ICInspectorRowHeight;
       }
@@ -146,7 +157,6 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   }
   if (groups.count > 1) {
     _tabBar = [[ICTabBar alloc] initWithFrame:NSZeroRect];
-    _tabBar.outerCornerRadius = ICFloatingPanelCornerRadius;
     NSMutableArray<NSString *> *symbols = [NSMutableArray array];
     for (TextExposedGroup *group in groups) [symbols addObject:group.symbol ?: ICTabBarFallbackSymbol];
     [_tabBar setTitles:_titles symbols:symbols];

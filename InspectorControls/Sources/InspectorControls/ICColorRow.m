@@ -44,6 +44,7 @@ NSString *ICHexFromColor(NSColor *color) {
     if (!row) return;
     row->_color = [color copy];
     row->_hexField.stringValue = ICHexFromColor(color);
+    [row layOutControls];
     if (row.onChange) row.onChange(color);
   };
   [self addSubview:_swatch];
@@ -59,17 +60,20 @@ NSString *ICHexFromColor(NSColor *color) {
 }
 
 // The hex ends where the inspector's values do, on the line its sliders'
-// values sit on.
+// values sit on, and the swatch sits just before its text, however wide.
 - (void)layOutControls {
-  _swatch.frame = NSMakeRect(self.controlX, 4, 28, 16);
-  CGFloat start = self.controlX + 36, end = ICInspectorValueEdge(NSWidth(self.bounds)) + ICInspectorFieldTextInset;
+  CGFloat end = ICInspectorValueEdge(NSWidth(self.bounds)) + ICInspectorFieldTextInset;
+  CGFloat text = ceil([_hexField.stringValue sizeWithAttributes:@{NSFontAttributeName : _hexField.font}].width) + 2 * ICInspectorFieldTextInset;
+  CGFloat start = MAX(self.controlX + 34, end - text);
   _hexField.frame = NSMakeRect(start, ICInspectorLabelY - ICInspectorValueDrop, MAX(0, end - start), ICInspectorTextHeight);
+  _swatch.frame = NSMakeRect(start - 34, 4, 28, 16);
 }
 
 - (void)setColor:(NSColor *)color {
   _color = [color copy];
   _hexField.stringValue = ICHexFromColor(color);
   _swatch.color = color;
+  [self layOutControls];
 }
 
 - (BOOL)opensColorPanel {
