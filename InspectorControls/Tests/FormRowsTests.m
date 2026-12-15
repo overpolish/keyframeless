@@ -64,6 +64,8 @@ static void testTabBarsSelectAndReport(void) {
   assert(bar.tabs.count == 3 && bar.selectedIndex == 0 && bar.tabs[2].image);
   assert(fabs(NSWidth(bar.tabs[0].frame) - 100) < 0.5 && fabs(NSMinX(bar.tabs[2].frame) - 200) < 0.5);
   assert(fabs(NSMinY(bar.tabs[0].frame) - (ICTabBarHeight - NSMaxY(bar.tabs[0].frame))) <= 1);
+  // Symbols of different heights leave the titles on one line.
+  assert(NSEqualRects(bar.tabs[0].frame, NSOffsetRect(bar.tabs[1].frame, -100, 0)));
   __block NSInteger picked = -1, reports = 0;
   bar.onSelect = ^(NSUInteger index) {
     picked = (NSInteger)index;

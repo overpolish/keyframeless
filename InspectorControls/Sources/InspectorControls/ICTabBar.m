@@ -15,6 +15,27 @@ NSString *const ICTabBarFallbackSymbol = @"slider.horizontal.3";
 // corners following a panel's 12 pt ones from that far in.
 static const CGFloat ICTabBarInset = 4, ICTabBarFillRadius = 8;
 static const NSTimeInterval ICTabBarSlide = 0.22;
+// Every tab's symbol is drawn in a box this size, so titles under symbols of
+// different heights share a baseline.
+static const NSSize ICTabBarSymbolBox = {24, 20};
+
+static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
+  NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightRegular];
+  NSImage *symbol = [[NSImage imageWithSystemSymbolName:name accessibilityDescription:title]
+                        ?: [NSImage imageWithSystemSymbolName:ICTabBarFallbackSymbol accessibilityDescription:title]
+      imageWithSymbolConfiguration:size];
+  NSImage *boxed = [NSImage imageWithSize:ICTabBarSymbolBox
+                                  flipped:NO
+                           drawingHandler:^BOOL(NSRect rect) {
+                             NSSize fit = symbol.size;
+                             [symbol drawInRect:NSMakeRect(round(NSMidX(rect) - fit.width / 2), round(NSMidY(rect) - fit.height / 2), fit.width, fit.height)];
+                             return YES;
+                           }];
+  // A template, so the tab's tint colours it as it would the symbol.
+  boxed.template = YES;
+  boxed.accessibilityDescription = title;
+  return boxed;
+}
 
 @implementation ICTabBar {
   NSMutableArray<NSButton *> *_tabs;
@@ -40,12 +61,9 @@ static const NSTimeInterval ICTabBarSlide = 0.22;
 - (void)setTitles:(NSArray<NSString *> *)titles symbols:(NSArray<NSString *> *)symbols {
   for (NSButton *tab in _tabs) [tab removeFromSuperview];
   [_tabs removeAllObjects];
-  NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightRegular];
   [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger i, BOOL *__unused stop) {
     NSString *symbol = i < symbols.count ? symbols[i] : ICTabBarFallbackSymbol;
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:title]
-                         ?: [NSImage imageWithSystemSymbolName:ICTabBarFallbackSymbol accessibilityDescription:title];
-    NSButton *tab = [NSButton buttonWithTitle:title image:[image imageWithSymbolConfiguration:size] ?: [NSImage new] target:self action:@selector(picked:)];
+    NSButton *tab = [NSButton buttonWithTitle:title image:ICTabBarSymbol(symbol, title) target:self action:@selector(picked:)];
     tab.bordered = NO;
     tab.imagePosition = NSImageAbove;
     tab.font = ICInspectorTokens.captionFont;
