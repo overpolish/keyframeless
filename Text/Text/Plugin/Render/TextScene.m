@@ -51,6 +51,15 @@ static double TextWordPlayLength(TextLook *look, BOOL reveal) {
   return longest;
 }
 
+// How many characters each word has, for the words' character spread.
+static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters, NSUInteger words) {
+  NSMutableData *counts = [NSMutableData dataWithLength:MAX(words, (NSUInteger)1) * sizeof(NSUInteger)];
+  NSUInteger *count = counts.mutableBytes;
+  for (TextCharacter *character in characters)
+    if (character.word < words) ++count[character.word];
+  return counts;
+}
+
 @implementation TextScene
 
 + (instancetype)sceneWithState:(TextState *)state frame:(CGSize)frame {
@@ -105,14 +114,24 @@ static double TextWordPlayLength(TextLook *look, BOOL reveal) {
   for (NSUInteger i = 0; i < count; ++i)
     saids[i] = timing.duration <= 0 ? -1e6 : times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
   // A word's animation finishes by the time the next word is said, playing
-  // faster where that comes sooner than its length, never slower; the last
-  // word plays at its own pace. Every part of a word keeps the same pace, so
-  // they stay together.
+  // faster where that comes sooner than its length, never slower; a word with
+  // no next, as the last has none, keeps the pace of the word before, so the
+  // rhythm carries on. Every part of a word keeps the same pace, so they stay
+  // together. Characters spread across a word keep their step into the next
+  // word too: its n characters take n steps of the gap, not n - 1, so its
+  // last starts a step before the next word's first.
+  if (motion.hasCharacterMotion && timing.duration > 0) _characters = layout.characters;
+  TextCharacterTracks *spreading = reveal ? (motion.words.isEmpty ? motion.in.character : motion.words.character) : nil;
+  double spread = spreading.isEmpty ? 0 : spreading.spread;
+  NSMutableData *perWord = spread > 0 ? TextCharactersPerWord(_characters, count) : nil;
+  const NSUInteger *characterCounts = perWord.bytes;
   _paces = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(double)];
   double *paces = _paces.mutableBytes, length = TextWordPlayLength(look, reveal);
   for (NSUInteger i = 0; i < count; ++i) {
     double gap = i + 1 < count ? saids[i + 1] - saids[i] : INFINITY;
-    paces[i] = length > 0 && isfinite(gap) ? MAX(1, length / MAX(gap, 1e-6)) : 1;
+    NSUInteger characters = characterCounts ? characterCounts[i] : 0;
+    double rhythm = characters > 1 ? spread * (double)characters / (double)(characters - 1) : 0, longest = MAX(length, rhythm);
+    paces[i] = !isfinite(gap) ? (i ? paces[i - 1] : 1) : longest > 0 ? MAX(1, longest / MAX(gap, 1e-6)) : 1;
   }
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;

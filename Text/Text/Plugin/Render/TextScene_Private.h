@@ -22,14 +22,15 @@ NS_ASSUME_NONNULL_BEGIN
   NSArray<TextCharacter *> *_characters;
   NSMutableData *_characterTransforms, *_characterAlphas;
   // How much faster than its own length each word plays as it is said, to
-  // finish by the time the next is said; 1 for the last.
+  // finish by the time the next is said; a word with no next keeps the pace
+  // of the word before.
   NSMutableData *_paces;
 }
 @end
 
 @interface TextScene (Characters)
-// Poses the characters while the motion moves them (TextScene.h), and returns
-// where the characters that show land.
+// Poses `_characters`, set while the motion moves them (TextScene.h), and
+// returns where the characters that show land.
 - (CGRect)poseCharactersRevealing:(BOOL)reveal;
 @end
 

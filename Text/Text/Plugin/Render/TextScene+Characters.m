@@ -13,9 +13,8 @@
 - (CGRect)poseCharactersRevealing:(BOOL)reveal {
   TextTiming timing = self.state.timing;
   TextMotion *motion = self.state.look.motion;
-  NSArray<TextCharacter *> *characters = self.layout.characters;
+  NSArray<TextCharacter *> *characters = _characters;
   NSUInteger count = characters.count;
-  _characters = characters;
   _characterTransforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
   _characterAlphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
   CGAffineTransform *transforms = _characterTransforms.mutableBytes;

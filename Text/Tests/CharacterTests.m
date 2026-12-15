@@ -5,6 +5,7 @@
 #import "SceneSupport.h"
 #import "TextLookJSON.h"
 #import "TextMotionBlur.h"
+#import "TextSpeech.h"
 
 static TextState *CharacterState(NSString *text, NSDictionary *look, TextTiming timing) {
   return MakeState(text, MakeStyle(@"Helvetica Neue", 108), At(Centre), [TextLook lookWithJSONObject:look], timing);
@@ -82,6 +83,36 @@ static void testCharactersComeWithTheirWord(void) {
   assert(lift(3) > 10 && lift(3) < 100 && Near(lift(5), 108, 1));
 }
 
+// A word's characters keep their step into the next word: 'world', said a
+// third of a second before 'hello', starts its five letters a fifth of that
+// apart, so its 'd' starts a step before 'hello' is said rather than with
+// its 'h'.
+static void testCharactersKeepTheirStepIntoTheNextWord(void) {
+  double (^count)(double) = ^double(double t) {
+    return t < 1.95 ? 1 : t < 2.2833 ? 2 : 3;
+  };
+  NSDictionary *look = @{
+    @"words" : @{@"reveal" : @YES},
+    @"motion" : @{@"in" : @{@"character" : @{
+      @"cycle" : @[ @[ @{@"property" : @"offsetY", @"keyframes" : @[ @{@"atMs" : @0, @"value" : @1}, @{@"atMs" : @1, @"value" : @0} ]} ] ],
+      @"spreadMs" : @1200
+    }}}
+  };
+  TextScene *rest = [TextScene sceneWithState:CharacterState(@"text world hello", @{}, TextTimingStill) frame:Frame.size];
+  BOOL (^started)(NSUInteger, double) = ^BOOL(NSUInteger character, double elapsed) {
+    TextState *state = [[TextState alloc] initWithText:@"text world hello"
+                                                 style:MakeStyle(@"Helvetica Neue", 108)
+                                             placement:At(Centre)
+                                                  look:[TextLook lookWithJSONObject:look]
+                                                timing:(TextTiming){elapsed, 5, {YES, YES}, 0}
+                                             wordTimes:TextWordTimesCounted(count, 5, elapsed, 3, 0)];
+    TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
+    return fabs(CharacterMiddle(scene, character).y - CharacterMiddle(rest, character).y) < 1;
+  };
+  // 'world' is characters 4 to 8; its 'd' is due 0.8 of the gap after 1.95.
+  assert(!started(8, 2.2) && started(8, 2.235) && started(7, 2.2));
+}
+
 // Characters moving apart within a word that holds still each smear their
 // own way: the smear reaches as far as blending whole renders does and
 // softens more edges than the sharp frame has, as it would not if pixels
@@ -132,6 +163,7 @@ int main(void) {
     testCharactersAreWhatReadersSee();
     testCharactersComeFromTheirSides();
     testCharactersComeWithTheirWord();
+    testCharactersKeepTheirStepIntoTheNextWord();
     testMovingCharactersSmearApart();
     puts("CharacterTests passed");
   }

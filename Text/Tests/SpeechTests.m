@@ -194,8 +194,8 @@ static void testWordByWordPhaseReplacesTheEntrance(void) {
 
 // A word's animation finishes by the time the next word is said: with words
 // a second apart and a two-second entrance, the first two play it twice as
-// fast, halfway through it half a second after they are said, while the last,
-// with no word after it, plays it at its own pace.
+// fast, halfway through it half a second after they are said, and the last,
+// with no word after it, keeps their pace.
 static void testWordsFitTheirAnimationBeforeTheNext(void) {
   NSString *look = @"{\"words\": {\"reveal\": true}, \"motion\": {\"words\": {\"word\": [{\"property\": \"offsetY\","
                    @" \"keyframes\": [{\"atMs\": 0, \"value\": 1}, {\"atMs\": 2000, \"value\": 0}]}]}}}";
@@ -204,7 +204,7 @@ static void testWordsFitTheirAnimationBeforeTheNext(void) {
     return -[scene transformOfWord:word].ty / 108;
   };
   assert(Near(drop(0, 0.5), 0.5, 1e-3) && Near(drop(1, 1.5), 0.5, 1e-3) && Near(drop(0, 1.01), 0, 1e-3));
-  assert(Near(drop(2, 2.5), 0.75, 1e-3));
+  assert(Near(drop(2, 2.5), 0.5, 1e-3));
 }
 
 // With Said Word keyframed word by word, a word knows when the next will be
@@ -229,6 +229,17 @@ static void testKeyframedWordsKnowTheirPace(void) {
   double pace = 1.2 / (2.2833 - 1.95);
   assert(Near(drop(2.0), 1 - 0.05 * pace / 1.2, 0.01) && Near(drop(2.2), 1 - 0.25 * pace / 1.2, 0.01));
   assert(Near(drop(2.3), 0, 1e-3));
+  // 'hello', the last word, types at the same pace rather than slowing down.
+  CGFloat (^last)(double) = ^CGFloat(double elapsed) {
+    TextState *state = [[TextState alloc] initWithText:@"text world hello"
+                                                 style:MakeStyle(@"Helvetica Neue", 108)
+                                             placement:At(Centre)
+                                                  look:[TextLook lookWithJSONString:look]
+                                                timing:(TextTiming){elapsed, 5, Both, 0}
+                                             wordTimes:TextWordTimesCounted(count, 5, elapsed, 3, 0)];
+    return -[[TextScene sceneWithState:state frame:Frame.size] transformOfWord:2].ty / 108;
+  };
+  assert(Near(last(2.3333), 1 - 0.05 * pace / 1.2, 0.01));
 }
 
 // A word fading in under the pill fades in already turned dark, never showing
