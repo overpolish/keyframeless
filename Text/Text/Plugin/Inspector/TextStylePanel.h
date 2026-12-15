@@ -6,6 +6,7 @@
 #pragma once
 
 @import AppKit;
+@import InspectorControls;
 @import ShaderSupport;
 @import simd;
 
@@ -14,23 +15,40 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The Style panel's contents: what the clip's template offers to adjust
-// (TextExposure.h), a heading for each layer that offers any and a row for
-// each of its controls, in the inspector's own rows: a colour well and hex
-// field for a colour, a slider for a number, a switch, and X and Y sliders
-// for a point in ems. With nothing offered it says so. It scrolls when the
-// controls run past its height.
-@interface TextStylePanel : NSScrollView
+// (TextExposure.h), one layer's controls at a time, chosen from a bar of tabs
+// along the bottom, each the layer's symbol over its title; a template
+// offering one layer's shows them under a heading instead. Each control is
+// one of the inspector's own rows: a colour well, which opens the colour
+// panel, and hex field for a colour, a slider for a number, a switch, and X
+// and Y sliders for a point in ems. With nothing offered it says so.
+//
+// It asks to be as tall as its tallest layer's controls and the bar, so the
+// bar stays put from tab to tab, up to TextStylePanelMostHeight, past which
+// the controls scroll.
+@interface TextStylePanel : NSView
 - (instancetype)initWithFrame:(NSRect)frame;
 // Shows `look`'s offered controls: rebuilt when the controls offered change,
 // otherwise only their values updated, so a row being edited stays put.
 - (void)showLook:(TextLook *)look;
+@property(nonatomic, readonly, nullable) TextLook *look;
 // Called with a control's new value, as its shader receives it, when the user
 // changes it: the layer's place in the stack and the control.
 @property(nonatomic, copy, nullable) void (^onEdit)(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value);
-// The look shown, nil before the first.
-@property(nonatomic, readonly, nullable) TextLook *look;
-// The headings and rows, top to bottom, for tests.
+// The height the panel asks for, and a call when it changes.
+@property(nonatomic, readonly) CGFloat preferredHeight;
+@property(nonatomic, copy, nullable) void (^onPreferredHeight)(CGFloat height);
+// The layer whose controls show, by its title: set to bring a tab back, nil
+// or an unknown title for the first; reported through onSelectGroup when the
+// user picks a tab.
+@property(nonatomic, copy, nullable) NSString *selectedGroup;
+@property(nonatomic, copy, nullable) void (^onSelectGroup)(NSString *title);
+// For tests: every control row, layer by layer front first, the tab bar (nil
+// with fewer than two layers), and the heading or empty state above the rows.
 @property(nonatomic, readonly) NSArray<NSView *> *rows;
+@property(nonatomic, readonly, nullable) ICTabBar *tabBar;
+@property(nonatomic, readonly, nullable) NSView *placeholder;
 @end
+
+static const CGFloat TextStylePanelMostHeight = 600;
 
 NS_ASSUME_NONNULL_END

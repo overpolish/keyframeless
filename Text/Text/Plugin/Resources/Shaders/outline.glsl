@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Outline"
+// #title "Outline" symbol="pencil.and.outline"
 // A line around each glyph, its width showing outside the glyph.
 
 // #color label="Color" default="#000000"

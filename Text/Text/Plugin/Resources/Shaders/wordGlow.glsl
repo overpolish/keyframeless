@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Word Glow"
+// #title "Word Glow" symbol="sparkles"
 // Light around the word being said, coming up as it is said while the light
 // on the word before dies away. Arrive is how far the light has come over,
 // which a Word by Word track moves from 0 to 1 as each word is said.

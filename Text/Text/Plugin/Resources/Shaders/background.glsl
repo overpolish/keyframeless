@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Background"
+// #title "Background" symbol="rectangle.fill"
 // A box past the text on every side with rounded corners: one behind the
 // block, or one behind each line, as captions are set. It moves and fades
 // with the whole text.

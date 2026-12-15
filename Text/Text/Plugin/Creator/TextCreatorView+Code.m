@@ -104,7 +104,9 @@ static NSArray<NSString *> *TextDeclaredNames(TextLayer *layer) {
   _editor.language = CELanguageGLSL;
   _editor.names = TextShaderNames();
   _editor.completions = TextShaderCompletions();
-  _editor.completionsAtCaret = nil;
+  _editor.completionsAtCaret = ^NSArray<CECompletion *> *(NSString *text, NSUInteger start) {
+    return TextShaderCompletionsAt(text, start);
+  };
   _editor.text = layer.source ?: @"";
   [self checkCode:_editor.text];
 }

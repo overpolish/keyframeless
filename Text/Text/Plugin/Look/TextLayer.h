@@ -58,6 +58,10 @@ NS_ASSUME_NONNULL_BEGIN
 // The uniform names of the controls a template offers in the Style panel, in
 // no particular order; none by default.
 @property(nonatomic, copy) NSArray<NSString *> *exposed;
+// The SF Symbol its tab shows in the Style panel: the template's, as
+// "symbol", or else its shader's (TextShaderLibrary symbolInSource:); nil for
+// neither. Setting nil goes back to the shader's.
+@property(nonatomic, copy, nullable) NSString *symbol;
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *JSONObject;
 @end
 

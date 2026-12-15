@@ -24,6 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, copy) NSArray<NSString *> *identifiers;
 - (nullable NSString *)sourceForShader:(NSString *)identifier;
 - (NSString *)titleForShader:(NSString *)identifier;
+// The SF Symbol a shader's title line names for its controls in the Style
+// panel, as `// #title "Outline" symbol="pencil.and.outline"`; nil for none.
++ (nullable NSString *)symbolInSource:(NSString *)source;
 @end
 
 NS_ASSUME_NONNULL_END

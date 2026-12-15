@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Glitch"
+// #title "Glitch" symbol="waveform.path"
 // Breaks up everything below it a dozen times a second: bands slip sideways
 // and the red and blue split away from the green, more often and further
 // with Amount. Put it above the layers it should break.

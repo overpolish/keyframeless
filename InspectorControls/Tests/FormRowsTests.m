@@ -6,6 +6,7 @@
 #import <stdio.h>
 
 #import "ICColorRow.h"
+#import "ICTabBar.h"
 #import "ICListItemHeading.h"
 #import "ICPopUpRow.h"
 #import "ICSwitchRow.h"
@@ -29,6 +30,44 @@ static void testColourRowsReadHex(void) {
   row.hexField.stringValue = @"#102030";
   [row controlTextDidEndEditing:[NSNotification notificationWithName:@"" object:row.hexField]];
   assert(reports == 1 && [ICHexFromColor(row.color) isEqualToString:@"#102030ff"]);
+}
+
+// A colour well shows the row's colour, opens nothing until asked to, and a
+// colour it reports updates the row's hex and reaches the row's onChange.
+static void testColourWellsReportThroughTheRow(void) {
+  ICColorRow *row = [[ICColorRow alloc] initWithLabel:@"Color"];
+  row.color = ICColorFromHex(@"#ff000080");
+  assert([ICHexFromColor(row.well.color) isEqualToString:@"#ff000080"] && !row.opensColorPanel && !row.well.opensColorPanel);
+  row.opensColorPanel = YES;
+  assert(row.well.opensColorPanel && !row.well.editing);
+  __block NSColor *reported = nil;
+  row.onChange = ^(NSColor *color) {
+    reported = color;
+  };
+  row.well.onChange(ICColorFromHex(@"#00ff00ff"));
+  assert([row.hexField.stringValue isEqualToString:@"#00ff00ff"] && [ICHexFromColor(reported) isEqualToString:@"#00ff00ff"]);
+  assert([ICHexFromColor(row.color) isEqualToString:@"#00ff00ff"]);
+}
+
+// A tab bar shows a tab for each title sharing its width, an unknown symbol
+// standing in with the fallback; a click selects and reports the tab once,
+// setting the selection reports nothing.
+static void testTabBarsSelectAndReport(void) {
+  ICTabBar *bar = [[ICTabBar alloc] initWithFrame:NSMakeRect(0, 0, 300, ICTabBarHeight)];
+  [bar setTitles:@[ @"Outline", @"Shadow", @"Odd" ] symbols:@[ @"pencil.and.outline", @"shadow", @"no.such.symbol" ]];
+  [bar layoutSubtreeIfNeeded];
+  assert(bar.tabs.count == 3 && bar.selectedIndex == 0 && bar.tabs[2].image);
+  assert(fabs(NSWidth(bar.tabs[0].frame) - 100) < 0.5 && fabs(NSMinX(bar.tabs[2].frame) - 200) < 0.5);
+  __block NSInteger picked = -1, reports = 0;
+  bar.onSelect = ^(NSUInteger index) {
+    picked = (NSInteger)index;
+    ++reports;
+  };
+  [bar.tabs[1] performClick:nil];
+  assert(bar.selectedIndex == 1 && picked == 1 && reports == 1);
+  [bar.tabs[1] performClick:nil];
+  bar.selectedIndex = 2;
+  assert(reports == 1 && bar.selectedIndex == 2);
 }
 
 // A value the items lack shows as an extra item, and picking reports it.
@@ -88,10 +127,12 @@ int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
     testColourRowsReadHex();
+    testColourWellsReportThroughTheRow();
+    testTabBarsSelectAndReport();
     testPopUpRowsShowAnyValue();
     testSwitchesAndListHeadings();
     testTitleBarsLineUp();
   }
-  puts("FormRowsTests: hex colours, pop-ups with any value, switches, list headings and title bars passed");
+  puts("FormRowsTests: hex colours, colour wells, tab bars, pop-ups with any value, switches, list headings and title bars passed");
   return 0;
 }

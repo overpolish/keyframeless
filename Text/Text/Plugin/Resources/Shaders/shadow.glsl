@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Shadow"
+// #title "Shadow" symbol="shadow"
 // The type's shadow, cast from the face and the look's outline together,
 // falling its distance at its angle clockwise from straight up (180 falls
 // straight down), its edge spread over its softness.

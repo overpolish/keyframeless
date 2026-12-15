@@ -16,5 +16,9 @@ NS_ASSUME_NONNULL_BEGIN
 NSSet<NSString *> *TextShaderNames(void);
 NSSet<NSString *> *TextShaderDirectiveKinds(void);
 NSArray<CECompletion *> *TextShaderCompletions(void);
+// What fits at `wordStart` in a shader's `text` by its place: inside a title's
+// `symbol="`, SF Symbols that suit a layer's controls; nil elsewhere, for the
+// completions above.
+NSArray<CECompletion *> *_Nullable TextShaderCompletionsAt(NSString *text, NSUInteger wordStart);
 
 NS_ASSUME_NONNULL_END

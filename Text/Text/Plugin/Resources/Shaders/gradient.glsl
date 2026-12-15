@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Gradient"
+// #title "Gradient" symbol="circle.lefthalf.filled"
 // The type filled with a blend from one colour to another across the text's
 // box, at an angle (0 runs from top to bottom).
 

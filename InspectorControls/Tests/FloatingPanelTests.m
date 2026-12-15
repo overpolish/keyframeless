@@ -173,6 +173,20 @@ static void testRowsLayOutWhenSizedByConstraints(void) {
   [window close];
 }
 
+// Sized to a body, the panel keeps its top-left corner where it is and gives
+// the body the height asked for.
+static void testPanelsSizeToTheirBody(void) {
+  ICFloatingPanel *panel = [[ICFloatingPanel alloc] initWithSize:NSMakeSize(300, 400)];
+  NSView *body = [[NSView alloc] initWithFrame:NSZeroRect];
+  panel.bodyView = body;
+  [panel setFrameOrigin:NSMakePoint(100, 300)];
+  CGFloat top = NSMaxY(panel.frame);
+  [panel setBodyHeight:120];
+  assert(fabs(NSMaxY(panel.frame) - top) < 0.5 && fabs(NSHeight(body.frame) - 120) < 0.5 && NSWidth(panel.frame) == 300);
+  [panel setBodyHeight:260];
+  assert(fabs(NSMaxY(panel.frame) - top) < 0.5 && fabs(NSHeight(body.frame) - 260) < 0.5);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -181,7 +195,8 @@ int main(void) {
     testKeysGoToTheHost();
     testDraggingMovesAndRemembers();
     testRowsLayOutWhenSizedByConstraints();
+    testPanelsSizeToTheirBody();
   }
-  puts("FloatingPanelTests: placement, toggling, closing, keys to the host and dragging passed");
+  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, dragging and sizing to the body passed");
   return 0;
 }

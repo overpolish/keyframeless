@@ -25,6 +25,8 @@
 #import "ICTitleBar.h"
 #import "ICFormRow.h"
 #import "ICColorRow.h"
+#import "ICColorWell.h"
+#import "ICTabBar.h"
 #import "ICPopUpRow.h"
 #import "ICSwitchRow.h"
 #import "ICListItemHeading.h"

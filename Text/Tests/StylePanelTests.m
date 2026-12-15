@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
-// The Style panel: what a template offers, grouped by layer, front first;
+// The Style panel: what a template offers, a tab for each layer, front first;
 // values updated in place; an edit written to the clip's look in one undo
 // step.
 #import "InspectorHost.h"
@@ -21,22 +21,37 @@ static NSString *Hex(NSView *row) {
   return ((ICColorRow *)row).hexField.stringValue;
 }
 
-// The front layer's group comes first, each a heading over a colour row
-// showing the look's value; a new value with the same controls updates the
-// rows in place; a look offering nothing says so.
-static void testGroupsShowTheOfferedControls(void) {
+// Two layers offering controls show as tabs, the front layer's first and
+// selected, each with its shader's symbol; picking a tab shows its rows and
+// reports it; a new value with the same controls updates the rows in place;
+// the panel asks for its tallest layer's rows and the bar. One layer's shows
+// under a heading with no bar, and a look offering nothing says so.
+static void testTabsShowOneLayerAtATime(void) {
   TextStylePanel *panel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, 320, 400)];
+  __block NSString *picked = nil;
+  panel.onSelectGroup = ^(NSString *title) {
+    picked = title;
+  };
   [panel showLook:[TextLook lookWithJSONString:TextShadowLook]];
   NSArray<NSView *> *rows = panel.rows;
-  assert(rows.count == 4 && [((NSTextField *)rows[0]).stringValue isEqualToString:@"Outline"]);
-  assert([rows[1] isKindOfClass:ICColorRow.class] && [((ICColorRow *)rows[1]).titleLabel.stringValue isEqualToString:@"Color"]);
-  assert([((NSTextField *)rows[2]).stringValue isEqualToString:@"Shadow"] && [rows[3] isKindOfClass:ICColorRow.class]);
-  assert([Hex(rows[1]) isEqualToString:@"#ff0000ff"] && [Hex(rows[3]) isEqualToString:@"#00000066"]);
+  assert(rows.count == 2 && [rows[0] isKindOfClass:ICColorRow.class] && ((ICColorRow *)rows[0]).opensColorPanel);
+  assert([Hex(rows[0]) isEqualToString:@"#ff0000ff"] && [Hex(rows[1]) isEqualToString:@"#00000066"]);
+  ICTabBar *bar = panel.tabBar;
+  assert(bar.tabs.count == 2 && [bar.tabs[0].title isEqualToString:@"Outline"] && [bar.tabs[1].title isEqualToString:@"Shadow"]);
+  assert(bar.selectedIndex == 0 && rows[0].window == nil && [rows[0] isDescendantOf:panel]);
+  [bar.tabs[1] performClick:nil];
+  assert([picked isEqualToString:@"Shadow"] && [panel.selectedGroup isEqualToString:@"Shadow"] && [rows[1] isDescendantOf:panel]);
+  assert(![rows[0] isDescendantOf:panel]);
+  assert(fabs(panel.preferredHeight - (8 + ICInspectorRowHeight + 8 + ICTabBarHeight)) < 0.5);
   NSString *bluer = [TextShadowLook stringByReplacingOccurrencesOfString:@"#ff0000" withString:@"#0000ff"];
   [panel showLook:[TextLook lookWithJSONString:bluer]];
-  assert(panel.rows[1] == rows[1] && [Hex(rows[1]) isEqualToString:@"#0000ffff"]);
+  assert(panel.rows[0] == rows[0] && [Hex(rows[0]) isEqualToString:@"#0000ffff"] && [panel.selectedGroup isEqualToString:@"Shadow"]);
+  NSString *outlineOnly = [TextShadowLook stringByReplacingOccurrencesOfString:@"\"values\": {\"uColor\": \"#00000066\"}, \"expose\": [\"uColor\"]"
+                                                                    withString:@"\"values\": {\"uColor\": \"#00000066\"}"];
+  [panel showLook:[TextLook lookWithJSONString:outlineOnly]];
+  assert(!panel.tabBar && panel.rows.count == 1 && [((NSTextField *)panel.placeholder).stringValue isEqualToString:@"Outline"]);
   [panel showLook:[TextLook lookWithJSONString:@"{\"layers\": [{\"shader\": \"face\"}]}"]];
-  assert(panel.rows.count == 1 && [panel.rows[0] isKindOfClass:ICEmptyState.class]);
+  assert(!panel.rows.count && [panel.placeholder isKindOfClass:ICEmptyState.class] && !panel.tabBar);
 }
 
 // Changing the outline's colour rewrites that value in the clip's Look
@@ -48,7 +63,7 @@ static void testEditsRewriteTheLook(void) {
   host.values[@(TextParameterTemplate)] = @2;
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  ICColorRow *outline = (ICColorRow *)row.stylePanel.rows[1];
+  ICColorRow *outline = (ICColorRow *)row.stylePanel.rows[0];
   outline.onChange([NSColor colorWithSRGBRed:0 green:1 blue:0 alpha:1]);
   assert(host.writes == 1 && host.depthAtWrite == 1 && host.undoDepthAtWrite == 1);
   assert([host.undoName isEqualToString:@"Outline Color"]);
@@ -61,9 +76,9 @@ int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
     [TextShaderLibrary useDirectory:[NSURL fileURLWithPath:@(getenv("KF_SHADERS"))]];
-    testGroupsShowTheOfferedControls();
+    testTabsShowOneLayerAtATime();
     testEditsRewriteTheLook();
   }
-  puts("StylePanelTests: offered controls grouped by layer, values in place, edits written to the look in one undo step passed");
+  puts("StylePanelTests: a tab for each layer offering controls, values in place, edits written to the look in one undo step passed");
   return 0;
 }

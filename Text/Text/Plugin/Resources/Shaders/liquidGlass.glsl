@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Liquid Glass"
+// #title "Liquid Glass" symbol="drop"
 // Clear glass in the shape of the type over the footage. Each letter is a
 // lens with a rounded rim: across its middle the footage shows through clear,
 // and in a narrow band at the rim it is pulled in from further inside, split

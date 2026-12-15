@@ -51,6 +51,18 @@ static TextShaderLibrary *TextSharedShaders;
   return _sources[identifier];
 }
 
++ (NSString *)symbolInSource:(NSString *)source {
+  static NSRegularExpression *pattern;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    pattern = [NSRegularExpression regularExpressionWithPattern:@"^\\s*//\\s*#title\\s+\"[^\"]*\"\\s+symbol=\"([^\"]+)\""
+                                                        options:NSRegularExpressionAnchorsMatchLines
+                                                          error:NULL];
+  });
+  NSTextCheckingResult *match = [pattern firstMatchInString:source options:0 range:NSMakeRange(0, source.length)];
+  return match ? [source substringWithRange:[match rangeAtIndex:1]] : nil;
+}
+
 - (NSString *)titleForShader:(NSString *)identifier {
   static NSRegularExpression *pattern;
   static dispatch_once_t once;

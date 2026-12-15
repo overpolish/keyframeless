@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Label"
+// #title "Label" symbol="text.bubble"
 // A solid rounded box behind the text with a tail drawn out to its tip, which
 // can be dragged on the picture to point at what the label is about. The tail
 // tapers from a round base hidden inside the box to a rounded tip, and is

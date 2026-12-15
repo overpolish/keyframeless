@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Underline"
+// #title "Underline" symbol="underline"
 // A line under the word being said, as wide as the word, moving to each word
 // as it is said: sliding along a line, and crossing over, fading out and in,
 // to a word on another line. Arrive is how far it has come from the word

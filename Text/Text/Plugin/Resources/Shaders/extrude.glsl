@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Extrude"
+// #title "Extrude" symbol="cube"
 // A solid block of depth behind the type, running from each glyph to the
 // handle, shaded from Front next to the type to Back at its far end. Put it
 // below the face.

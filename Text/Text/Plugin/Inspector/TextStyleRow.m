@@ -13,7 +13,21 @@
 // Where the panel was left, its top-left corner in screen space, for every
 // clip and every launch.
 static NSString *const TextStylePanelPlace = @"StylePanelTopLeft";
-static const NSSize TextStylePanelSize = {320, 420};
+static const NSSize TextStylePanelSize = {320, 160};
+// The tab last chosen for each template, by its number.
+static NSString *const TextStylePanelTabs = @"StylePanelTabs";
+
+static NSString *TextRememberedTab(NSInteger number) {
+  NSDictionary *tabs = [NSUserDefaults.standardUserDefaults dictionaryForKey:TextStylePanelTabs];
+  id title = tabs[[NSString stringWithFormat:@"%ld", (long)number]];
+  return [title isKindOfClass:NSString.class] ? title : nil;
+}
+
+static void TextRememberTab(NSInteger number, NSString *title) {
+  NSMutableDictionary *tabs = [[NSUserDefaults.standardUserDefaults dictionaryForKey:TextStylePanelTabs] mutableCopy] ?: [NSMutableDictionary dictionary];
+  tabs[[NSString stringWithFormat:@"%ld", (long)number]] = title;
+  [NSUserDefaults.standardUserDefaults setObject:tabs forKey:TextStylePanelTabs];
+}
 
 static NSValue *TextRememberedPanelPlace(void) {
   NSArray *stored = [NSUserDefaults.standardUserDefaults arrayForKey:TextStylePanelPlace];
@@ -49,6 +63,13 @@ static NSValue *TextRememberedPanelPlace(void) {
   _stylePanel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, TextStylePanelSize.width, TextStylePanelSize.height)];
   _stylePanel.onEdit = ^(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value) {
     [weakSelf write:value toParameter:parameter ofLayer:layerIndex];
+  };
+  _stylePanel.onPreferredHeight = ^(CGFloat height) {
+    [weakSelf.panel setBodyHeight:height];
+  };
+  _stylePanel.onSelectGroup = ^(NSString *title) {
+    TextStyleRow *row = weakSelf;
+    if (row) TextRememberTab(row->_number, title);
   };
   self.panel.bodyView = _stylePanel;
   // Once clicked, the panel has the keyboard, so the host's shortcuts for
@@ -112,6 +133,7 @@ static NSValue *TextRememberedPanelPlace(void) {
   if ([get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime] && number != _number) {
     _number = number;
     [self showTemplateName];
+    _stylePanel.selectedGroup = TextRememberedTab(number);
   }
   // The look is read only while the panel shows it.
   if (!self.panel.showing) return;

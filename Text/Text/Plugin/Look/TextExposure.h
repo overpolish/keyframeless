@@ -10,11 +10,12 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // One layer's controls a template offers in the clip's Style panel: the
-// layer's place in the look's stack, back to front, its title, and the
-// controls its "expose" names, in the order its shader declares them.
+// layer's place in the look's stack, back to front, its title and symbol, and
+// the controls its "expose" names, in the order its shader declares them.
 @interface TextExposedGroup : NSObject
 @property(nonatomic, readonly) NSUInteger layerIndex;
 @property(nonatomic, readonly, copy) NSString *title;
+@property(nonatomic, readonly, copy, nullable) NSString *symbol;
 @property(nonatomic, readonly, copy) NSArray<SSParameter *> *parameters;
 @end
 

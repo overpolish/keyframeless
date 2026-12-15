@@ -25,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *panelTitle;
 // The host's content, laid out under the header and filling the rest.
 @property(nonatomic, strong, nullable) NSView *bodyView;
+// Resizes the panel to show `height` of body under its header, keeping its
+// top-left corner where it is, as a panel sized to its content does.
+- (void)setBodyHeight:(CGFloat)height;
 // The strip the panel is dragged by.
 @property(nonatomic, readonly) NSView *headerView;
 @property(nonatomic, readonly) NSButton *closeButton;

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Face"
+// #title "Face" symbol="textformat"
 // The type's fill: the clip's Color, accented words in the accent's colour
 // and the word being said in its own when the look gives them one. Said
 // Arrive is how far the said word has taken its colour from the word before,

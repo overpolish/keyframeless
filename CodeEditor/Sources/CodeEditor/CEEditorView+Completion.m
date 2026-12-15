@@ -10,13 +10,15 @@ static const NSUInteger CECompletionLimit = 8;
 @implementation CEEditorView (Completion)
 
 // The word at the caret: letters, digits and underscores, with a directive's
-// leading `#`; JSON words such as `ease-out` take hyphens too.
+// leading `#`; JSON words such as `ease-out` take hyphens too, and GLSL words
+// dots, as SF Symbol names such as `pencil.and.outline` in a shader's title
+// do.
 - (NSRange)wordAtCaret {
   NSString *string = _text.string;
   NSUInteger caret = _text.selectedRange.location, start = caret;
   if (_text.selectedRange.length || caret > string.length) return NSMakeRange(NSNotFound, 0);
   NSMutableCharacterSet *letters = [NSMutableCharacterSet alphanumericCharacterSet];
-  [letters addCharactersInString:self.language == CELanguageJSON ? @"_-" : @"_"];
+  [letters addCharactersInString:self.language == CELanguageJSON ? @"_-" : @"_."];
   while (start > 0 && [letters characterIsMember:[string characterAtIndex:start - 1]]) --start;
   if (start > 0 && [string characterAtIndex:start - 1] == '#') --start;
   return NSMakeRange(start, caret - start);

@@ -327,6 +327,23 @@ static void testTemplatesOfferControls(void) {
   NSArray<TextExposedGroup *> *offered = TextExposedGroups(shadow.look);
   assert(offered.count == 2 && [offered[0].title isEqualToString:@"Outline"] && [offered[1].title isEqualToString:@"Shadow"]);
   assert([offered[0].parameters[0].name isEqualToString:@"uColor"] && [offered[0].parameters[0].label isEqualToString:@"Color"]);
+  // Each tab shows its shader's symbol unless the template names its own.
+  assert([offered[0].symbol isEqualToString:@"pencil.and.outline"] && [offered[1].symbol isEqualToString:@"shadow"]);
+  TextLayer *own = [TextLayer layerWithJSONObject:@{@"shader" : @"outline", @"symbol" : @"star"}];
+  assert([own.symbol isEqualToString:@"star"] && [[TextLayer layerWithJSONObject:own.JSONObject].symbol isEqualToString:@"star"]);
+  own.symbol = nil;
+  assert([own.symbol isEqualToString:@"pencil.and.outline"] && !own.JSONObject[@"symbol"]);
+  assert(![TextLayer layerWithSource:@"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.0); }"].symbol);
+}
+
+// A shader's title takes a symbol, whose name completes from a list of
+// symbols that suit a layer, and only there.
+static void testTitlesCompleteSymbols(void) {
+  NSString *title = @"// #title \"Glow\" symbol=\"spark";
+  NSArray *names = [TextShaderCompletionsAt(title, title.length - 5) valueForKey:@"name"];
+  assert([names containsObject:@"sparkles"] && [names containsObject:@"pencil.and.outline"]);
+  assert(!TextShaderCompletionsAt(@"uniform float uGlow;", 14) && !TextShaderCompletionsAt(@"// #title \"Glow\"", 12));
+  assert([TextShaderLibrary symbolInSource:@"// #title \"Glow\" symbol=\"sun.max\"\n"] != nil);
 }
 
 // The Creator's Motion tab holds the style's phases and an entry for each
@@ -454,6 +471,7 @@ int main(void) {
     testWatchedFolderReloads();
     testCreatorModelRoundTrip();
     testTemplatesOfferControls();
+    testTitlesCompleteSymbols();
     testCreatorMotionDocument();
     testMotionCompletionsFitTheirPlace();
     testStylesTravelAsText();

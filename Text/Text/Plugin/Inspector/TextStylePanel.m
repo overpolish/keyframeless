@@ -5,17 +5,15 @@
 
 #import "TextStylePanel.h"
 
-@import InspectorControls;
-
 #import "TextExposure.h"
 
-static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleGroupGap = 12;
+static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
 
-// The rows draw from the top.
-@interface TextStyleRows : NSView
+// One layer's rows, drawn from the top.
+@interface TextStyleGroupView : NSView
 @end
 
-@implementation TextStyleRows
+@implementation TextStyleGroupView
 - (BOOL)isFlipped {
   return YES;
 }
@@ -42,7 +40,9 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
 }
 
 @implementation TextStylePanel {
-  TextStyleRows *_content;
+  NSScrollView *_scroll;
+  NSMutableArray<TextStyleGroupView *> *_groupViews;
+  NSMutableArray<NSString *> *_titles;
   NSMutableArray<NSView *> *_rows;
   NSMutableArray<TextStyleBinding *> *_bindings;
   // The controls shown, to rebuild only when they change.
@@ -51,11 +51,13 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
 
 - (instancetype)initWithFrame:(NSRect)frame {
   if (!(self = [super initWithFrame:frame])) return nil;
-  self.drawsBackground = NO;
-  self.hasVerticalScroller = YES;
-  self.autohidesScrollers = YES;
-  _content = [[TextStyleRows alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame), 0)];
-  self.documentView = _content;
+  _scroll = [[NSScrollView alloc] initWithFrame:self.bounds];
+  _scroll.drawsBackground = NO;
+  _scroll.hasVerticalScroller = YES;
+  _scroll.autohidesScrollers = YES;
+  [self addSubview:_scroll];
+  _groupViews = [NSMutableArray array];
+  _titles = [NSMutableArray array];
   _rows = [NSMutableArray array];
   _bindings = [NSMutableArray array];
   return self;
@@ -65,12 +67,12 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
   return [_rows copy];
 }
 
-// Each layer's offered controls by name, with the layer's title, so a
-// change of template or of what it offers rebuilds the rows.
+// Each layer's offered controls by name, with the layer's title and symbol,
+// so a change of template or of what it offers rebuilds the rows.
 static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   NSMutableString *shape = [NSMutableString string];
   for (TextExposedGroup *group in groups) {
-    [shape appendFormat:@"%lu:%@", (unsigned long)group.layerIndex, group.title];
+    [shape appendFormat:@"%lu:%@:%@", (unsigned long)group.layerIndex, group.title, group.symbol ?: @""];
     for (SSParameter *parameter in group.parameters) [shape appendFormat:@",%@/%ld", parameter.name, (long)parameter.kind];
     [shape appendString:@";"];
   }
@@ -106,55 +108,129 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
 }
 
 - (void)buildGroups:(NSArray<TextExposedGroup *> *)groups {
-  for (NSView *row in _rows) [row removeFromSuperview];
+  for (NSView *view in _groupViews) [view removeFromSuperview];
+  [_groupViews removeAllObjects];
+  [_titles removeAllObjects];
   [_rows removeAllObjects];
   [_bindings removeAllObjects];
-  CGFloat width = NSWidth(self.frame);
+  [_tabBar removeFromSuperview];
+  _tabBar = nil;
+  _placeholder = nil;
+  CGFloat width = NSWidth(self.bounds);
   if (!groups.count) {
+    TextStyleGroupView *view = [self groupViewWithWidth:width];
     ICEmptyState *empty = [[ICEmptyState alloc] initWithSymbolName:@"paintpalette"];
     empty.message = @"This style has nothing to adjust.";
-    empty.frame = NSMakeRect(0, 0, width, 120);
-    [self add:empty];
+    empty.frame = NSMakeRect(0, 0, width, TextStyleEmptyHeight);
+    [view addSubview:empty];
+    _placeholder = empty;
   }
   for (TextExposedGroup *group in groups) {
-    NSTextField *heading = ICHeadingLabel(group.title);
-    heading.frame = NSMakeRect(ICInspectorLabelInset, 0, width - ICInspectorLabelInset, TextStyleHeadingHeight);
-    [self add:heading];
-    for (SSParameter *parameter in group.parameters) [self addRowsFor:parameter layer:group.layerIndex];
+    TextStyleGroupView *view = [self groupViewWithWidth:width];
+    [_titles addObject:group.title];
+    CGFloat y = TextStylePanelMargin;
+    if (groups.count == 1) {
+      NSTextField *heading = ICHeadingLabel(group.title);
+      heading.frame = NSMakeRect(ICInspectorLabelInset, y, width - ICInspectorLabelInset, TextStyleHeadingHeight);
+      [view addSubview:heading];
+      _placeholder = heading;
+      y += TextStyleHeadingHeight;
+    }
+    for (SSParameter *parameter in group.parameters)
+      for (NSView *row in [self rowsFor:parameter layer:group.layerIndex]) {
+        row.frame = NSMakeRect(0, y, width, ICInspectorRowHeight);
+        [view addSubview:row];
+        y += ICInspectorRowHeight;
+      }
+    view.frame = NSMakeRect(0, 0, width, y + TextStylePanelMargin);
   }
+  if (groups.count > 1) {
+    _tabBar = [[ICTabBar alloc] initWithFrame:NSZeroRect];
+    NSMutableArray<NSString *> *symbols = [NSMutableArray array];
+    for (TextExposedGroup *group in groups) [symbols addObject:group.symbol ?: ICTabBarFallbackSymbol];
+    [_tabBar setTitles:_titles symbols:symbols];
+    __weak TextStylePanel *weakSelf = self;
+    _tabBar.onSelect = ^(NSUInteger index) {
+      TextStylePanel *panel = weakSelf;
+      if (!panel || index >= panel->_titles.count) return;
+      panel->_selectedGroup = panel->_titles[index];
+      [panel showSelectedGroup];
+      if (panel.onSelectGroup) panel.onSelectGroup(panel->_selectedGroup);
+    };
+    [self addSubview:_tabBar];
+  }
+  [self showSelectedGroup];
+  [self reportHeight];
+}
+
+- (TextStyleGroupView *)groupViewWithWidth:(CGFloat)width {
+  TextStyleGroupView *view = [[TextStyleGroupView alloc] initWithFrame:NSMakeRect(0, 0, width, TextStyleEmptyHeight)];
+  [_groupViews addObject:view];
+  return view;
+}
+
+- (void)setSelectedGroup:(NSString *)selectedGroup {
+  _selectedGroup = [selectedGroup copy];
+  [self showSelectedGroup];
+}
+
+- (void)showSelectedGroup {
+  NSUInteger index = _selectedGroup ? [_titles indexOfObject:_selectedGroup] : NSNotFound;
+  if (index == NSNotFound) index = 0;
+  _tabBar.selectedIndex = index;
+  _scroll.documentView = index < _groupViews.count ? _groupViews[index] : nil;
+  [_scroll.contentView scrollToPoint:NSZeroPoint];
   [self layOut];
 }
 
-- (void)add:(NSView *)row {
-  [_rows addObject:row];
-  [_content addSubview:row];
+- (CGFloat)preferredHeight {
+  CGFloat tallest = 0;
+  for (NSView *view in _groupViews) tallest = MAX(tallest, NSHeight(view.frame));
+  return MIN(tallest + (_tabBar ? ICTabBarHeight : 0), TextStylePanelMostHeight);
 }
 
-- (void)bind:(NSView *)row parameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex axis:(NSInteger)axis {
-  TextStyleBinding *binding = [[TextStyleBinding alloc] init];
-  binding.layerIndex = layerIndex;
-  binding.parameter = parameter;
-  binding.axis = axis;
-  binding.row = row;
-  [_bindings addObject:binding];
-  row.frame = NSMakeRect(0, 0, NSWidth(self.frame), ICInspectorRowHeight);
-  [self add:row];
+- (void)reportHeight {
+  if (self.onPreferredHeight) self.onPreferredHeight(self.preferredHeight);
+}
+
+- (void)setFrame:(NSRect)frame {
+  [super setFrame:frame];
+  [self layOut];
+}
+
+- (void)layOut {
+  NSRect bounds = self.bounds;
+  CGFloat bar = _tabBar ? ICTabBarHeight : 0;
+  _tabBar.frame = NSMakeRect(0, 0, NSWidth(bounds), bar);
+  _scroll.frame = NSMakeRect(0, bar, NSWidth(bounds), MAX(0, NSHeight(bounds) - bar));
 }
 
 - (void)edit:(NSUInteger)layerIndex parameter:(SSParameter *)parameter value:(simd_float4)value {
   if (self.onEdit) self.onEdit(layerIndex, parameter, value);
 }
 
-- (void)addRowsFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
+- (TextStyleBinding *)bind:(NSView *)row parameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex axis:(NSInteger)axis {
+  TextStyleBinding *binding = [[TextStyleBinding alloc] init];
+  binding.layerIndex = layerIndex;
+  binding.parameter = parameter;
+  binding.axis = axis;
+  binding.row = row;
+  [_bindings addObject:binding];
+  [_rows addObject:row];
+  return binding;
+}
+
+- (NSArray<NSView *> *)rowsFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
   __weak TextStylePanel *weakSelf = self;
   switch (parameter.kind) {
   case SSParameterColor: {
     ICColorRow *row = [[ICColorRow alloc] initWithLabel:parameter.label];
+    row.opensColorPanel = YES;
     row.onChange = ^(NSColor *color) {
       [weakSelf edit:layerIndex parameter:parameter value:TextStyleValueOfColour(color)];
     };
     [self bind:row parameter:parameter layer:layerIndex axis:0];
-    break;
+    return @[ row ];
   }
   case SSParameterBool: {
     ICSwitchRow *row = [[ICSwitchRow alloc] initWithTitle:parameter.label];
@@ -162,29 +238,30 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
       [weakSelf edit:layerIndex parameter:parameter value:(simd_float4){on ? 1 : 0, 0, 0, 0}];
     };
     [self bind:row parameter:parameter layer:layerIndex axis:0];
-    break;
+    return @[ row ];
   }
   case SSParameterFloat:
   case SSParameterInt:
-    [self addSlider:parameter.label parameter:parameter layer:layerIndex axis:0 minimum:parameter.minimum maximum:parameter.maximum];
-    break;
+    return @[ [self slider:parameter.label parameter:parameter layer:layerIndex axis:0 minimum:parameter.minimum maximum:parameter.maximum] ];
   case SSParameterPoint: {
     // A point is in ems from the text box's centre, as in the Creator.
     simd_float4 value = [_look.layers[layerIndex] valueForParameter:parameter];
     float reach = MAX(fabsf(value.x), fabsf(value.y)) > 4 ? 12 : 4;
-    [self addSlider:[parameter.label stringByAppendingString:@" X"] parameter:parameter layer:layerIndex axis:0 minimum:-reach maximum:reach];
-    [self addSlider:[parameter.label stringByAppendingString:@" Y"] parameter:parameter layer:layerIndex axis:1 minimum:-reach maximum:reach];
-    break;
+    return @[
+      [self slider:[parameter.label stringByAppendingString:@" X"] parameter:parameter layer:layerIndex axis:0 minimum:-reach maximum:reach],
+      [self slider:[parameter.label stringByAppendingString:@" Y"] parameter:parameter layer:layerIndex axis:1 minimum:-reach maximum:reach]
+    ];
   }
   }
+  return @[];
 }
 
-- (void)addSlider:(NSString *)label
-        parameter:(SSParameter *)parameter
-            layer:(NSUInteger)layerIndex
-             axis:(NSInteger)axis
-          minimum:(double)minimum
-          maximum:(double)maximum {
+- (ICSliderRow *)slider:(NSString *)label
+              parameter:(SSParameter *)parameter
+                  layer:(NSUInteger)layerIndex
+                   axis:(NSInteger)axis
+                minimum:(double)minimum
+                maximum:(double)maximum {
   NSUInteger digits = parameter.kind == SSParameterInt ? 0 : 2;
   ICSliderRow *row = [[ICSliderRow alloc] initWithLabel:label identifier:0 suffix:@"" fractionDigits:digits];
   row.sliderView.minValue = minimum;
@@ -202,18 +279,7 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
     [panel edit:layerIndex parameter:parameter value:value];
   };
   [self bind:row parameter:parameter layer:layerIndex axis:axis];
-}
-
-- (void)layOut {
-  CGFloat width = NSWidth(self.frame), y = TextStylePanelMargin;
-  for (NSView *row in _rows) {
-    BOOL heading = [row isKindOfClass:NSTextField.class];
-    if (heading && row != _rows.firstObject) y += TextStyleGroupGap;
-    CGFloat x = heading ? ICInspectorLabelInset : 0;
-    row.frame = NSMakeRect(x, y, width - x, NSHeight(row.frame));
-    y += NSHeight(row.frame);
-  }
-  _content.frame = NSMakeRect(0, 0, width, MAX(y + TextStylePanelMargin, NSHeight(self.frame)));
+  return row;
 }
 
 @end

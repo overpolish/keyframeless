@@ -151,13 +151,29 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   self.contentView = effect;
 }
 
+- (void)setBodyHeight:(CGFloat)height {
+  NSRect frame = self.frame;
+  CGFloat total = ceil(height) + ICPanelHeaderHeight;
+  if (fabs(NSHeight(frame) - total) < 0.5) return;
+  frame.origin.y += NSHeight(frame) - total;
+  frame.size.height = total;
+  [self setFrame:frame display:self.visible];
+  [self layOutContent];
+}
+
 - (void)layOutContent {
+  // Under glass the content is the glass's, which leaves its size to us.
+  if (_content.superview == self.contentView || _content.superview.superview == self.contentView)
+    _content.frame = self.contentView.bounds;
   NSRect bounds = _content.bounds;
   CGFloat width = NSWidth(bounds), top = NSHeight(bounds);
   _headerView.frame = NSMakeRect(0, top - ICPanelHeaderHeight, width, ICPanelHeaderHeight);
   _closeButton.frame = NSMakeRect(width - 12 - 18, (ICPanelHeaderHeight - 18) / 2, 18, 18);
   _titleLabel.frame = NSMakeRect(14, (ICPanelHeaderHeight - 17) / 2, MAX(0, NSMinX(_closeButton.frame) - 22), 17);
   _bodyView.frame = NSMakeRect(0, 0, width, MAX(0, top - ICPanelHeaderHeight));
+  // The shadow follows what is drawn; one made before the rounded content was
+  // laid out outlines the window's square corners instead.
+  [self invalidateShadow];
 }
 
 // Shown with orderFront, so opening leaves the host the keyboard; a click
@@ -197,6 +213,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
     [parent addChildWindow:self ordered:NSWindowAbove];
   }
   [self orderFront:nil];
+  [self invalidateShadow];
   // Showing would put the caret in the first field, where Space and the
   // arrows belong to the field; the panel opens with none chosen.
   [self makeFirstResponder:nil];

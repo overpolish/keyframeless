@@ -31,16 +31,20 @@ NSString *ICHexFromColor(NSColor *color) {
 }
 
 @implementation ICColorRow {
-  NSView *_swatch;
+  ICColorWell *_swatch;
 }
 
 - (instancetype)initWithLabel:(NSString *)label {
   if (!(self = [super initWithLabel:label])) return nil;
-  _swatch = [[NSView alloc] initWithFrame:NSZeroRect];
-  _swatch.wantsLayer = YES;
-  _swatch.layer.cornerRadius = 3;
-  _swatch.layer.borderWidth = 1;
-  _swatch.layer.borderColor = [NSColor colorWithWhite:1 alpha:0.25].CGColor;
+  _swatch = [[ICColorWell alloc] initWithFrame:NSZeroRect];
+  __weak ICColorRow *weakSelf = self;
+  _swatch.onChange = ^(NSColor *color) {
+    ICColorRow *row = weakSelf;
+    if (!row) return;
+    row->_color = [color copy];
+    row->_hexField.stringValue = ICHexFromColor(color);
+    if (row.onChange) row.onChange(color);
+  };
   [self addSubview:_swatch];
   _hexField = [NSTextField textFieldWithString:@""];
   _hexField.font = ICInspectorTokens.valueFont;
@@ -59,7 +63,19 @@ NSString *ICHexFromColor(NSColor *color) {
 - (void)setColor:(NSColor *)color {
   _color = [color copy];
   _hexField.stringValue = ICHexFromColor(color);
-  _swatch.layer.backgroundColor = color.CGColor;
+  _swatch.color = color;
+}
+
+- (BOOL)opensColorPanel {
+  return _swatch.opensColorPanel;
+}
+
+- (void)setOpensColorPanel:(BOOL)opensColorPanel {
+  _swatch.opensColorPanel = opensColorPanel;
+}
+
+- (ICColorWell *)well {
+  return _swatch;
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)notification {

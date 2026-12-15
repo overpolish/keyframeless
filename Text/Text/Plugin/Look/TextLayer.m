@@ -9,6 +9,8 @@
 #import "TextShaderLibrary.h"
 
 @implementation TextLayer {
+  // The template's own symbol, which the shader's gives way to.
+  NSString *_ownSymbol;
   NSString *_ownSource;
   NSMutableDictionary<NSString *, id> *_values;
   // The parameters parsed from the source they were read from.
@@ -46,6 +48,8 @@
     }];
   if (layer) layer->_motion = [TextLayerMotion layerMotionWithJSONObject:object[@"motion"]];
   id exposed = object[@"expose"];
+  id symbol = object[@"symbol"];
+  if (layer && [symbol isKindOfClass:NSString.class] && [symbol length]) layer->_ownSymbol = [symbol copy];
   if (layer && [exposed isKindOfClass:NSArray.class]) {
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (id name in exposed)
@@ -62,6 +66,7 @@
   copy->_values = [_values mutableCopy];
   copy->_motion = _motion;
   copy->_exposed = _exposed;
+  copy->_ownSymbol = _ownSymbol;
   return copy;
 }
 
@@ -72,6 +77,14 @@
 - (void)setOwnSource:(NSString *)source {
   _ownSource = [source copy];
   _shader = nil;
+}
+
+- (NSString *)symbol {
+  return _ownSymbol ?: [TextShaderLibrary symbolInSource:self.source];
+}
+
+- (void)setSymbol:(NSString *)symbol {
+  _ownSymbol = symbol.length ? [symbol copy] : nil;
 }
 
 - (NSString *)title {
@@ -167,6 +180,7 @@ static BOOL TextLayerReadValue(id stored, SSParameter *parameter, simd_float4 *v
   if (_values.count) json[@"values"] = [_values copy];
   json[@"motion"] = _motion.JSONObject;
   if (_exposed.count) json[@"expose"] = _exposed;
+  if (_ownSymbol) json[@"symbol"] = _ownSymbol;
   return json;
 }
 

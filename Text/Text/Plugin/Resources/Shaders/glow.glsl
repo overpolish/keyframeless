@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Glow"
+// #title "Glow" symbol="sun.max"
 // Light around the type and the look's outline, solid for the first part of
 // its radius so the type reads as lit, then fading out over the rest.
 

@@ -79,6 +79,36 @@ NSSet<NSString *> *TextShaderDirectiveKinds(void) {
   return [NSSet setWithArray:@[ @"#float", @"#int", @"#bool", @"#color", @"#point", @"#title" ]];
 }
 
+// SF Symbols that suit a layer's controls, offered after a title's symbol=.
+// A discovery list, not a whitelist: any symbol macOS knows will show.
+static NSArray<NSString *> *TextLayerSymbols(void) {
+  return @[
+    @"textformat", @"textformat.size", @"character", @"bold", @"italic", @"underline", @"strikethrough", @"highlighter",
+    @"pencil", @"pencil.and.outline", @"pencil.tip", @"paintbrush", @"paintbrush.pointed", @"paintpalette", @"swatchpalette",
+    @"eyedropper", @"drop", @"circle.lefthalf.filled", @"sun.max", @"sparkles", @"sparkle", @"lightbulb", @"flame", @"bolt",
+    @"moon", @"star", @"shadow", @"cube", @"square.stack.3d.up", @"rectangle.fill", @"capsule.fill", @"circle", @"square",
+    @"text.bubble", @"quote.bubble", @"signature", @"scribble", @"waveform.path", @"wand.and.stars", @"camera.filters",
+    @"slider.horizontal.3", @"dial.medium", @"ruler", @"move.3d", @"rotate.3d", @"scale.3d", @"wind", @"rays", @"light.max",
+    @"square.on.square", @"circle.dotted", @"viewfinder"
+  ];
+}
+
+NSArray<CECompletion *> *TextShaderCompletionsAt(NSString *text, NSUInteger wordStart) {
+  static NSRegularExpression *pattern;
+  static NSArray<CECompletion *> *symbols;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    pattern = [NSRegularExpression regularExpressionWithPattern:@"//\\s*#title\\s+\"[^\"]*\"\\s+symbol=\"$" options:0 error:NULL];
+    NSMutableArray<CECompletion *> *all = [NSMutableArray array];
+    for (NSString *symbol in TextLayerSymbols()) [all addObject:[[CECompletion alloc] initWithName:symbol detail:@"SF Symbol" insert:symbol]];
+    symbols = all;
+  });
+  if (wordStart > text.length) return nil;
+  NSRange line = [text lineRangeForRange:NSMakeRange(wordStart, 0)];
+  NSRange before = NSMakeRange(line.location, wordStart - line.location);
+  return [pattern firstMatchInString:text options:0 range:before] ? symbols : nil;
+}
+
 NSArray<CECompletion *> *TextShaderCompletions(void) {
   static NSArray<CECompletion *> *completions;
   static dispatch_once_t once;
@@ -93,7 +123,7 @@ NSArray<CECompletion *> *TextShaderCompletions(void) {
       @[ @"#color", @"a colour", @"#color label=\"Color\" default=\"#ffffff\"" ],
       @[ @"#point", @"a handle, in ems from the box's centre", @"#point label=\"Point\" default=\"0,0\"" ],
       @[ @"#wholeframe", @"the layer draws across the whole frame, not only near the text", @"#wholeframe" ],
-      @[ @"#title", @"the layer's name", @"#title \"Name\"" ]
+      @[ @"#title", @"the layer's name, and its symbol in the Style panel", @"#title \"Name\" symbol=\"slider.horizontal.3\"" ]
     ];
     for (NSArray<NSString *> *entry in directives)
       [all addObject:[[CECompletion alloc] initWithName:entry[0] detail:entry[1] insert:entry[2]]];

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #title "Neon"
+// #title "Neon" symbol="lightbulb"
 // The type as a glowing tube: a near-white core in the tube's colour with
 // light spreading around it, each word flickering now and then on its own.
 
