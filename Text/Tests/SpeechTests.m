@@ -192,6 +192,21 @@ static void testWordByWordPhaseReplacesTheEntrance(void) {
   assert(CGRectGetMaxX(first) < CGRectGetMinX(plain.layout.words[1].bounds));
 }
 
+// A word's animation finishes by the time the next word is said: with words
+// a second apart and a two-second entrance, the first two play it twice as
+// fast, halfway through it half a second after they are said, while the last,
+// with no word after it, plays it at its own pace.
+static void testWordsFitTheirAnimationBeforeTheNext(void) {
+  NSString *look = @"{\"words\": {\"reveal\": true}, \"motion\": {\"words\": {\"word\": [{\"property\": \"offsetY\","
+                   @" \"keyframes\": [{\"atMs\": 0, \"value\": 1}, {\"atMs\": 2000, \"value\": 0}]}]}}}";
+  CGFloat (^drop)(NSUInteger, double) = ^CGFloat(NSUInteger word, double elapsed) {
+    TextScene *scene = SpeechScene(@"one two three", look, (TextTiming){elapsed, 3, Both, 0});
+    return -[scene transformOfWord:word].ty / 108;
+  };
+  assert(Near(drop(0, 0.5), 0.5, 1e-3) && Near(drop(1, 1.5), 0.5, 1e-3) && Near(drop(0, 1.01), 0, 1e-3));
+  assert(Near(drop(2, 2.5), 0.75, 1e-3));
+}
+
 // A word fading in under the pill fades in already turned dark, never showing
 // its own white first, and the pill sliding to the next word blurs itself:
 // its edges soften without the frame being drawn at samples.
@@ -392,6 +407,7 @@ int main(void) {
     testRevealedWordsComeAndGo();
     testWordByWordPlaysTheEntranceOnce();
     testWordByWordPhaseReplacesTheEntrance();
+    testWordsFitTheirAnimationBeforeTheNext();
     testPillTurnsTheWordAsItFadesIn();
     testPillsCrossOverToAnotherLine();
     testMarksMoveByTheirTrack();

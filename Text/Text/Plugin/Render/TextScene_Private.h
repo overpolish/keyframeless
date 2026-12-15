@@ -21,7 +21,21 @@ NS_ASSUME_NONNULL_BEGIN
   // is drawn into the inputs with, while characters move; nil otherwise.
   NSArray<TextCharacter *> *_characters;
   NSMutableData *_characterTransforms, *_characterAlphas;
+  // How much faster than its own length each word plays as it is said, to
+  // finish by the time the next is said; 1 for the last.
+  NSMutableData *_paces;
 }
 @end
+
+@interface TextScene (Characters)
+// Poses the characters while the motion moves them (TextScene.h), and returns
+// where the characters that show land.
+- (CGRect)poseCharactersRevealing:(BOOL)reveal;
+@end
+
+// A pose as a transform of frame space about `centre`, with offsets in ems of
+// `em`; and a rect's middle.
+CGAffineTransform TextPoseTransform(TextPose pose, CGPoint centre, CGFloat em);
+CGPoint TextCentre(CGRect rect);
 
 NS_ASSUME_NONNULL_END

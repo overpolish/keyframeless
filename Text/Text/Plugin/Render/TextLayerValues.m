@@ -72,7 +72,7 @@ id<MTLTexture> TextLayerWordFactors(id<MTLDevice> device, SSShader *shader, Text
     NSString *name = shader.parameters[control].name;
     for (NSUInteger word = 0; word < words; ++word)
       for (NSUInteger opened = 0; opened < 2; ++opened) {
-        double since = [scene sinceSaidOfWord:word] - (opened ? exposure : 0);
+        double since = [scene sinceSaidOfWord:word before:opened ? exposure : 0];
         factors[((opened ? controls : 0) + control) * words + word] =
             (float)(own ? [motion wordsFactorForValue:name at:since] : [motion inFactorForValue:name at:since]);
       }

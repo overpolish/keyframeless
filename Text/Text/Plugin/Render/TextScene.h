@@ -77,10 +77,13 @@ typedef struct {
 // does.
 @property(nonatomic, readonly) CGRect inputGlyphBounds;
 // Whether each word comes on as it is said, playing the Word by Word or in
-// phase itself, and how long ago word `index` was said: long ago on a still,
-// negative before it is said.
+// phase itself, and how far into what it plays as it is said word `index`
+// is, now or `seconds` before: the time since it was said, long on a still
+// and negative before, sped up so a word finishes by the time the next is
+// said where that comes sooner than its animation's length.
 @property(nonatomic, readonly) BOOL revealsWords;
 - (double)sinceSaidOfWord:(NSUInteger)index;
+- (double)sinceSaidOfWord:(NSUInteger)index before:(double)seconds;
 // The word being said, its index in the layout's words, and how long ago.
 @property(nonatomic, readonly) TextSaid said;
 // Whether every word, and character, shows at full opacity, so what shows of

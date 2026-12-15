@@ -25,7 +25,7 @@ static BOOL TextPoseKeepsInputsAtRest(CGAffineTransform pose) {
 // and run down the picture, rotation runs clockwise on it. A flat transform
 // has no perspective, so turning about an axis narrows the piece across it by
 // the turn's cosine, edge on at 90 degrees, as a card seen from afar does.
-static CGAffineTransform TextPoseTransform(TextPose pose, CGPoint centre, CGFloat em) {
+CGAffineTransform TextPoseTransform(TextPose pose, CGPoint centre, CGFloat em) {
   CGAffineTransform transform =
       CGAffineTransformMakeTranslation(centre.x + pose.offsetX * em, centre.y - pose.offsetY * em);
   transform = CGAffineTransformRotate(transform, -pose.rotate * M_PI / 180);
@@ -34,8 +34,21 @@ static CGAffineTransform TextPoseTransform(TextPose pose, CGPoint centre, CGFloa
   return CGAffineTransformTranslate(transform, -centre.x, -centre.y);
 }
 
-static CGPoint TextCentre(CGRect rect) {
+CGPoint TextCentre(CGRect rect) {
   return CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect));
+}
+
+// The longest a word plays as it is said: its Word by Word phase or, with
+// none, the in phase, while words come on as they are said, and each layer's
+// Word by Word tracks or, with none, its in tracks then.
+static double TextWordPlayLength(TextLook *look, BOOL reveal) {
+  TextMotion *motion = look.motion;
+  double longest = reveal ? (motion.words.isEmpty ? motion.in.duration : motion.words.duration) : 0;
+  for (TextLayer *layer in look.layers) {
+    TextLayerMotion *layerMotion = layer.motion;
+    longest = MAX(longest, layerMotion.words.count ? layerMotion.wordsDuration : reveal ? layerMotion.inDuration : 0);
+  }
+  return longest;
 }
 
 @implementation TextScene
@@ -91,14 +104,24 @@ static CGPoint TextCentre(CGRect rect) {
   // A still has every word said long before, so what follows them has arrived.
   for (NSUInteger i = 0; i < count; ++i)
     saids[i] = timing.duration <= 0 ? -1e6 : times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
+  // A word's animation finishes by the time the next word is said, playing
+  // faster where that comes sooner than its length, never slower; the last
+  // word plays at its own pace. Every part of a word keeps the same pace, so
+  // they stay together.
+  _paces = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(double)];
+  double *paces = _paces.mutableBytes, length = TextWordPlayLength(look, reveal);
+  for (NSUInteger i = 0; i < count; ++i) {
+    double gap = i + 1 < count ? saids[i + 1] - saids[i] : INFINITY;
+    paces[i] = length > 0 && isfinite(gap) ? MAX(1, length / MAX(gap, 1e-6)) : 1;
+  }
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;
   CGRect glyphs = CGRectNull;
   for (NSUInteger i = 0; i < count; ++i) {
     TextPose pose;
     if (reveal) {
-      double start = saids[i];
-      pose = ownWords ? [motion wordByWordPoseAt:timing.elapsed - start] : [motion wordInPoseAt:timing.elapsed - start];
+      double since = [self sinceSaidOfWord:i];
+      pose = ownWords ? [motion wordByWordPoseAt:since] : [motion wordInPoseAt:since];
       TextMotionPlay outOnly = {NO, timing.play.out};
       pose = TextPoseCombined(pose, [motion wordPoseAt:timing.elapsed duration:timing.duration play:outOnly]);
     } else {
@@ -121,50 +144,14 @@ static CGPoint TextCentre(CGRect rect) {
   return self;
 }
 
-// Each character's pose about its own middle, then its word's: in and out
-// across the whole text, or as its word is said, and the hold's waves. Returns
-// where the characters that show land.
-- (CGRect)poseCharactersRevealing:(BOOL)reveal {
-  TextTiming timing = _state.timing;
-  TextMotion *motion = _state.look.motion;
-  NSArray<TextCharacter *> *characters = _layout.characters;
-  NSUInteger count = characters.count;
-  _characters = characters;
-  _characterTransforms = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGAffineTransform)];
-  _characterAlphas = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(CGFloat)];
-  CGAffineTransform *transforms = _characterTransforms.mutableBytes;
-  CGFloat *alphas = _characterAlphas.mutableBytes;
-  const CGAffineTransform *wordTransforms = _transforms.bytes;
-  const CGFloat *wordAlphas = _inputAlphas.bytes;
-  // Within its word: where each character stands and how many share it.
-  NSMutableData *perWord = [NSMutableData dataWithLength:MAX(_words.count, (NSUInteger)1) * sizeof(NSUInteger)];
-  NSUInteger *wordCounts = perWord.mutableBytes;
-  for (TextCharacter *character in characters) ++wordCounts[character.word];
-  NSMutableData *seen = [NSMutableData dataWithLength:perWord.length];
-  NSUInteger *before = seen.mutableBytes;
-  CGRect glyphs = CGRectNull;
-  for (NSUInteger i = 0; i < count; ++i) {
-    TextCharacter *character = characters[i];
-    NSUInteger word = character.word;
-    TextPose pose;
-    if (reveal) {
-      pose = [motion characterByWordPoseOf:before[word] count:wordCounts[word] since:[self sinceSaidOfWord:word]];
-      TextMotionPlay outOnly = {NO, timing.play.out};
-      pose = TextPoseCombined(pose, [motion characterPoseOf:i count:count at:timing.elapsed duration:timing.duration play:outOnly]);
-    } else {
-      pose = [motion characterPoseOf:i count:count at:timing.elapsed duration:timing.duration play:timing.play];
-    }
-    pose = TextPoseCombined(pose, [motion holdPoseOfCharacter:i count:count at:timing.elapsed weight:_holdWeight]);
-    ++before[word];
-    transforms[i] = CGAffineTransformConcat(TextPoseTransform(pose, TextCentre(character.bounds), _em), wordTransforms[word]);
-    alphas[i] = pose.opacity * wordAlphas[word];
-    if (alphas[i] > 0) glyphs = CGRectUnion(glyphs, CGRectApplyAffineTransform(character.bounds, transforms[i]));
-  }
-  return glyphs;
+- (double)sinceSaidOfWord:(NSUInteger)index {
+  return [self sinceSaidOfWord:index before:0];
 }
 
-- (double)sinceSaidOfWord:(NSUInteger)index {
-  return index < _words.count ? self.state.timing.elapsed - ((const double *)_saids.bytes)[index] : 0;
+- (double)sinceSaidOfWord:(NSUInteger)index before:(double)seconds {
+  if (index >= _words.count) return 0;
+  double since = self.state.timing.elapsed - seconds - ((const double *)_saids.bytes)[index];
+  return since * ((const double *)_paces.bytes)[index];
 }
 
 // Picking words leaves the rest at no opacity, which the layout skips, along

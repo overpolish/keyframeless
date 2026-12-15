@@ -48,6 +48,10 @@ static double TextLongest(NSArray<TextMotionTrack *> *tracks) {
   return TextLongest(self.in);
 }
 
+- (double)wordsDuration {
+  return TextLongest(self.words);
+}
+
 - (double)outDuration {
   return TextLongest(self.out);
 }

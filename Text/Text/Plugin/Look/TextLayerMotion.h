@@ -31,8 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)layerMotionWithJSONObject:(nullable id)object;
 @property(nonatomic, readonly, copy) NSArray<TextMotionTrack *> *in, *words, *hold, *out;
 @property(nonatomic, readonly) BOOL isEmpty;
-// How long its in and out tracks run: the longest of each.
-@property(nonatomic, readonly) double inDuration, outDuration;
+// How long its in, Word by Word and out tracks run: the longest of each.
+@property(nonatomic, readonly) double inDuration, wordsDuration, outDuration;
 // The factor on control `name` `elapsed` seconds into a clip `duration` long,
 // with the hold phase at `weight` (TextHoldWeight). Its in tracks play when
 // `play.in`; words that come on as they are said play the Word by Word
