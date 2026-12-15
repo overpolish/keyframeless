@@ -83,10 +83,10 @@ static void testCharactersComeWithTheirWord(void) {
   assert(lift(3) > 10 && lift(3) < 100 && Near(lift(5), 108, 1));
 }
 
-// A word's characters keep their step into the next word: 'world', said a
-// third of a second before 'hello', starts its five letters a fifth of that
-// apart, so its 'd' starts a step before 'hello' is said rather than with
-// its 'h'.
+// A sped-up word rests a character step before the next: 'world', said a
+// third of a second before 'hello', types its five letters a fifth of that
+// apart and its 'd' a step before 'hello' is said, never with its 'h'; and
+// 'hello', the last word, fits and types at its own pace.
 static void testCharactersKeepTheirStepIntoTheNextWord(void) {
   double (^count)(double) = ^double(double t) {
     return t < 1.95 ? 1 : t < 2.2833 ? 2 : 3;
@@ -111,6 +111,8 @@ static void testCharactersKeepTheirStepIntoTheNextWord(void) {
   };
   // 'world' is characters 4 to 8; its 'd' is due 0.8 of the gap after 1.95.
   assert(!started(8, 2.2) && started(8, 2.235) && started(7, 2.2));
+  // 'hello' is characters 9 to 13, 0.3 seconds apart at its own pace.
+  assert(started(9, 2.29) && !started(10, 2.5) && started(10, 2.6));
 }
 
 // Characters moving apart within a word that holds still each smear their

@@ -113,13 +113,12 @@ static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters
   // A still has every word said long before, so what follows them has arrived.
   for (NSUInteger i = 0; i < count; ++i)
     saids[i] = timing.duration <= 0 ? -1e6 : times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
-  // A word's animation finishes by the time the next word is said, playing
-  // faster where that comes sooner than its length, never slower; a word with
-  // no next, as the last has none, keeps the pace of the word before, so the
-  // rhythm carries on. Every part of a word keeps the same pace, so they stay
-  // together. Characters spread across a word keep their step into the next
-  // word too: its n characters take n steps of the gap, not n - 1, so its
-  // last starts a step before the next word's first.
+  // A word plays at its own pace where it fits before the next word is said,
+  // and faster where it does not, never slower; the last, with none after
+  // it, always fits. A word whose characters are spread across it finishes a
+  // step of that spread before the next word, a rest that shortens with the
+  // gap, so its last character never lands with the next word's first. Every
+  // part of a word keeps the same pace, so they stay together.
   if (motion.hasCharacterMotion && timing.duration > 0) _characters = layout.characters;
   TextCharacterTracks *spreading = reveal ? (motion.words.isEmpty ? motion.in.character : motion.words.character) : nil;
   double spread = spreading.isEmpty ? 0 : spreading.spread;
@@ -130,8 +129,8 @@ static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters
   for (NSUInteger i = 0; i < count; ++i) {
     double gap = i + 1 < count ? saids[i + 1] - saids[i] : INFINITY;
     NSUInteger characters = characterCounts ? characterCounts[i] : 0;
-    double rhythm = characters > 1 ? spread * (double)characters / (double)(characters - 1) : 0, longest = MAX(length, rhythm);
-    paces[i] = !isfinite(gap) ? (i ? paces[i - 1] : 1) : longest > 0 ? MAX(1, longest / MAX(gap, 1e-6)) : 1;
+    double rest = characters > 1 ? spread / (double)(characters - 1) : 0, longest = length + rest;
+    paces[i] = isfinite(gap) && longest > 0 ? MAX(1, longest / MAX(gap, 1e-6)) : 1;
   }
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;

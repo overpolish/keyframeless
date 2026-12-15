@@ -22,8 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
   NSArray<TextCharacter *> *_characters;
   NSMutableData *_characterTransforms, *_characterAlphas;
   // How much faster than its own length each word plays as it is said, to
-  // finish by the time the next is said; a word with no next keeps the pace
-  // of the word before.
+  // finish by the time the next is said, with a character step to spare when
+  // its characters are spread; 1 where it fits.
   NSMutableData *_paces;
 }
 @end
