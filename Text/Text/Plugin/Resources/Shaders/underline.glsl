@@ -5,8 +5,8 @@
 // as it is said: sliding along a line, and crossing over, fading out and in,
 // to a word on another line. Arrive is how far it has come from the word
 // before, which a Word by Word track moves from 0 to 1 as each word is said;
-// Draw is how much of the line is drawn from its left, which in and out
-// tracks can draw on and off. It stays solid from word to word, fading only
+// Draw is how much of the line shows, which in and out tracks can draw on
+// from its left and take off from its left in turn. It stays solid from word to word, fading only
 // with the whole text.
 
 // #color label="Color" default="#ffd60a"
@@ -20,9 +20,12 @@ uniform float uArrive;
 // #float label="Draw" min=0 max=1 default=1
 uniform float uDraw;
 
+// Drawn from its left, and once the text starts to go off, taken away from
+// its left too, so the line carries on the way it was drawn as it goes.
 vec4 lineUnder(vec4 word, float baseline, float em) {
-  float thickness = uThickness * em;
-  return vec4(word.x, baseline - uBelow * em - 0.5 * thickness, word.z * clamp(uDraw, 0.0, 1.0), thickness);
+  float thickness = uThickness * em, drawn = clamp(uDraw, 0.0, 1.0);
+  float x = iTime >= iOutStart ? word.x + word.z * (1.0 - drawn) : word.x;
+  return vec4(x, baseline - uBelow * em - 0.5 * thickness, word.z * drawn, thickness);
 }
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

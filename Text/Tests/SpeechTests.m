@@ -325,8 +325,9 @@ static void testMarksMoveByTheirTrack(void) {
   assert(Near(CGRectGetMinX(pillAt(0, 1.001)), CGRectGetMinX(arrived), 1));
 }
 
-// An underline draws out from its left as its in track says, and the bundled
-// one reaches the said word's width once drawn.
+// An underline draws out from its left as its in track says, reaches the
+// said word's width once drawn, and as its out track takes it away, goes on
+// the way it was drawn: its left end follows its right.
 static void testUnderlinesDrawOn(void) {
   NSString *look = @"{\"layers\": [{\"shader\": \"underline\", \"motion\": {\"in\": [{\"value\": \"uDraw\", \"keyframes\":"
                    @" [{\"atMs\": 0, \"value\": 0}, {\"atMs\": 400, \"value\": 1}]}]}}]}";
@@ -335,6 +336,11 @@ static void testUnderlinesDrawOn(void) {
   CGRect whole = InkRect(SpeechScene(@"one two three", look, (TextTiming){0.9, 3, Both, 0}));
   assert(Near(CGRectGetMinX(half), CGRectGetMinX(word), 1.5) && Near(CGRectGetWidth(half), CGRectGetWidth(word) / 2, 3));
   assert(Near(CGRectGetWidth(whole), CGRectGetWidth(word), 3));
+  NSString *leaving = @"{\"layers\": [{\"shader\": \"underline\", \"motion\": {\"out\": [{\"value\": \"uDraw\", \"keyframes\":"
+                      @" [{\"atMs\": 0, \"value\": 1}, {\"atMs\": 400, \"value\": 0}]}]}}]}";
+  TextScene *going = SpeechScene(@"one two three", leaving, (TextTiming){2.8, 3, Both, 0});
+  CGRect last = going.layout.words[2].bounds, rest = InkRect(going);
+  assert(Near(CGRectGetMaxX(rest), CGRectGetMaxX(last), 1.5) && Near(CGRectGetWidth(rest), CGRectGetWidth(last) / 2, 3));
 }
 
 // A said colour moves over with its Word by Word track: halfway the said word
