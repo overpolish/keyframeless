@@ -83,10 +83,11 @@ static void testCharactersComeWithTheirWord(void) {
   assert(lift(3) > 10 && lift(3) < 100 && Near(lift(5), 108, 1));
 }
 
-// A sped-up word rests a character step before the next: 'world', said a
-// third of a second before 'hello', types its five letters a fifth of that
-// apart and its 'd' a step before 'hello' is said, never with its 'h'; and
-// 'hello', the last word, fits and types at its own pace.
+// A sped-up word rests before the next for one of the next word's character
+// steps, at most half the gap: 'world', said a third of a second before
+// 'hello', types its five letters in the first half and rests for the
+// second, so 'hello''s 'h' starts its own rhythm rather than ending the
+// burst; and 'hello', the last word, fits and types at its own pace.
 static void testCharactersKeepTheirStepIntoTheNextWord(void) {
   double (^count)(double) = ^double(double t) {
     return t < 1.95 ? 1 : t < 2.2833 ? 2 : 3;
@@ -109,8 +110,8 @@ static void testCharactersKeepTheirStepIntoTheNextWord(void) {
     TextScene *scene = [TextScene sceneWithState:state frame:Frame.size];
     return fabs(CharacterMiddle(scene, character).y - CharacterMiddle(rest, character).y) < 1;
   };
-  // 'world' is characters 4 to 8; its 'd' is due 0.8 of the gap after 1.95.
-  assert(!started(8, 2.2) && started(8, 2.235) && started(7, 2.2));
+  // 'world' is characters 4 to 8; its 'd' is due half the gap after 1.95.
+  assert(!started(8, 2.1) && started(8, 2.13) && started(7, 2.1) && !started(9, 2.27));
   // 'hello' is characters 9 to 13, 0.3 seconds apart at its own pace.
   assert(started(9, 2.29) && !started(10, 2.5) && started(10, 2.6));
 }

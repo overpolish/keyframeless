@@ -60,6 +60,13 @@ static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters
   return counts;
 }
 
+// The step between word `word`'s characters across `spread`, at its own
+// pace; 0 for a word of one character, past the last word or with none spread.
+static double TextCharacterStep(const NSUInteger *_Nullable counts, NSUInteger words, NSUInteger word, double spread) {
+  NSUInteger characters = counts && word < words ? counts[word] : 0;
+  return characters > 1 ? spread / (double)(characters - 1) : 0;
+}
+
 @implementation TextScene
 
 + (instancetype)sceneWithState:(TextState *)state frame:(CGSize)frame {
@@ -115,10 +122,12 @@ static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters
     saids[i] = timing.duration <= 0 ? -1e6 : times ? [times startOfWord:i] : TextWordSaidAt(i, count, span);
   // A word plays at its own pace where it fits before the next word is said,
   // and faster where it does not, never slower; the last, with none after
-  // it, always fits. A word whose characters are spread across it finishes a
-  // step of that spread before the next word, a rest that shortens with the
-  // gap, so its last character never lands with the next word's first. Every
-  // part of a word keeps the same pace, so they stay together.
+  // it, always fits. Where characters are spread across words, a word rests
+  // before the next for one of the next word's character steps, at most half
+  // the gap, so the next word's first character keeps that word's rhythm
+  // rather than the burst before it; with no step to borrow, it rests for one
+  // of its own. Every part of a word keeps the same pace, so they stay
+  // together; the paces run from the last word back, each resting by the next.
   if (motion.hasCharacterMotion && timing.duration > 0) _characters = layout.characters;
   TextCharacterTracks *spreading = reveal ? (motion.words.isEmpty ? motion.in.character : motion.words.character) : nil;
   double spread = spreading.isEmpty ? 0 : spreading.spread;
@@ -126,11 +135,18 @@ static NSMutableData *TextCharactersPerWord(NSArray<TextCharacter *> *characters
   const NSUInteger *characterCounts = perWord.bytes;
   _paces = [NSMutableData dataWithLength:MAX(count, (NSUInteger)1) * sizeof(double)];
   double *paces = _paces.mutableBytes, length = TextWordPlayLength(look, reveal);
-  for (NSUInteger i = 0; i < count; ++i) {
+  for (NSUInteger i = count; i-- > 0;) {
     double gap = i + 1 < count ? saids[i + 1] - saids[i] : INFINITY;
-    NSUInteger characters = characterCounts ? characterCounts[i] : 0;
-    double rest = characters > 1 ? spread / (double)(characters - 1) : 0, longest = length + rest;
-    paces[i] = isfinite(gap) && longest > 0 ? MAX(1, longest / MAX(gap, 1e-6)) : 1;
+    paces[i] = 1;
+    if (!isfinite(gap) || length <= 0) continue;
+    gap = MAX(gap, 1e-6);
+    double own = TextCharacterStep(characterCounts, count, i, spread), next = TextCharacterStep(characterCounts, count, i + 1, spread);
+    if (next > 0) {
+      double rest = MIN(next / paces[i + 1], gap / 2);
+      paces[i] = MAX(1, length / (gap - rest));
+    } else {
+      paces[i] = MAX(1, (length + own) / gap);
+    }
   }
   CGAffineTransform *transforms = _transforms.mutableBytes;
   CGFloat *alphas = _alphas.mutableBytes, *inputAlphas = _inputAlphas.mutableBytes;
