@@ -64,8 +64,8 @@ static TextTemplate *TextDefaultTemplate(void) {
 }
 
 // Everything but the Template row, Text, the Font row, the Style row, the
-// Animate row, Word by Word and Said Word is hidden: a template or the Creator sets it
-// (TextParameters.h).
+// Animate row and Said Word is hidden: a template, the Creator or one of
+// those rows sets it (TextParameters.h).
 - (BOOL)addParametersWithError:(NSError **)error {
   id<FxParameterCreationAPI_v5> creation = [_apiManager apiForProtocol:@protocol(FxParameterCreationAPI_v5)];
   if (!creation) {
@@ -90,7 +90,7 @@ static TextTemplate *TextDefaultTemplate(void) {
          [creation addToggleButtonWithName:@"Word by Word"
                                parameterID:TextParameterWordByWord
                               defaultValue:initial.look.words.reveal
-                            parameterFlags:kFxParameterFlag_DEFAULT] &&
+                            parameterFlags:hidden] &&
          // A whole number in a custom parameter, so the host keyframes it
          // natively on the Said Word row's line and FCPXML can set it
          // (docs/host/parameters.md); at 0 with no keyframes the words are

@@ -8,8 +8,8 @@
 // they are added, not by ID.
 //
 // The inspector shows the Template row, the Text row, the Font row, the
-// Style row, the Animate row, Word by Word and the Said Word row; everything else is hidden and set by a template, the
-// Creator or the Text row. Text itself is a hidden string holding the text
+// Style row, the Animate row and the Said Word row; everything else is hidden and set by a template, the
+// Creator or one of those rows. Text itself is a hidden string holding the text
 // with its accent markup (TextMarkup.h), which the Text row edits.
 // Numbers stay parameters rather than joining the look, so they keyframe
 // through the on-screen control and survive FCPXML export, which drops
@@ -29,11 +29,11 @@
 //   (Core/TextState.m). It is a custom parameter (TextSaidWordValue.h), so the
 //   host keyframes it natively beside its own view, the Said Word row.
 // - Animate In and Animate Out are whether the look's motion plays as the
-//   clip starts and ends, edited through the Animate row.
+//   clip starts and ends, edited through the Animate row's In and Out.
 // - Word by Word makes each word come on as it is said, playing the look's
 //   entrance word by word; off, the text comes on whole. A template sets it,
-//   and it takes the place of the look's own choice (TextLook's
-//   lookRevealingWords:).
+//   and the Animate row's Word switch, and it takes the place of the look's
+//   own choice (TextLook's lookRevealingWords:).
 //
 // Retired IDs stay unused so an old project's value is never read as
 // something else: 3 was a font menu, which crashes FCPXML import and export

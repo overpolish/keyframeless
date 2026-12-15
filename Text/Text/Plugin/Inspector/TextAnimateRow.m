@@ -8,7 +8,9 @@
 #import "TextParameters.h"
 
 // Indexed like the row's switches.
-static const UInt32 TextAnimateParameters[] = {TextParameterAnimateIn, TextParameterAnimateOut};
+static const UInt32 TextAnimateParameters[] = {TextParameterAnimateIn, TextParameterAnimateOut, TextParameterWordByWord};
+static NSString *const TextAnimateNames[] = {@"Animate In", @"Animate Out", @"Word by Word"};
+static const NSUInteger TextAnimateCount = sizeof(TextAnimateParameters) / sizeof(*TextAnimateParameters);
 
 @implementation TextAnimateRow {
   __weak id<PROAPIAccessing> _apiManager;
@@ -16,7 +18,7 @@ static const UInt32 TextAnimateParameters[] = {TextParameterAnimateIn, TextParam
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
-  if (!(self = [super initWithLabel:@"Animate" titles:@[ @"In", @"Out" ]])) return nil;
+  if (!(self = [super initWithLabel:@"Animate" titles:@[ @"In", @"Out", @"Word" ]])) return nil;
   _apiManager = apiManager;
   _clock = clock;
   __weak TextAnimateRow *weakSelf = self;
@@ -28,9 +30,9 @@ static const UInt32 TextAnimateParameters[] = {TextParameterAnimateIn, TextParam
 
 - (void)write:(BOOL)on toSwitch:(NSUInteger)index {
   id<PROAPIAccessing> manager = _apiManager;
-  if (!manager || index > 1) return;
+  if (!manager || index >= TextAnimateCount) return;
   UInt32 parameter = TextAnimateParameters[index];
-  KFHostEdit(manager, self, index ? @"Animate Out" : @"Animate In", ^BOOL(CMTime time) {
+  KFHostEdit(manager, self, TextAnimateNames[index], ^BOOL(CMTime time) {
     id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
     return [set setBoolValue:on toParameter:parameter atTime:time];
   });
@@ -50,7 +52,7 @@ static const UInt32 TextAnimateParameters[] = {TextParameterAnimateIn, TextParam
 
 - (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-  for (NSUInteger i = 0; i < 2; ++i) {
+  for (NSUInteger i = 0; i < TextAnimateCount; ++i) {
     BOOL on = NO;
     if ([get getBoolValue:&on fromParameter:TextAnimateParameters[i] atTime:action.currentTime] && on != [self isOnAtIndex:i])
       [self setOn:on atIndex:i];
