@@ -54,6 +54,10 @@
                   "atMs": 150,
                   "value": 0,
                   "easing": "ease-in"
+                },
+                {
+                  "atMs": 220,
+                  "value": 0
                 }
               ]
             }

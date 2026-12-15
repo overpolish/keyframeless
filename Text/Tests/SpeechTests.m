@@ -3,6 +3,7 @@
 // said or going off as later ones are, and the marks on the said word (its
 // colour, pill, underline and glow) where the render paints them.
 #import "SceneSupport.h"
+#import "TextTemplate.h"
 #import "TextMotionBlur.h"
 #import "TextLookJSON.h"
 
@@ -343,6 +344,28 @@ static void testUnderlinesDrawOn(void) {
   assert(Near(CGRectGetMaxX(rest), CGRectGetMaxX(last), 1.5) && Near(CGRectGetWidth(rest), CGRectGetWidth(last) / 2, 3));
 }
 
+// Underline's line and Highlight's pill finish going off a few frames
+// before the text has faded, so they never vanish mid-move: near the end the
+// text still shows but nothing of either mark does.
+static void testMarksFinishBeforeTheFade(void) {
+  TextTemplateLibrary *library = [[TextTemplateLibrary alloc] initWithBundledDirectory:[NSURL fileURLWithPath:@(getenv("KF_TEMPLATES"))]
+                                                                         userDirectory:nil];
+  for (NSString *identifier in @[ @"underline", @"highlight" ]) {
+    TextTemplate *template = nil;
+    for (TextTemplate *each in library.templates)
+      if ([each.identifier isEqualToString:identifier]) template = each;
+    TextState *still = TextPreviewState(template, @"one two", 108);
+    TextScene *scene = [TextScene sceneWithState:TextPreviewAtTiming(still, (TextTiming){2.96, 3, Both, 0}) frame:Frame.size];
+    CGRect ink = InkRect(scene), words = CGRectUnion(scene.layout.words[0].bounds, scene.layout.words[1].bounds);
+    // The outline reaches a few pixels past the words; the line sits a fifth
+    // of an em below them and the pill an eighth of one past their end.
+    assert(!CGRectIsNull(ink) && CGRectGetMinY(ink) > CGRectGetMinY(words) - 10 && CGRectGetMaxX(ink) < CGRectGetMaxX(words) + 9);
+    TextScene *going = [TextScene sceneWithState:TextPreviewAtTiming(still, (TextTiming){2.75, 3, Both, 0}) frame:Frame.size];
+    CGRect marked = InkRect(going);
+    assert(CGRectGetMinY(marked) < CGRectGetMinY(words) - 10 || CGRectGetMaxX(marked) > CGRectGetMaxX(words) + 9);
+  }
+}
+
 // A said colour moves over with its Word by Word track: halfway the said word
 // and the word before share it, and once there the said word has it alone.
 static void testSaidColoursFadeAcross(void) {
@@ -471,6 +494,7 @@ int main(void) {
     testMarksMoveByTheirTrack();
     testUnderlinesDrawOn();
     testSaidColoursFadeAcross();
+    testMarksFinishBeforeTheFade();
     testWordsRoundTrip();
     testWordTimesSayTheMarkedWord();
     testTimedWordsDriveTheMarks();
