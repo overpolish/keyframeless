@@ -13,7 +13,7 @@
 
 // The host sizes an inspector view once, so the gallery's height is fixed:
 // two and a half rows of cards, the half row showing there is more to scroll.
-static const CGFloat TextRowVisibleRows = 2.5, TextRowBottomInset = 8;
+static const CGFloat TextRowVisibleRows = 3.5, TextRowBottomInset = 8;
 
 // A card's picture shows a sample set at this size, zoomed until it fills this
 // share of the card, so a short word and a stacked line both show whole.

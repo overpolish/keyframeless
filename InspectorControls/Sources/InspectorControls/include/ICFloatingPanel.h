@@ -9,6 +9,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// The panel's corner radius, which views reaching into its corners follow.
+static const CGFloat ICFloatingPanelCornerRadius = 12;
+
 // A rounded panel that opens beside an inspector row and stays where the user
 // drags it: a header with a title and a close button, and the host's body
 // below. It floats as a child window of the inspector's window, so it moves

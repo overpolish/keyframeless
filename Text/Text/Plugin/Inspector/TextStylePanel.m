@@ -146,6 +146,7 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   }
   if (groups.count > 1) {
     _tabBar = [[ICTabBar alloc] initWithFrame:NSZeroRect];
+    _tabBar.outerCornerRadius = ICFloatingPanelCornerRadius;
     NSMutableArray<NSString *> *symbols = [NSMutableArray array];
     for (TextExposedGroup *group in groups) [symbols addObject:group.symbol ?: ICTabBarFallbackSymbol];
     [_tabBar setTitles:_titles symbols:symbols];

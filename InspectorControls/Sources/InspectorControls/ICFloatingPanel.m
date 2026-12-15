@@ -9,7 +9,7 @@
 
 #import "InspectorTokens.h"
 
-static const CGFloat ICPanelCornerRadius = 12, ICPanelHeaderHeight = 36, ICPanelAnchorGap = 8;
+static const CGFloat ICPanelHeaderHeight = 36, ICPanelAnchorGap = 8;
 static const CGFloat ICPanelMinimumShownWidth = 80, ICPanelMinimumShownHeight = 40;
 
 static NSRect ICBestVisibleFrame(NSRect rect, NSArray<NSValue *> *visibleFrames) {
@@ -108,7 +108,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   self.movableByWindowBackground = NO;
   _content = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
   _content.wantsLayer = YES;
-  _content.layer.cornerRadius = ICPanelCornerRadius;
+  _content.layer.cornerRadius = ICFloatingPanelCornerRadius;
   _content.layer.masksToBounds = YES;
   ICPanelHeaderView *header = [[ICPanelHeaderView alloc] init];
   header.panel = self;
@@ -134,7 +134,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _content.layer.backgroundColor = [NSColor colorWithWhite:0.12 alpha:0.6].CGColor;
   if (@available(macOS 26.0, *)) {
     NSGlassEffectView *glass = [[NSGlassEffectView alloc] initWithFrame:_content.frame];
-    glass.cornerRadius = ICPanelCornerRadius;
+    glass.cornerRadius = ICFloatingPanelCornerRadius;
     glass.contentView = _content;
     self.contentView = glass;
     return;
@@ -144,7 +144,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
   effect.state = NSVisualEffectStateActive;
   effect.wantsLayer = YES;
-  effect.layer.cornerRadius = ICPanelCornerRadius;
+  effect.layer.cornerRadius = ICFloatingPanelCornerRadius;
   effect.layer.masksToBounds = YES;
   _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [effect addSubview:_content];

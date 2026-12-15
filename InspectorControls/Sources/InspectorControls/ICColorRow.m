@@ -5,6 +5,7 @@
 
 #import "ICColorRow.h"
 
+#import "ICValueTextField.h"
 #import "InspectorTokens.h"
 
 NSColor *ICColorFromHex(NSString *hex) {
@@ -46,8 +47,10 @@ NSString *ICHexFromColor(NSColor *color) {
     if (row.onChange) row.onChange(color);
   };
   [self addSubview:_swatch];
-  _hexField = [NSTextField textFieldWithString:@""];
-  _hexField.font = ICInspectorTokens.valueFont;
+  // A value field: no focus ring, the host's accent for caret and selection,
+  // and a click outside it or Escape ends the edit, as the sliders' fields do.
+  _hexField = [ICValueTextField valueField];
+  _hexField.scrubDisabled = YES;
   _hexField.delegate = self;
   [self addSubview:_hexField];
   self.color = NSColor.whiteColor;
@@ -55,9 +58,12 @@ NSString *ICHexFromColor(NSColor *color) {
   return self;
 }
 
+// The hex ends where the inspector's values do, on the line its sliders'
+// values sit on.
 - (void)layOutControls {
   _swatch.frame = NSMakeRect(self.controlX, 4, 28, 16);
-  _hexField.frame = NSMakeRect(self.controlX + 36, 2, MIN(100, MAX(0, self.controlWidth - 36)), 20);
+  CGFloat start = self.controlX + 36, end = ICInspectorValueEdge(NSWidth(self.bounds)) + ICInspectorFieldTextInset;
+  _hexField.frame = NSMakeRect(start, ICInspectorLabelY - ICInspectorValueDrop, MAX(0, end - start), ICInspectorTextHeight);
 }
 
 - (void)setColor:(NSColor *)color {

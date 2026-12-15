@@ -91,9 +91,11 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -fsanitize=address,undefined \
   -I "$root/InspectorControls/Sources/InspectorControls/include" \
   "$root/InspectorControls/Tests/FormRowsTests.m" "$test_tmp/ICFormRow.o" "$test_tmp/ICColorRow.o" "$test_tmp/ICColorWell.o" "$test_tmp/ICTabBar.o" "$test_tmp/ICPopUpRow.o" \
+  "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueTextField+Scrub.o" "$test_tmp/ICValueFieldEditor.o" \
+  "$test_tmp/ICValueFieldNavigation.o" "$test_tmp/ICContextMenu.o" \
   "$test_tmp/ICSwitchRow.o" "$test_tmp/ICListItemHeading.o" "$test_tmp/ICTitleBar.o" "$test_tmp/ICPopUpButton.o" \
   "$test_tmp/InspectorTokens.o" \
-  -framework AppKit -framework Foundation \
+  -framework AppKit -framework Foundation -framework QuartzCore \
   -o "$test_tmp/FormRowsTests"
 "$test_tmp/FormRowsTests"
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \

@@ -36,6 +36,11 @@ static void testColourRowsReadHex(void) {
 // colour it reports updates the row's hex and reaches the row's onChange.
 static void testColourWellsReportThroughTheRow(void) {
   ICColorRow *row = [[ICColorRow alloc] initWithLabel:@"Color"];
+  row.frame = NSMakeRect(0, 0, 320, ICInspectorRowHeight);
+  [row layoutSubtreeIfNeeded];
+  // The hex is a value field, its text ending where the inspector's values do.
+  assert([row.hexField isKindOfClass:ICValueTextField.class] && row.hexField.alignment == NSTextAlignmentRight);
+  assert(fabs(NSMaxX(row.hexField.frame) - ICInspectorFieldTextInset - ICInspectorValueEdge(320)) < 0.5);
   row.color = ICColorFromHex(@"#ff000080");
   assert([ICHexFromColor(row.well.color) isEqualToString:@"#ff000080"] && !row.opensColorPanel && !row.well.opensColorPanel);
   row.opensColorPanel = YES;

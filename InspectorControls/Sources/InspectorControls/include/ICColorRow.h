@@ -6,6 +6,7 @@
 #pragma once
 
 #import "ICColorWell.h"
+#import "ICValueTextField.h"
 #import "ICFormRow.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -18,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSColor *color;
 @property(nonatomic) BOOL opensColorPanel;
 @property(nonatomic, readonly) ICColorWell *well;
-@property(nonatomic, readonly) NSTextField *hexField;
+@property(nonatomic, readonly) ICValueTextField *hexField;
 @property(nonatomic, copy, nullable) void (^onChange)(NSColor *color);
 @end
 
