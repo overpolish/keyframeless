@@ -11,8 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // A bar of tabs along the bottom of a panel, as a phone's navigation bar: each
 // tab an SF Symbol over its title, sharing the bar's width, the selected one
-// in the host's accent (ICInspectorTokens.accentMatchingHost) and the rest in
-// the label colour, under a hairline. A symbol macOS does not know shows the
+// in white on a rounded fill of the host's accent
+// (ICInspectorTokens.accentMatchingHost) and the rest in the label colour. A symbol macOS does not know shows the
 // fallback symbol instead, so a mistyped name still leaves a tab to click.
 @interface ICTabBar : NSView
 // Each tab's title and symbol name; selecting the first by default.
@@ -24,7 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // The bar's height and the symbol a tab shows when its own is unknown.
-static const CGFloat ICTabBarHeight = 46;
+static const CGFloat ICTabBarHeight = 50;
 extern NSString *const ICTabBarFallbackSymbol;
 
 NS_ASSUME_NONNULL_END
