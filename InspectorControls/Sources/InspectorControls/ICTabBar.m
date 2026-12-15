@@ -19,16 +19,45 @@ static const NSTimeInterval ICTabBarSlide = 0.22;
 // different heights share a baseline.
 static const NSSize ICTabBarSymbolBox = {24, 20};
 
+// Where a symbol's ink lies in its image, bottom-up. A symbol image keeps room
+// for its baseline and weight that differs from symbol to symbol, so centring
+// images leaves their glyphs on different lines.
+static NSRect ICTabBarInk(NSImage *image) {
+  NSSize size = image.size;
+  NSInteger scale = 4, wide = (NSInteger)ceil(size.width * scale), high = (NSInteger)ceil(size.height * scale);
+  NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:wide pixelsHigh:high bitsPerSample:8
+                                                                samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+                                                                    bytesPerRow:wide * 4 bitsPerPixel:32];
+  if (!bitmap) return NSMakeRect(0, 0, size.width, size.height);
+  bitmap.size = size;
+  [NSGraphicsContext saveGraphicsState];
+  NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+  [image drawInRect:NSMakeRect(0, 0, size.width, size.height)];
+  [NSGraphicsContext restoreGraphicsState];
+  const unsigned char *pixels = bitmap.bitmapData;
+  NSInteger left = wide, right = -1, top = high, bottom = -1;
+  for (NSInteger y = 0; y < high; ++y)
+    for (NSInteger x = 0; x < wide; ++x)
+      if (pixels[y * wide * 4 + x * 4 + 3] > 76) {
+        left = MIN(left, x), right = MAX(right, x), top = MIN(top, y), bottom = MAX(bottom, y);
+      }
+  if (right < 0) return NSMakeRect(0, 0, size.width, size.height);
+  // Bitmap rows run top-down.
+  return NSMakeRect((CGFloat)left / scale, size.height - (CGFloat)(bottom + 1) / scale, (CGFloat)(right + 1 - left) / scale,
+                    (CGFloat)(bottom + 1 - top) / scale);
+}
+
 static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
   NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightRegular];
   NSImage *symbol = [[NSImage imageWithSystemSymbolName:name accessibilityDescription:title]
                         ?: [NSImage imageWithSystemSymbolName:ICTabBarFallbackSymbol accessibilityDescription:title]
       imageWithSymbolConfiguration:size];
+  NSRect ink = ICTabBarInk(symbol);
   NSImage *boxed = [NSImage imageWithSize:ICTabBarSymbolBox
                                   flipped:NO
                            drawingHandler:^BOOL(NSRect rect) {
                              NSSize fit = symbol.size;
-                             [symbol drawInRect:NSMakeRect(round(NSMidX(rect) - fit.width / 2), round(NSMidY(rect) - fit.height / 2), fit.width, fit.height)];
+                             [symbol drawInRect:NSMakeRect(NSMidX(rect) - NSMidX(ink), NSMidY(rect) - NSMidY(ink), fit.width, fit.height)];
                              return YES;
                            }];
   // A template, so the tab's tint colours it as it would the symbol.
