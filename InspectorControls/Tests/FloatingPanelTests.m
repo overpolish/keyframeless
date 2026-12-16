@@ -132,23 +132,23 @@ static void testDraggingMovesAndRemembers(void) {
     remembered = [NSValue valueWithPoint:topLeft];
   };
   [row togglePanel];
-  NSRect start = row.panel.frame;
+  NSRect start = row.panel.panelFrame;
   NSPoint grab = NSMakePoint(NSMinX(start) + 100, NSMaxY(start) - 10);
   [row.panel beginDragAtScreenPoint:grab];
   [row.panel dragToScreenPoint:NSMakePoint(grab.x - 60, grab.y + 15)];
   [row.panel dragToScreenPoint:NSMakePoint(grab.x - 50, grab.y - 20)];
   [row.panel endDrag];
-  assert(Near(NSMinX(row.panel.frame), NSMinX(start) - 50) && Near(NSMinY(row.panel.frame), NSMinY(start) - 20));
+  assert(Near(NSMinX(row.panel.panelFrame), NSMinX(start) - 50) && Near(NSMinY(row.panel.panelFrame), NSMinY(start) - 20));
   assert(remembered && Near(remembered.pointValue.x, NSMinX(start) - 50) && Near(remembered.pointValue.y, NSMaxY(start) - 20));
   [row.panel dragToScreenPoint:NSMakePoint(0, 0)];
-  assert(Near(NSMinX(row.panel.frame), NSMinX(start) - 50));
+  assert(Near(NSMinX(row.panel.panelFrame), NSMinX(start) - 50));
   // Reopened, it comes back where it was left, wherever this runs on screen.
   [row togglePanel];
   [row togglePanel];
   BOOL onScreen = NO;
   for (NSScreen *screen in NSScreen.screens)
-    if (NSIntersectsRect(screen.visibleFrame, row.panel.frame)) onScreen = YES;
-  if (onScreen) assert(Near(NSMinX(row.panel.frame), NSMinX(start) - 50));
+    if (NSIntersectsRect(screen.visibleFrame, row.panel.panelFrame)) onScreen = YES;
+  if (onScreen) assert(Near(NSMinX(row.panel.panelFrame), NSMinX(start) - 50));
   [row togglePanel];
   [window close];
 }
@@ -180,11 +180,28 @@ static void testPanelsSizeToTheirBody(void) {
   NSView *body = [[NSView alloc] initWithFrame:NSZeroRect];
   panel.bodyView = body;
   [panel setFrameOrigin:NSMakePoint(100, 300)];
-  CGFloat top = NSMaxY(panel.frame);
+  CGFloat top = NSMaxY(panel.panelFrame);
   [panel setBodyHeight:120];
-  assert(fabs(NSMaxY(panel.frame) - top) < 0.5 && fabs(NSHeight(body.frame) - 120) < 0.5 && NSWidth(panel.frame) == 300);
+  assert(fabs(NSMaxY(panel.panelFrame) - top) < 0.5 && fabs(NSHeight(body.frame) - 120) < 0.5 && NSWidth(panel.panelFrame) == 300);
   [panel setBodyHeight:260];
-  assert(fabs(NSMaxY(panel.frame) - top) < 0.5 && fabs(NSHeight(body.frame) - 260) < 0.5);
+  assert(fabs(NSMaxY(panel.panelFrame) - top) < 0.5 && fabs(NSHeight(body.frame) - 260) < 0.5);
+}
+
+// The panel draws its own shadow in room around it, with the window server's
+// off; a click in that room finds nothing, one in the panel finds its body.
+static void testPanelsDrawTheirOwnShadow(void) {
+  ICFloatingPanel *panel = [[ICFloatingPanel alloc] initWithSize:NSMakeSize(300, 200)];
+  NSView *body = [[NSView alloc] initWithFrame:NSZeroRect];
+  panel.bodyView = body;
+  [panel setFrameOrigin:NSMakePoint(100, 300)];
+  NSRect window = panel.frame, shown = panel.panelFrame;
+  assert(!panel.hasShadow && NSContainsRect(window, shown) && NSMinY(shown) - NSMinY(window) > NSMaxY(window) - NSMaxY(shown));
+  NSView *root = panel.contentView;
+  // The glass sizes what holds the panel's content as it lays out.
+  [root layoutSubtreeIfNeeded];
+  NSPoint margin = NSMakePoint(4, 4), inside = NSMakePoint(NSMidX(shown) - NSMinX(window), NSMinY(shown) - NSMinY(window) + 20);
+  assert(![root hitTest:[root convertPoint:margin toView:root.superview]]);
+  assert([root hitTest:[root convertPoint:inside toView:root.superview]] == body);
 }
 
 int main(void) {
@@ -196,7 +213,8 @@ int main(void) {
     testDraggingMovesAndRemembers();
     testRowsLayOutWhenSizedByConstraints();
     testPanelsSizeToTheirBody();
+    testPanelsDrawTheirOwnShadow();
   }
-  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, dragging and sizing to the body passed");
+  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, dragging, sizing to the body and its own shadow passed");
   return 0;
 }

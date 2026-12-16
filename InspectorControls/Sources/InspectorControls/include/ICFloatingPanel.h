@@ -20,8 +20,12 @@ NS_ASSUME_NONNULL_BEGIN
 // Adapted from the archived KeyframelessKit's KKFloatingPanel, which Mirage's
 // editors used in Final Cut Pro (docs/host/inspector.md).
 @interface ICFloatingPanel : NSPanel
-// `size` is the whole panel's, header included.
+// `size` is the whole panel's, header included. The window is larger, with
+// room around the panel for the shadow it draws itself.
 - (instancetype)initWithSize:(NSSize)size;
+// The panel's rect in screen space, without the shadow around it; what
+// placement, sizing, dragging and onMoved measure.
+@property(nonatomic, readonly) NSRect panelFrame;
 @property(nonatomic, copy) NSString *panelTitle;
 // The host's content, laid out under the header and filling the rest.
 @property(nonatomic, strong, nullable) NSView *bodyView;

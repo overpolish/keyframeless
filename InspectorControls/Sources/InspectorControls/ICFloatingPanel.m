@@ -7,50 +7,27 @@
 
 #import "ICFloatingPanel.h"
 
+#import "ICPanelShadowView.h"
+
+
 #import "InspectorTokens.h"
 
-static const CGFloat ICPanelCornerRadius = 12, ICPanelHeaderHeight = 36, ICPanelAnchorGap = 8;
-static const CGFloat ICPanelMinimumShownWidth = 80, ICPanelMinimumShownHeight = 40;
+static const CGFloat ICPanelCornerRadius = 12, ICPanelHeaderHeight = 36;
+// Room around the panel for the shadow it draws itself, deepest below, where
+// the shadow falls, enough for its blur and offset (ICPanelShadowView).
+static const NSEdgeInsets ICPanelShadowInsets = {14, 20, 26, 20};
 
-static NSRect ICBestVisibleFrame(NSRect rect, NSArray<NSValue *> *visibleFrames) {
-  NSRect best = visibleFrames.count ? visibleFrames.firstObject.rectValue : NSZeroRect;
-  CGFloat bestArea = -1;
-  for (NSValue *value in visibleFrames) {
-    NSRect shown = NSIntersectionRect(rect, value.rectValue);
-    CGFloat area = NSWidth(shown) * NSHeight(shown);
-    if (area > bestArea) {
-      best = value.rectValue;
-      bestArea = area;
-    }
-  }
-  return best;
+static NSRect ICPanelWindowFrame(NSRect panel) {
+  return NSMakeRect(NSMinX(panel) - ICPanelShadowInsets.left, NSMinY(panel) - ICPanelShadowInsets.bottom,
+                    NSWidth(panel) + ICPanelShadowInsets.left + ICPanelShadowInsets.right,
+                    NSHeight(panel) + ICPanelShadowInsets.top + ICPanelShadowInsets.bottom);
 }
 
-// Checked screen by screen rather than against their union, so a frame across
-// the gap between two displays does not pass on arithmetic no screen shows.
-static BOOL ICFrameIsReachable(NSRect frame, NSArray<NSValue *> *visibleFrames) {
-  for (NSValue *value in visibleFrames) {
-    NSRect shown = NSIntersectionRect(frame, value.rectValue);
-    if (NSWidth(shown) >= ICPanelMinimumShownWidth && NSHeight(shown) >= ICPanelMinimumShownHeight) return YES;
-  }
-  return NO;
+static NSRect ICPanelRectInWindow(NSRect window) {
+  return NSMakeRect(NSMinX(window) + ICPanelShadowInsets.left, NSMinY(window) + ICPanelShadowInsets.bottom,
+                    MAX(0, NSWidth(window) - ICPanelShadowInsets.left - ICPanelShadowInsets.right),
+                    MAX(0, NSHeight(window) - ICPanelShadowInsets.top - ICPanelShadowInsets.bottom));
 }
-
-NSRect ICFloatingPanelFrame(NSSize size, NSRect anchor, NSValue *rememberedTopLeft, NSArray<NSValue *> *visibleFrames) {
-  if (rememberedTopLeft) {
-    NSPoint topLeft = rememberedTopLeft.pointValue;
-    NSRect remembered = NSMakeRect(topLeft.x, topLeft.y - size.height, size.width, size.height);
-    if (ICFrameIsReachable(remembered, visibleFrames)) return remembered;
-  }
-  NSRect visible = ICBestVisibleFrame(anchor, visibleFrames);
-  NSRect frame = NSMakeRect(NSMinX(anchor) - ICPanelAnchorGap - size.width, NSMaxY(anchor) - size.height, size.width,
-                            size.height);
-  if (NSMinX(frame) < NSMinX(visible)) frame.origin.x = NSMaxX(anchor) + ICPanelAnchorGap;
-  frame.origin.x = MAX(MIN(NSMinX(frame), NSMaxX(visible) - size.width), NSMinX(visible));
-  frame.origin.y = MAX(MIN(NSMinY(frame), NSMaxY(visible) - size.height), NSMinY(visible));
-  return frame;
-}
-
 // The cursor in screen space from the event's own CGEvent. Converting
 // locationInWindow would mix a point measured against the panel's old frame
 // with the frame the drag is changing, scattering the panel.
@@ -82,8 +59,21 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 }
 @end
 
+// The window's whole area, the panel and the shadow around it. Clicks in the
+// shadow find no view.
+@interface ICPanelRootView : NSView
+@end
+
+@implementation ICPanelRootView
+- (NSView *)hitTest:(NSPoint)point {
+  NSPoint local = [self convertPoint:point fromView:self.superview];
+  return NSPointInRect(local, ICPanelRectInWindow(self.bounds)) ? [super hitTest:point] : nil;
+}
+@end
+
 @implementation ICFloatingPanel {
-  NSView *_content;
+  NSView *_content, *_backing;
+  ICPanelShadowView *_shadow;
   NSTextField *_titleLabel;
   NSPoint _grab;
   BOOL _dragging;
@@ -91,7 +81,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 }
 
 - (instancetype)initWithSize:(NSSize)size {
-  if (!(self = [super initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
+  if (!(self = [super initWithContentRect:ICPanelWindowFrame(NSMakeRect(0, 0, size.width, size.height))
                                 styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
                                   backing:NSBackingStoreBuffered
                                     defer:YES]))
@@ -101,7 +91,11 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   // hid on each deactivation would also lose its link to the inspector.
   self.hidesOnDeactivate = NO;
   self.releasedWhenClosed = NO;
-  self.hasShadow = YES;
+  // The window server's shadow for this panel squares off at its bottom
+  // corners in Final Cut Pro once the host is in front, whatever the panel
+  // draws there and however often the shadow is rebuilt
+  // (docs/host/inspector.md), so the panel draws its own.
+  self.hasShadow = NO;
   self.opaque = NO;
   self.backgroundColor = NSColor.clearColor;
   self.animationBehavior = NSWindowAnimationBehaviorNone;
@@ -123,6 +117,10 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _closeButton.contentTintColor = NSColor.secondaryLabelColor;
   [header addSubview:_closeButton];
   [_content addSubview:header];
+  self.contentView = [[ICPanelRootView alloc] initWithFrame:ICPanelWindowFrame(NSMakeRect(0, 0, size.width, size.height))];
+  self.contentView.clipsToBounds = NO;
+  _shadow = [[ICPanelShadowView alloc] initWithFrame:NSZeroRect];
+  [self.contentView addSubview:_shadow];
   [self installBacking];
   [self layOutContent];
   return self;
@@ -136,7 +134,8 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
     NSGlassEffectView *glass = [[NSGlassEffectView alloc] initWithFrame:_content.frame];
     glass.cornerRadius = ICPanelCornerRadius;
     glass.contentView = _content;
-    self.contentView = glass;
+    _backing = glass;
+    [self.contentView addSubview:glass];
     return;
   }
   NSVisualEffectView *effect = [[NSVisualEffectView alloc] initWithFrame:_content.frame];
@@ -148,41 +147,37 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   effect.layer.masksToBounds = YES;
   _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [effect addSubview:_content];
-  self.contentView = effect;
+  _backing = effect;
+  [self.contentView addSubview:effect];
+}
+
+- (NSRect)panelFrame {
+  return ICPanelRectInWindow(self.frame);
 }
 
 - (void)setBodyHeight:(CGFloat)height {
-  NSRect frame = self.frame;
+  NSRect panel = self.panelFrame;
   CGFloat total = ceil(height) + ICPanelHeaderHeight;
-  if (fabs(NSHeight(frame) - total) < 0.5) return;
-  frame.origin.y += NSHeight(frame) - total;
-  frame.size.height = total;
-  [self setFrame:frame display:self.visible];
+  if (fabs(NSHeight(panel) - total) < 0.5) return;
+  panel.origin.y += NSHeight(panel) - total;
+  panel.size.height = total;
+  [self setFrame:ICPanelWindowFrame(panel) display:self.visible];
   [self layOutContent];
 }
 
 - (void)layOutContent {
+  NSRect panel = ICPanelRectInWindow(self.contentView.bounds);
+  _shadow.frame = self.contentView.bounds;
+  [_shadow shadePanel:panel cornerRadius:ICPanelCornerRadius];
+  _backing.frame = panel;
   // Under glass the content is the glass's, which leaves its size to us.
-  if (_content.superview == self.contentView || _content.superview.superview == self.contentView)
-    _content.frame = self.contentView.bounds;
+  _content.frame = _backing.bounds;
   NSRect bounds = _content.bounds;
   CGFloat width = NSWidth(bounds), top = NSHeight(bounds);
   _headerView.frame = NSMakeRect(0, top - ICPanelHeaderHeight, width, ICPanelHeaderHeight);
   _closeButton.frame = NSMakeRect(width - 12 - 18, (ICPanelHeaderHeight - 18) / 2, 18, 18);
   _titleLabel.frame = NSMakeRect(14, (ICPanelHeaderHeight - 17) / 2, MAX(0, NSMinX(_closeButton.frame) - 22), 17);
   _bodyView.frame = NSMakeRect(0, 0, width, MAX(0, top - ICPanelHeaderHeight));
-  [self shadowFollowsContent];
-}
-
-// The shadow is made from what the window last drew. One made as the panel
-// resizes still has the old content's square sides where the new bottom
-// corners are, so it is made again once the window has drawn at its new size.
-- (void)shadowFollowsContent {
-  [self invalidateShadow];
-  __weak ICFloatingPanel *weakSelf = self;
-  dispatch_async(dispatch_get_main_queue(), ^{
-    [weakSelf invalidateShadow];
-  });
 }
 
 // Shown with orderFront, so opening leaves the host the keyboard; a click
@@ -213,7 +208,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 - (void)showBesideRect:(NSRect)anchor ofWindow:(NSWindow *)parent rememberedTopLeft:(NSValue *)rememberedTopLeft {
   NSMutableArray<NSValue *> *visible = [NSMutableArray array];
   for (NSScreen *screen in NSScreen.screens) [visible addObject:[NSValue valueWithRect:screen.visibleFrame]];
-  [self setFrame:ICFloatingPanelFrame(self.frame.size, anchor, rememberedTopLeft, visible) display:NO];
+  [self setFrame:ICPanelWindowFrame(ICFloatingPanelFrame(self.panelFrame.size, anchor, rememberedTopLeft, visible)) display:NO];
   // Final Cut Pro draws some inspector rules in an overlay above its inspector
   // window, which would show through a panel at the inspector's level.
   self.level = NSPopUpMenuWindowLevel - 1;
@@ -222,7 +217,6 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
     [parent addChildWindow:self ordered:NSWindowAbove];
   }
   [self orderFront:nil];
-  [self shadowFollowsContent];
   // Showing would put the caret in the first field, where Space and the
   // arrows belong to the field; the panel opens with none chosen.
   [self makeFirstResponder:nil];
@@ -276,7 +270,8 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 - (void)beginDragAtScreenPoint:(NSPoint)point {
   // A drag whose release never arrived ends at the next press.
   [self endDragQuietly];
-  _grab = NSMakePoint(point.x - NSMinX(self.frame), point.y - NSMinY(self.frame));
+  NSRect panel = self.panelFrame;
+  _grab = NSMakePoint(point.x - NSMinX(panel), point.y - NSMinY(panel));
   _dragging = YES;
   __weak ICFloatingPanel *weakSelf = self;
   NSEventMask mask = NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp;
@@ -294,13 +289,14 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 
 - (void)dragToScreenPoint:(NSPoint)point {
   if (!_dragging) return;
-  [self setFrameOrigin:NSMakePoint(point.x - _grab.x, point.y - _grab.y)];
+  [self setFrameOrigin:NSMakePoint(point.x - _grab.x - ICPanelShadowInsets.left, point.y - _grab.y - ICPanelShadowInsets.bottom)];
 }
 
 - (void)endDrag {
   if (!_dragging) return;
   [self endDragQuietly];
-  if (self.onMoved) self.onMoved(NSMakePoint(NSMinX(self.frame), NSMaxY(self.frame)));
+  NSRect panel = self.panelFrame;
+  if (self.onMoved) self.onMoved(NSMakePoint(NSMinX(panel), NSMaxY(panel)));
 }
 
 - (void)endDragQuietly {
