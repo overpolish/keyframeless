@@ -7,8 +7,10 @@
 
 #import "TextLookJSON.h"
 #import "TextParameters.h"
+#import "TextStyleSlots.h"
 #import "TextStylePanel.h"
 #import "TextTemplate.h"
+
 
 // Where the panel was left, its top-left corner in screen space, for every
 // clip and every launch.
@@ -39,9 +41,12 @@ static NSValue *TextRememberedPanelPlace(void) {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
   NSInteger _number;
-  // The Look parameter as last shown, to read the look again only when it
+  // The look as last shown, Style slots applied, to show it again only when it
   // changes.
   NSString *_lookJSON;
+  // Freeing slots whose keyframes were removed is under way, and whether the
+  // slots have followed the look since this row was made.
+  BOOL _releasing, _followed;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -63,6 +68,9 @@ static NSValue *TextRememberedPanelPlace(void) {
   _stylePanel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, TextStylePanelSize.width, TextStylePanelSize.height)];
   _stylePanel.onEdit = ^(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value) {
     [weakSelf write:value toParameter:parameter ofLayer:layerIndex];
+  };
+  _stylePanel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *parameter) {
+    [weakSelf keyframe:parameter ofLayer:layerIndex];
   };
   _stylePanel.onPreferredHeight = ^(CGFloat height) {
     [weakSelf.panel setBodyHeight:height];
@@ -109,14 +117,18 @@ static NSValue *TextRememberedPanelPlace(void) {
 }
 
 // The value is set in the look as it stands now, so edits made meanwhile
-// elsewhere, in the Creator or another panel, are kept.
+// elsewhere, in the Creator or another panel, are kept. A keyframed control is
+// set in its slot at the playhead instead, which the host keys there.
 - (void)write:(simd_float4)value toParameter:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
   id<PROAPIAccessing> manager = _apiManager;
   if (!manager) return;
-  NSString *title = layerIndex < _stylePanel.look.layers.count ? _stylePanel.look.layers[layerIndex].title : @"Style";
-  KFHostEdit(manager, self, [NSString stringWithFormat:@"%@ %@", title, parameter.label], ^BOOL(CMTime __unused time) {
+  KFHostEdit(manager, self, [self nameOf:parameter layer:layerIndex], ^BOOL(CMTime time) {
     id<FxParameterRetrievalAPI_v6> get = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
     id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+    NSString *key = TextStyleControlKey(layerIndex, parameter.name);
+    UInt32 slot = TextStyleSlotHolding(manager, time, key);
+    if (slot)
+      return [set setCustomParameterValue:[TextStyleSlotValue valueWithControl:key value:value] toParameter:slot atTime:time];
     NSString *json = nil;
     if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return NO;
     TextLook *look = [TextLook lookWithJSONString:json];
@@ -127,24 +139,92 @@ static NSValue *TextRememberedPanelPlace(void) {
   [_clock refreshNow];
 }
 
+// A control's name as its slot and undo step show it: its layer's title and
+// its own label.
+- (NSString *)nameOf:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
+  NSString *title = layerIndex < _stylePanel.look.layers.count ? _stylePanel.look.layers[layerIndex].title : @"Style";
+  return [NSString stringWithFormat:@"%@ %@", title, parameter.label];
+}
+
+// Keys the control at the playhead with the value it shows there, claiming a
+// slot for it if it has none.
+- (void)keyframe:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
+  id<PROAPIAccessing> manager = _apiManager;
+  TextLook *shown = _stylePanel.look;
+  if (!manager || layerIndex >= shown.layers.count) return;
+  simd_float4 value = [shown.layers[layerIndex] valueForParameter:parameter];
+  NSString *name = [self nameOf:parameter layer:layerIndex];
+  KFHostEdit(manager, self, [@"Keyframe " stringByAppendingString:name], ^BOOL(CMTime time) {
+    return TextStyleSlotKeyframe(manager, time, TextStyleControlKey(layerIndex, parameter.name), name, value) != 0;
+  });
+  [_clock refreshNow];
+}
+
 - (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   int number = 0;
-  if ([get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime] && number != _number) {
+  BOOL changed = [get getIntValue:&number fromParameter:TextParameterTemplate atTime:action.currentTime] && number != _number;
+  if (changed) {
     _number = number;
     [self showTemplateName];
     _stylePanel.selectedGroup = TextRememberedTab(number);
   }
+  // Slots follow the template, and are named again as a project opens.
+  if (changed || !_followed) {
+    _followed = YES;
+    [self later:^(id<PROAPIAccessing> manager, CMTime time) {
+      id<FxParameterRetrievalAPI_v6> reader = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+      NSString *look = nil;
+      if ([reader getStringParameterValue:&look fromParameter:TextParameterLook])
+        TextStyleSlotsFollowLook(manager, time, [TextLook lookWithJSONString:look]);
+    }];
+  }
+  [self releaseEmptySlots];
   // The look is read only while the panel shows it.
   if (!self.panel.showing) return;
   NSString *json = nil;
-  if (![get getStringParameterValue:&json fromParameter:TextParameterLook] || [json isEqualToString:_lookJSON]) return;
-  _lookJSON = json;
-  [_stylePanel showLook:[TextLook lookWithJSONString:json]];
+  if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return;
+  // Keyframed controls show their slots' values at the playhead.
+  TextLook *look = [TextLook lookWithJSONString:json];
+  TextStyleSlotsApplyHeld(_apiManager, action.currentTime, look);
+  _stylePanel.animatedControls = TextStyleSlotsAnimated(_apiManager, action.currentTime);
+  NSString *shown = look.JSONString;
+  if ([shown isEqualToString:_lookJSON]) return;
+  _lookJSON = shown;
+  [_stylePanel showLook:look];
 }
 
-- (NSView *)inspectorRefreshView {
-  return self;
+// Writes found during a refresh run in an action of their own just after it,
+// as a refresh may not write.
+- (void)later:(void (^)(id<PROAPIAccessing> manager, CMTime time))body {
+  __weak TextStyleRow *weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    TextStyleRow *row = weakSelf;
+    id<PROAPIAccessing> manager = row ? row->_apiManager : nil;
+    if (!manager) return;
+    KFInHostAction(manager, row, ^BOOL(CMTime time) {
+      body(manager, time);
+      return YES;
+    });
+  });
+}
+
+// A claimed slot whose keyframes the user removed is freed. The slots' rows
+// are zero points tall and may never refresh, so the Style row, always
+// present, looks for them.
+- (void)releaseEmptySlots {
+  if (_releasing) return;
+  NSMutableArray<NSNumber *> *empty = [NSMutableArray array];
+  for (NSNumber *slot in TextStyleSlotsClaimed(_apiManager))
+    if (TextStyleSlotLostKeyframes(_apiManager, slot.unsignedIntValue)) [empty addObject:slot];
+  if (!empty.count) return;
+  _releasing = YES;
+  __weak TextStyleRow *weakSelf = self;
+  [self later:^(id<PROAPIAccessing> manager, CMTime time) {
+    for (NSNumber *slot in empty) TextStyleSlotRelease(manager, time, slot.unsignedIntValue);
+    TextStyleRow *row = weakSelf;
+    if (row) row->_releasing = NO;
+  }];
 }
 
 @end

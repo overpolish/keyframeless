@@ -153,13 +153,44 @@ def export_parameters(plugin):
         return json.loads(out.read_text())
 
 
-def published(parameters):
+def hidden_published(manifest):
+    """The hidden parameters the plug-in shows later, by ID: the manifest's
+    "publishHidden", of IDs and "first-last" ranges."""
+    ids = set()
+    for entry in manifest.get("publishHidden", []):
+        if isinstance(entry, int):
+            ids.add(entry)
+        else:
+            first, last = (int(part) for part in str(entry).split("-"))
+            ids.update(range(first, last + 1))
+    return ids
+
+
+def runs(ids):
+    """IDs in order, with each run of three or more consecutive ones as first-last."""
+    parts, start = [], 0
+    while start < len(ids):
+        end = start
+        while end + 1 < len(ids) and ids[end + 1] == ids[end] + 1:
+            end += 1
+        if end - start >= 2:
+            parts.append(f"{ids[start]}-{ids[end]}")
+        else:
+            parts.extend(str(i) for i in ids[start : end + 1])
+        start = end + 1
+    return ", ".join(parts)
+
+
+def published(parameters, manifest):
     """Controls the host shows, in registration order: that is the FCP inspector order.
 
     Hidden parameters hold values a custom view edits or the plug-in keeps for
     itself; FCPXML still reaches them by ID without their being published.
+    Those the plug-in shows later are published too, since FCP shows only what
+    the template published when the effect was applied.
     """
-    return [p for p in parameters if not p["hidden"]]
+    later = hidden_published(manifest)
+    return [p for p in parameters if not p["hidden"] or p["id"] in later]
 
 
 def render(manifest, directory, parameters):
@@ -170,7 +201,7 @@ def render(manifest, directory, parameters):
         # empty because the view draws its own label.
         f'<target object="{PLUGIN_NODE_ID}" channel="{channel_prefix(manifest)}{p["id"]}" '
         f'name="{escape(p["name"])}"/>'
-        for p in published(parameters)
+        for p in published(parameters, manifest)
     )
     if not targets:
         raise Failure("the plug-in registers no visible controls to publish")
@@ -305,7 +336,7 @@ def build(paths, check):
         document = render(manifest, directory, parameters)
         target = directory / manifest["document"]
         problems = validate(manifest, directory, document, parameters)
-        order = ", ".join(str(p["id"]) for p in published(parameters))
+        order = runs([p["id"] for p in published(parameters, manifest)])
         if check:
             current = target.read_text(encoding="utf-8") if target.exists() else None
             if current != document:

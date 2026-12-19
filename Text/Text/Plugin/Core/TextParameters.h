@@ -62,6 +62,12 @@ enum {
   TextParameterStyleRow = 23,
   TextParameterAnimateRow = 24,
   TextParameterSaidWord = 26,
+  // The Style panel's keyframed controls (Core/TextStyleSlots.h): the claimed
+  // slots, a hidden string, and the first of the slots, custom parameters
+  // registered hidden and published, through TextParameterStyleSlotFirst +
+  // TextStyleSlotCount - 1.
+  TextParameterStyleSlots = 27,
+  TextParameterStyleSlotFirst = 31,
 };
 
 static NSString *const TextDefaultFontName = @"HelveticaNeue";

@@ -33,6 +33,9 @@ static void testPillsShowTheSaidWord(void) {
   At(host, row, 1);
   NSArray *titles = @[ @"Auto", @"Hello", @"big", @"world" ];
   assert([row.titles isEqualToArray:titles] && row.selectedIndex == 0);
+  // Video Animation lists keyframed parameters by name, and Said Word
+  // registers without one, so the row names it as it refreshes.
+  assert([host.names[@(TextParameterSaidWord)] isEqualToString:@"Said Word"]);
   host.values[@(TextParameterSaidWord)] = @2;
   At(host, row, 1);
   assert(row.selectedIndex == 2);

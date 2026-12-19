@@ -62,7 +62,7 @@ if [ "${KF_TEST_SUITES:-}" = Benchmark ]; then
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
-    "$plugin/Tests/Benchmark.m" "$sources/Core/TextState.m" "$sources/Core/TextSaidWordValue.m" $layout_sources $render_sources $look_sources $shader_support \
+    "$plugin/Tests/Benchmark.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" $layout_sources $render_sources $look_sources $shader_support \
     -o "$test_tmp/Benchmark"
   # shellcheck disable=SC2086
   KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" KF_SHADERS="$sources/Resources/Shaders" \
@@ -79,9 +79,9 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     $includes -I "$sources/Inspector" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia \
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
-    "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" \
+    "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" \
+    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextSlotRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
   # shellcheck disable=SC2086
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks ${KF_TEST_WRAP:-} "$test_tmp/ParameterExport" "$1"
@@ -95,7 +95,7 @@ for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTest
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
-    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Core/TextSaidWordValue.m" "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" "$sources/Creator/TextMotionCompletions.m" \
+    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" "$sources/Creator/TextMotionCompletions.m" \
     "$sources/Creator/TextStyleExchange.m" "$sources/Creator/TextAuthoringGuide.m" "$sources/Creator/TextShaderVocabulary.m" \
     "$editor/CECompletion.m" \
     $layout_sources $render_sources $look_sources $shader_support \
@@ -127,7 +127,7 @@ for suite in FontRowTests; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
     $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $text_rows $look_sources $shader_support $layout_sources \
+    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" $text_rows $look_sources $shader_support $layout_sources \
     "$host"/*.m $inspector_sources -o "$test_tmp/$suite"
   KF_FONTS="$sources/Resources/Fonts" KF_TEMPLATES="$sources/Resources/Templates" KF_SHADERS="$sources/Resources/Shaders" \
     "$test_tmp/$suite"
@@ -136,7 +136,7 @@ done
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Inspector/TextTextRow.m" \
+  "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextTextRow.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources \
   -o "$test_tmp/TextRowTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"
@@ -144,21 +144,28 @@ KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Inspector/TextAnimateRow.m" \
+  "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextAnimateRow.m" \
   "$host"/*.m $inspector_sources -o "$test_tmp/AnimateRowTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/SaidWordRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Inspector/TextSaidWordRow.m" \
+  "$plugin/Tests/SaidWordRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextSaidWordRow.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/SaidWordRowTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/StylePanelTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" \
-  "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" \
+  "$plugin/Tests/StylePanelTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Core/TextStyleSlots.m" \
+  "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StylePanelTests"
+# shellcheck disable=SC2086
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
+  $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
+  -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
+  "$plugin/Tests/StyleSlotTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Core/TextStyleSlots.m" \
+  $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StyleSlotTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/SaidWordRowTests"
 KF_SHADERS="$sources/Resources/Shaders" KF_TEMPLATES="$sources/Resources/Templates" "$test_tmp/StylePanelTests"
+KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/StyleSlotTests"
 "$test_tmp/AnimateRowTests"

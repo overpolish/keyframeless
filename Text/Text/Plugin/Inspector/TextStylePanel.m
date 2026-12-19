@@ -3,21 +3,25 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextStylePanel.h"
+#import "TextStylePanel_Private.h"
 
 #import "TextExposure.h"
+#import "TextStyleSlotValue.h"
 
 static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
 // The panel's side margin, where its header's title starts.
 static const CGFloat TextStylePanelInset = 14;
 
+// A control's keyframe button, and the column it sits in at the right.
+static const CGFloat TextStyleKeyframeSize = 16, TextStyleKeyframeColumn = 24;
+
 // An inspector row leaves room on the left for the host's link badges and on
-// the right for its keyframe controls, neither of which the panel has, so each
-// row is widened past both: its label starts at the panel's margin and its
-// values end at the same margin from the right.
+// the right for its keyframe controls, which the panel draws in a column of
+// its own, so each row is widened past both: its label starts at the panel's
+// margin and its values end at the keyframe column.
 static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
   CGFloat x = TextStylePanelInset - ICInspectorLabelInset;
-  return NSMakeRect(x, y, width - TextStylePanelInset - x - ICInspectorValueEdge(0), ICInspectorRowHeight);
+  return NSMakeRect(x, y, width - TextStylePanelInset - TextStyleKeyframeColumn - x - ICInspectorValueEdge(0), ICInspectorRowHeight);
 }
 
 // One layer's rows, drawn from the top.
@@ -30,32 +34,22 @@ static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
 }
 @end
 
-// One row and what it edits: a control, or one axis of a point's.
-@interface TextStyleBinding : NSObject
+// A control's keyframe button and the control it keys.
+@interface TextStyleDiamond : NSObject
 @property(nonatomic) NSUInteger layerIndex;
 @property(nonatomic) SSParameter *parameter;
-@property(nonatomic) NSInteger axis;
-@property(nonatomic) NSView *row;
+@property(nonatomic, copy) NSString *key;
+@property(nonatomic) NSButton *button;
 @end
 
-@implementation TextStyleBinding
+@implementation TextStyleDiamond
 @end
-
-static NSColor *TextStyleColour(simd_float4 value) {
-  return [NSColor colorWithSRGBRed:value.x green:value.y blue:value.z alpha:value.w];
-}
-
-static simd_float4 TextStyleValueOfColour(NSColor *color) {
-  NSColor *sRGB = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: NSColor.whiteColor;
-  return (simd_float4){(float)sRGB.redComponent, (float)sRGB.greenComponent, (float)sRGB.blueComponent, (float)sRGB.alphaComponent};
-}
 
 @implementation TextStylePanel {
   NSScrollView *_scroll;
   NSMutableArray<TextStyleGroupView *> *_groupViews;
   NSMutableArray<NSString *> *_titles;
-  NSMutableArray<NSView *> *_rows;
-  NSMutableArray<TextStyleBinding *> *_bindings;
+  NSMutableArray<TextStyleDiamond *> *_diamonds;
   // The controls shown, to rebuild only when they change.
   NSString *_shown;
 }
@@ -69,13 +63,18 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
   [self addSubview:_scroll];
   _groupViews = [NSMutableArray array];
   _titles = [NSMutableArray array];
-  _rows = [NSMutableArray array];
+  _rowViews = [NSMutableArray array];
   _bindings = [NSMutableArray array];
+  _diamonds = [NSMutableArray array];
   return self;
 }
 
 - (NSArray<NSView *> *)rows {
-  return [_rows copy];
+  return [_rowViews copy];
+}
+
+- (NSArray<NSButton *> *)keyframeButtons {
+  return [_diamonds valueForKey:@"button"];
 }
 
 // Each layer's offered controls by name, with the layer's title and symbol,
@@ -101,29 +100,13 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   for (TextStyleBinding *binding in _bindings) [self showValueOf:binding];
 }
 
-- (void)showValueOf:(TextStyleBinding *)binding {
-  if (binding.layerIndex >= _look.layers.count) return;
-  simd_float4 value = [_look.layers[binding.layerIndex] valueForParameter:binding.parameter];
-  if ([binding.row isKindOfClass:ICColorRow.class]) {
-    ICColorRow *row = (ICColorRow *)binding.row;
-    if (!simd_equal(TextStyleValueOfColour(row.color), value)) row.color = TextStyleColour(value);
-  } else if ([binding.row isKindOfClass:ICSwitchRow.class]) {
-    ((ICSwitchRow *)binding.row).on = value.x > 0.5f;
-  } else if ([binding.row isKindOfClass:ICSliderRow.class]) {
-    ICSliderRow *row = (ICSliderRow *)binding.row;
-    if (row.interacting) return;
-    double shown = binding.axis == 1 ? value.y : value.x;
-    row.sliderView.doubleValue = shown;
-    row.fields.firstObject.doubleValue = shown;
-  }
-}
-
 - (void)buildGroups:(NSArray<TextExposedGroup *> *)groups {
   for (NSView *view in _groupViews) [view removeFromSuperview];
   [_groupViews removeAllObjects];
   [_titles removeAllObjects];
-  [_rows removeAllObjects];
+  [_rowViews removeAllObjects];
   [_bindings removeAllObjects];
+  [_diamonds removeAllObjects];
   [_tabBar removeFromSuperview];
   _tabBar = nil;
   _placeholder = nil;
@@ -147,12 +130,14 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
       _placeholder = heading;
       y += TextStyleHeadingHeight;
     }
-    for (SSParameter *parameter in group.parameters)
+    for (SSParameter *parameter in group.parameters) {
+      [self addDiamondFor:parameter layer:group.layerIndex inView:view width:width y:y];
       for (NSView *row in [self rowsFor:parameter layer:group.layerIndex]) {
         row.frame = TextStyleRowFrame(width, y);
         [view addSubview:row];
         y += ICInspectorRowHeight;
       }
+    }
     view.frame = NSMakeRect(0, 0, width, y + TextStylePanelMargin);
   }
   if (groups.count > 1) {
@@ -170,8 +155,53 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
     };
     [self addSubview:_tabBar];
   }
+  [self showAnimated];
   [self showSelectedGroup];
   [self reportHeight];
+}
+
+// The control's keyframe button, at the right of its first row, in the column
+// the rows leave for it, as the inspector keeps keyframe buttons at the right.
+- (void)addDiamondFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex inView:(NSView *)view width:(CGFloat)width y:(CGFloat)y {
+  TextStyleDiamond *diamond = [[TextStyleDiamond alloc] init];
+  diamond.layerIndex = layerIndex;
+  diamond.parameter = parameter;
+  diamond.key = TextStyleControlKey(layerIndex, parameter.name);
+  NSButton *button = [NSButton buttonWithImage:[NSImage new] target:self action:@selector(keyframePressed:)];
+  button.bordered = NO;
+  button.tag = (NSInteger)_diamonds.count;
+  button.toolTip = @"Keyframe";
+  CGFloat size = TextStyleKeyframeSize;
+  button.frame = NSMakeRect(width - TextStylePanelInset - size, y + (ICInspectorRowHeight - size) / 2, size, size);
+  [view addSubview:button];
+  diamond.button = button;
+  [_diamonds addObject:diamond];
+}
+
+// A press reports the control; whether it is keyframed is the host's to say,
+// so the button goes back to showing animatedControls, which a press toggles.
+- (void)keyframePressed:(NSButton *)button {
+  NSUInteger index = (NSUInteger)button.tag;
+  if (index < _diamonds.count && self.onKeyframe) self.onKeyframe(_diamonds[index].layerIndex, _diamonds[index].parameter);
+  [self showAnimated];
+}
+
+- (void)setAnimatedControls:(NSSet<NSString *> *)animatedControls {
+  if ([animatedControls isEqualToSet:_animatedControls ?: [NSSet set]]) return;
+  _animatedControls = [animatedControls copy];
+  [self showAnimated];
+}
+
+// A keyframed control's diamond is filled in the host's accent.
+- (void)showAnimated {
+  NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:11 weight:NSFontWeightRegular];
+  for (TextStyleDiamond *diamond in _diamonds) {
+    BOOL animated = [_animatedControls containsObject:diamond.key];
+    diamond.button.image = [[NSImage imageWithSystemSymbolName:animated ? @"diamond.fill" : @"diamond" accessibilityDescription:@"Keyframe"]
+        imageWithSymbolConfiguration:size];
+    diamond.button.contentTintColor = animated ? ICInspectorTokens.accentMatchingHost : ICInspectorTokens.labelColor;
+    diamond.button.state = animated ? NSControlStateValueOn : NSControlStateValueOff;
+  }
 }
 
 - (TextStyleGroupView *)groupViewWithWidth:(CGFloat)width {
@@ -214,83 +244,6 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   CGFloat bar = _tabBar ? ICTabBarHeight : 0;
   _tabBar.frame = NSMakeRect(0, 0, NSWidth(bounds), bar);
   _scroll.frame = NSMakeRect(0, bar, NSWidth(bounds), MAX(0, NSHeight(bounds) - bar));
-}
-
-- (void)edit:(NSUInteger)layerIndex parameter:(SSParameter *)parameter value:(simd_float4)value {
-  if (self.onEdit) self.onEdit(layerIndex, parameter, value);
-}
-
-- (TextStyleBinding *)bind:(NSView *)row parameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex axis:(NSInteger)axis {
-  TextStyleBinding *binding = [[TextStyleBinding alloc] init];
-  binding.layerIndex = layerIndex;
-  binding.parameter = parameter;
-  binding.axis = axis;
-  binding.row = row;
-  [_bindings addObject:binding];
-  [_rows addObject:row];
-  return binding;
-}
-
-- (NSArray<NSView *> *)rowsFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
-  __weak TextStylePanel *weakSelf = self;
-  switch (parameter.kind) {
-  case SSParameterColor: {
-    ICColorRow *row = [[ICColorRow alloc] initWithLabel:parameter.label];
-    row.opensColorPanel = YES;
-    row.onChange = ^(NSColor *color) {
-      [weakSelf edit:layerIndex parameter:parameter value:TextStyleValueOfColour(color)];
-    };
-    [self bind:row parameter:parameter layer:layerIndex axis:0];
-    return @[ row ];
-  }
-  case SSParameterBool: {
-    ICSwitchRow *row = [[ICSwitchRow alloc] initWithTitle:parameter.label];
-    row.onChange = ^(BOOL on) {
-      [weakSelf edit:layerIndex parameter:parameter value:(simd_float4){on ? 1 : 0, 0, 0, 0}];
-    };
-    [self bind:row parameter:parameter layer:layerIndex axis:0];
-    return @[ row ];
-  }
-  case SSParameterFloat:
-  case SSParameterInt:
-    return @[ [self slider:parameter.label parameter:parameter layer:layerIndex axis:0 minimum:parameter.minimum maximum:parameter.maximum] ];
-  case SSParameterPoint: {
-    // A point is in ems from the text box's centre, as in the Creator.
-    simd_float4 value = [_look.layers[layerIndex] valueForParameter:parameter];
-    float reach = MAX(fabsf(value.x), fabsf(value.y)) > 4 ? 12 : 4;
-    return @[
-      [self slider:[parameter.label stringByAppendingString:@" X"] parameter:parameter layer:layerIndex axis:0 minimum:-reach maximum:reach],
-      [self slider:[parameter.label stringByAppendingString:@" Y"] parameter:parameter layer:layerIndex axis:1 minimum:-reach maximum:reach]
-    ];
-  }
-  }
-  return @[];
-}
-
-- (ICSliderRow *)slider:(NSString *)label
-              parameter:(SSParameter *)parameter
-                  layer:(NSUInteger)layerIndex
-                   axis:(NSInteger)axis
-                minimum:(double)minimum
-                maximum:(double)maximum {
-  NSUInteger digits = parameter.kind == SSParameterInt ? 0 : 2;
-  ICSliderRow *row = [[ICSliderRow alloc] initWithLabel:label identifier:0 suffix:@"" fractionDigits:digits];
-  row.sliderView.minValue = minimum;
-  row.sliderView.maxValue = maximum;
-  // Value fields start disabled until a host refresh shows a value; the
-  // panel shows one as it builds.
-  row.enabled = YES;
-  __weak TextStylePanel *weakSelf = self;
-  row.onValueCommit = ^(ICValueTextField *field) {
-    TextStylePanel *panel = weakSelf;
-    if (!panel || layerIndex >= panel->_look.layers.count) return;
-    simd_float4 value = [panel->_look.layers[layerIndex] valueForParameter:parameter];
-    if (axis == 1) value.y = (float)field.doubleValue;
-    else value.x = (float)field.doubleValue;
-    [panel edit:layerIndex parameter:parameter value:value];
-  };
-  [self bind:row parameter:parameter layer:layerIndex axis:axis];
-  return row;
 }
 
 @end

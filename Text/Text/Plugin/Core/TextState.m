@@ -9,6 +9,7 @@
 #import "TextLookJSON.h"
 #import "TextParameters.h"
 #import "TextSaidWordValue.h"
+#import "TextStyleSlots.h"
 
 // Alignment and Anchor arrive as numbers, also from FCPXML, so anything
 // outside their three values is taken as the middle one.
@@ -91,6 +92,7 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   // A clip whose host cannot read Word by Word keeps the look's own choice.
   if ([get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:time])
     parsedLook = [parsedLook lookRevealingWords:wordByWord];
+  TextStyleSlotsApply(apiManager, time, parsedLook);
   return [[self alloc] initWithText:text ?: @""
                               style:style
                           placement:placement

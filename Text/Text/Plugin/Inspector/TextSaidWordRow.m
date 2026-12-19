@@ -13,6 +13,7 @@
 @implementation TextSaidWordRow {
   __weak id<PROAPIAccessing> _apiManager;
   __weak KFInspectorClock *_clock;
+  BOOL _named;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -53,7 +54,20 @@
   }
 }
 
+// The keyframed custom parameters register without names, so their rows
+// draw their own labels with the host's keyframe controls beside them, and
+// the template publishes them unnamed for the same reason. Video Animation
+// lists them by name, so they are named once there is a host action to do it
+// in.
+- (void)nameParameters {
+  if (_named) return;
+  _named = YES;
+  id<FxDynamicParameterAPI_v3> dynamic = [_apiManager apiForProtocol:@protocol(FxDynamicParameterAPI_v3)];
+  [dynamic setParameter:TextParameterSaidWord name:@"Said Word"];
+}
+
 - (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
+  [self nameParameters];
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   CMTime time = action.currentTime;
   NSString *text = nil, *look = nil;

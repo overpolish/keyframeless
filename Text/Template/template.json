@@ -10,5 +10,8 @@
     "infoPlist": "Text/Text/Plugin/Info.plist",
     "strings": "Text/Text/Plugin/en.lproj/InfoPlist.strings"
   },
-  "thumbnail": "thumbnail.png"
+  "thumbnail": "thumbnail.png",
+  "publishHidden": [
+    "31-158"
+  ]
 }

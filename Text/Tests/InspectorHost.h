@@ -17,12 +17,16 @@
 @property(nonatomic) NSInteger rangeChanges;
 // Flags set through the parameter setting API, by parameter ID.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *flags;
+// Names set through the dynamic parameter API, by parameter ID.
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSString *> *names;
 // The playhead, one second in unless set.
 @property(nonatomic) CMTime time;
-// Keyframes of Said Word, a custom parameter, as the host keeps them: each a
-// time in seconds and the word set there, in time order. Keyframed, it reads
-// as the last keyframe at or before the time, or the first, and a value set
-// at a time sets the keyframe there or adds one; with none it reads and
-// writes `values`, as a number.
-@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray<NSNumber *> *> *> *keyframes;
+// Keyframes of custom parameters as the host keeps them: each a time in
+// seconds and the value set there, in time order; Said Word's values are its
+// words, as numbers. Keyframed, a parameter reads as the last keyframe at or
+// before the time, or the first, and a value set at a time sets the keyframe
+// there or adds one; with none it reads and writes `values`. The keyframe API
+// lists them, adds one with the value held at its time, and counts its calls.
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray *> *> *keyframes;
+@property(nonatomic) NSInteger keyframeCalls;
 @end

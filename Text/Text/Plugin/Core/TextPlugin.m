@@ -21,6 +21,8 @@
 #import "TextAnimateRow.h"
 #import "TextSaidWordRow.h"
 #import "TextSaidWordValue.h"
+#import "TextSlotRow.h"
+#import "TextStyleSlots.h"
 #import "TextStyleRow.h"
 #import "TextTextRow.h"
 
@@ -63,6 +65,21 @@ static TextTemplate *TextDefaultTemplate(void) {
   return box ?: [TextTemplate templateWithManifest:@{@"id" : @"base", @"number" : @1, @"name" : @"Base"}];
 }
 
+// The Style slots, hidden until a control keyframed in the Style panel claims
+// one, and the list of those claimed (Core/TextStyleSlots.h). The template
+// publishes the slots although they are hidden, as FCP shows only what it
+// published when the title was applied.
+static BOOL TextAddStyleSlots(id<FxParameterCreationAPI_v5> creation) {
+  if (!KFAddHiddenString(creation, @"Style Slots", TextParameterStyleSlots, @"")) return NO;
+  for (UInt32 slot = TextParameterStyleSlotFirst; slot < TextParameterStyleSlotFirst + TextStyleSlotCount; ++slot)
+    if (![creation addCustomParameterWithName:@""
+                                  parameterID:slot
+                                 defaultValue:[TextStyleSlotValue emptyValue]
+                               parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH | kFxParameterFlag_HIDDEN])
+      return NO;
+  return YES;
+}
+
 // Everything but the Template row, Text, the Font row, the Style row, the
 // Animate row and Said Word is hidden: a template, the Creator or one of
 // those rows sets it (TextParameters.h).
@@ -78,7 +95,9 @@ static TextTemplate *TextDefaultTemplate(void) {
   // The Keyframeless mark heads the inspector.
   return KFAddCustomView(creation, TextParameterHeader) && KFAddCustomView(creation, TextParameterTemplateRow) &&
          KFAddCustomView(creation, TextParameterTextRow) && KFAddCustomView(creation, TextParameterFontRow) &&
-         KFAddCustomView(creation, TextParameterStyleRow) && KFAddCustomView(creation, TextParameterAnimateRow) &&
+         KFAddCustomView(creation, TextParameterStyleRow) &&
+         TextAddStyleSlots(creation) &&
+         KFAddCustomView(creation, TextParameterAnimateRow) &&
          [creation addToggleButtonWithName:@"Animate In"
                                parameterID:TextParameterAnimateIn
                               defaultValue:YES
@@ -164,8 +183,10 @@ static TextTemplate *TextDefaultTemplate(void) {
   }
   if (parameterID != TextParameterFontRow && parameterID != TextParameterTemplateRow &&
       parameterID != TextParameterTextRow && parameterID != TextParameterStyleRow &&
-      parameterID != TextParameterAnimateRow && parameterID != TextParameterSaidWord)
+      parameterID != TextParameterAnimateRow && parameterID != TextParameterSaidWord &&
+      (parameterID < TextParameterStyleSlotFirst || parameterID >= TextParameterStyleSlotFirst + TextStyleSlotCount))
     return nil;
+  if (parameterID >= TextParameterStyleSlotFirst) return [[TextSlotRow alloc] initWithFrame:NSZeroRect];
   if (!_inspectorClock) _inspectorClock = [[KFInspectorClock alloc] initWithManager:_apiManager];
   if (parameterID == TextParameterTemplateRow) {
     TextTemplateRow *row = [[TextTemplateRow alloc] initWithAPIManager:_apiManager clock:_inspectorClock];
