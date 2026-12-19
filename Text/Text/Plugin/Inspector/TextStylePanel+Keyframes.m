@@ -7,10 +7,6 @@
 
 #import "TextStyleSlotValue.h"
 
-// Within this of a keyframe the playhead is on it: under a frame at any rate
-// Final Cut Pro plays, more than the rounding in a time read back.
-static const double TextStyleKeyframeTolerance = 0.001;
-
 @implementation TextStyleKeyframes
 @end
 
@@ -38,8 +34,7 @@ static const double TextStyleKeyframeTolerance = 0.001;
   // Added after the rows, which reach past the panel's right edge to leave out
   // the inspector's gutters, so the controls take their own clicks.
   [view addSubview:entry.controls];
-  // As in the inspector, a control not yet keyframed shows its diamond while
-  // the pointer is over its rows.
+  // The diamond shows what a click does while the pointer is over the rows.
   [view addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSMakeRect(0, top, width, bottom - top)
                                                      options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways
                                                        owner:self
@@ -61,14 +56,16 @@ static const double TextStyleKeyframeTolerance = 0.001;
 }
 
 - (void)showKeyframeStates {
-  double now = self.playhead;
+  // A keyframe sits on the template's frames, stretched over the clip, so the
+  // playhead is on it within half a frame of the clip's.
+  double now = self.playhead, half = self.frameSeconds > 0 ? self.frameSeconds / 2 : 0.001;
   for (TextStyleKeyframes *entry in self.keyframes) {
     NSArray<NSNumber *> *times = self.keyframeTimes[entry.key];
     BOOL on = NO, before = NO, after = NO;
     for (NSNumber *time in times) {
-      on = on || fabs(time.doubleValue - now) < TextStyleKeyframeTolerance;
-      before = before || time.doubleValue < now - TextStyleKeyframeTolerance;
-      after = after || time.doubleValue > now + TextStyleKeyframeTolerance;
+      on = on || fabs(time.doubleValue - now) < half;
+      before = before || time.doubleValue < now - half;
+      after = after || time.doubleValue > now + half;
     }
     entry.controls.state = !times.count ? ICKeyframeStateNone : on ? ICKeyframeStateOn : ICKeyframeStateBetween;
     entry.controls.hasPrevious = before;

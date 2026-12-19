@@ -39,8 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onKeyframe)(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part);
 // Shows each keyframed control's keyframes, by its key (TextStyleControlKey),
 // as times in seconds, against the playhead at `playhead`: whether it is on
-// one, and which way there are more.
-- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead;
+// one, within half of a `frame`, and which way there are more.
+- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead frame:(double)frame;
 // The height the panel asks for, and a call when it changes.
 @property(nonatomic, readonly) CGFloat preferredHeight;
 @property(nonatomic, copy, nullable) void (^onPreferredHeight)(CGFloat height);

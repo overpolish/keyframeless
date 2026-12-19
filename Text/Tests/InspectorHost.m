@@ -155,6 +155,9 @@ static id InspectorStoredValue(id value) {
   }];
   return nil;
 }
+- (void)frameDuration:(CMTime *)frameDuration {
+  *frameDuration = CMTimeMake(1, 30);
+}
 - (NSError *)removeKeyframeAtIndex:(NSUInteger)index fromParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channel {
   self.keyframeCalls++;
   NSMutableArray<NSMutableArray *> *keys = [self keysOf:parameterID];

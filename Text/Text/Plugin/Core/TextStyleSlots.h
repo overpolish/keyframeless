@@ -47,13 +47,19 @@ UInt32 TextStyleSlotKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSStri
 // last listed them; empty before it has. Inside a host action.
 NSDictionary<NSString *, NSArray<NSNumber *> *> *TextStyleSlotsKeyframeTimes(id<PROAPIAccessing> apiManager, CMTime time);
 
+// The clip's frame in seconds. A slot's keyframes sit on the template's own
+// frames, stretched over the clip (parameters.md), so a keyframe is at the
+// playhead when within half of one.
+double TextStyleSlotsFrame(id<PROAPIAccessing> apiManager);
+
 // Deletes control `key`'s keyframe at `time`, found among the times the
 // renderer listed, as listing them here could stall the host. Returns whether
 // there was one. Inside a host action.
 BOOL TextStyleSlotDeleteKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSString *key);
 
-// Whether the renderer has found claimed `slot` without keyframes since it was
-// claimed: the user removed them all, so it can be freed.
+// Whether the renderer has found claimed `slot` without keyframes, in a count
+// begun more than a second after its claim, as the host adds a keyframe a
+// little after it is asked: the user removed them all, so it can be freed.
 BOOL TextStyleSlotLostKeyframes(id<PROAPIAccessing> apiManager, UInt32 slot);
 
 // Frees `slot`: empty, unnamed, hidden and off the claimed list. Inside a host

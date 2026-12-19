@@ -79,9 +79,9 @@ static void testTabBarsSelectAndReport(void) {
   assert(reports == 1 && bar.selectedIndex == 2);
 }
 
-// Keyframe controls show the diamond of a parameter not yet animated only
-// while revealed, and arrows only while animated with a keyframe that way; a
-// press on a part shown reports it, a press on a part not shown does nothing.
+// Keyframe controls always show the diamond, and arrows only while animated
+// with a keyframe that way; a press on a part shown reports it, a press on a
+// part not shown does nothing.
 static void testKeyframeControlsShowWhatTheyDo(void) {
   ICKeyframeControls *controls = [[ICKeyframeControls alloc] initWithFrame:NSMakeRect(0, 0, ICKeyframeControlsWidth, ICKeyframeControlsHeight)];
   __block NSMutableArray<NSNumber *> *pressed = [NSMutableArray array];
@@ -89,9 +89,8 @@ static void testKeyframeControlsShowWhatTheyDo(void) {
     [pressed addObject:@(part)];
   };
   controls.hasPrevious = controls.hasNext = YES;
-  assert(![controls showsPart:ICKeyframePartDiamond] && ![controls showsPart:ICKeyframePartPrevious]);
-  [controls pressPart:ICKeyframePartDiamond];
-  controls.revealed = YES;
+  assert([controls showsPart:ICKeyframePartDiamond] && ![controls showsPart:ICKeyframePartPrevious]);
+  [controls pressPart:ICKeyframePartPrevious];
   [controls pressPart:ICKeyframePartDiamond];
   assert([pressed isEqualToArray:@[ @(ICKeyframePartDiamond) ]] && ![controls showsPart:ICKeyframePartNext]);
   controls.state = ICKeyframeStateBetween;

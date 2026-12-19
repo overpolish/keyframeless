@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 
-#import "TextStyleRow.h"
+#import "TextStyleRow_Private.h"
 
 #import "TextExposure.h"
 #import "TextLookJSON.h"
@@ -39,15 +39,12 @@ static NSValue *TextRememberedPanelPlace(void) {
 }
 
 @implementation TextStyleRow {
-  __weak id<PROAPIAccessing> _apiManager;
-  __weak KFInspectorClock *_clock;
   NSInteger _number;
   // The look as last shown, Style slots applied, to show it again only when it
   // changes.
   NSString *_lookJSON;
-  // Freeing slots whose keyframes were removed is under way, and whether the
-  // slots have followed the look since this row was made.
-  BOOL _releasing, _followed;
+  // Whether the slots have followed the look since this row was made.
+  BOOL _followed;
 }
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager clock:(KFInspectorClock *)clock {
@@ -73,7 +70,7 @@ static NSValue *TextRememberedPanelPlace(void) {
   _stylePanel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part) {
     TextStyleRow *row = weakSelf;
     if (part == ICKeyframePartDiamond) [row keyframe:parameter ofLayer:layerIndex];
-    else [row step:part == ICKeyframePartNext toKeyframeOf:TextStyleControlKey(layerIndex, parameter.name) tries:0];
+    else [row step:part == ICKeyframePartNext toKeyframeOf:TextStyleControlKey(layerIndex, parameter.name)];
   };
   _stylePanel.onPreferredHeight = ^(CGFloat height) {
     [weakSelf.panel setBodyHeight:height];
@@ -142,75 +139,6 @@ static NSValue *TextRememberedPanelPlace(void) {
   [_clock refreshNow];
 }
 
-// A control's name as its slot and undo step show it: its layer's title and
-// its own label.
-- (NSString *)nameOf:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
-  NSString *title = layerIndex < _stylePanel.look.layers.count ? _stylePanel.look.layers[layerIndex].title : @"Style";
-  return [NSString stringWithFormat:@"%@ %@", title, parameter.label];
-}
-
-// On a keyframe the diamond deletes it; otherwise it keys the control at the
-// playhead with the value it shows there, claiming a slot if it has none.
-- (void)keyframe:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
-  id<PROAPIAccessing> manager = _apiManager;
-  TextLook *shown = _stylePanel.look;
-  if (!manager || layerIndex >= shown.layers.count) return;
-  simd_float4 value = [shown.layers[layerIndex] valueForParameter:parameter];
-  NSString *name = [self nameOf:parameter layer:layerIndex], *key = TextStyleControlKey(layerIndex, parameter.name);
-  BOOL on = [self controlsFor:key].state == ICKeyframeStateOn;
-  KFHostEdit(manager, self, [(on ? @"Delete Keyframe " : @"Keyframe ") stringByAppendingString:name], ^BOOL(CMTime time) {
-    return on ? TextStyleSlotDeleteKeyframe(manager, time, key) : TextStyleSlotKeyframe(manager, time, key, name, value) != 0;
-  });
-  [_clock refreshNow];
-}
-
-- (ICKeyframeControls *)controlsFor:(NSString *)key {
-  NSArray<ICKeyframeControls *> *all = _stylePanel.keyframeControls;
-  NSUInteger index = 0;
-  for (TextExposedGroup *group in TextExposedGroups(_stylePanel.look))
-    for (SSParameter *parameter in group.parameters) {
-      if ([TextStyleControlKey(group.layerIndex, parameter.name) isEqualToString:key]) return index < all.count ? all[index] : nil;
-      ++index;
-    }
-  return nil;
-}
-
-// The host moves the playhead only to the clip's previous or next keyframe,
-// of any parameter, so this steps that way until it reaches the control's
-// nearest keyframe there, each step after the host has moved.
-- (void)step:(BOOL)forward toKeyframeOf:(NSString *)key tries:(NSUInteger)tries {
-  id<PROAPIAccessing> manager = _apiManager;
-  __block BOOL arrived = YES;
-  if (!manager || tries >= 64) return;
-  KFInHostAction(manager, self, ^BOOL(CMTime time) {
-    double now = CMTimeGetSeconds(time);
-    for (NSNumber *at in TextStyleSlotsKeyframeTimes(manager, time)[key])
-      if (forward ? at.doubleValue > now + 0.001 : at.doubleValue < now - 0.001) arrived = NO;
-    return YES;
-  });
-  if (arrived) return;
-  KFPerformHostCommand(manager, self, forward ? kFxCommand_NextKeyframe : kFxCommand_PreviousKeyframe);
-  __weak TextStyleRow *weakSelf = self;
-  // Stops once the playhead passes the control's last keyframe that way.
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-    [weakSelf stepped:forward toKeyframeOf:key tries:tries + 1];
-  });
-}
-
-// After a step, done once the playhead is on one of the control's keyframes.
-- (void)stepped:(BOOL)forward toKeyframeOf:(NSString *)key tries:(NSUInteger)tries {
-  id<PROAPIAccessing> manager = _apiManager;
-  __block BOOL on = NO;
-  if (!manager) return;
-  KFInHostAction(manager, self, ^BOOL(CMTime time) {
-    for (NSNumber *at in TextStyleSlotsKeyframeTimes(manager, time)[key])
-      if (fabs(at.doubleValue - CMTimeGetSeconds(time)) < 0.001) on = YES;
-    return YES;
-  });
-  if (on) [_clock refreshNow];
-  else [self step:forward toKeyframeOf:key tries:tries];
-}
-
 - (void)refreshInspectorValuesInAction:(id<FxCustomParameterActionAPI_v4>)action {
   id<FxParameterRetrievalAPI_v6> get = [_apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
   int number = 0;
@@ -238,7 +166,9 @@ static NSValue *TextRememberedPanelPlace(void) {
   // Keyframed controls show their slots' values at the playhead.
   TextLook *look = [TextLook lookWithJSONString:json];
   TextStyleSlotsApplyHeld(_apiManager, action.currentTime, look);
-  [_stylePanel showKeyframeTimes:TextStyleSlotsKeyframeTimes(_apiManager, action.currentTime) at:CMTimeGetSeconds(action.currentTime)];
+  [_stylePanel showKeyframeTimes:TextStyleSlotsKeyframeTimes(_apiManager, action.currentTime)
+                              at:CMTimeGetSeconds(action.currentTime)
+                           frame:TextStyleSlotsFrame(_apiManager)];
   NSString *shown = look.JSONString;
   if ([shown isEqualToString:_lookJSON]) return;
   _lookJSON = shown;
@@ -258,24 +188,6 @@ static NSValue *TextRememberedPanelPlace(void) {
       return YES;
     });
   });
-}
-
-// A claimed slot whose keyframes the user removed is freed. The slots' rows
-// are zero points tall and may never refresh, so the Style row, always
-// present, looks for them.
-- (void)releaseEmptySlots {
-  if (_releasing) return;
-  NSMutableArray<NSNumber *> *empty = [NSMutableArray array];
-  for (NSNumber *slot in TextStyleSlotsClaimed(_apiManager))
-    if (TextStyleSlotLostKeyframes(_apiManager, slot.unsignedIntValue)) [empty addObject:slot];
-  if (!empty.count) return;
-  _releasing = YES;
-  __weak TextStyleRow *weakSelf = self;
-  [self later:^(id<PROAPIAccessing> manager, CMTime time) {
-    for (NSNumber *slot in empty) TextStyleSlotRelease(manager, time, slot.unsignedIntValue);
-    TextStyleRow *row = weakSelf;
-    if (row) row->_releasing = NO;
-  }];
 }
 
 @end

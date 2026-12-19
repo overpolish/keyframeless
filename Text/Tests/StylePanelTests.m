@@ -100,13 +100,13 @@ static void testKeyframeControlsReportTheirControl(void) {
     keyedLayer = [parameter.name isEqualToString:@"uColor"] ? layerIndex : NSNotFound;
     keyedPart = part;
   };
-  controls[0].revealed = YES;
   [controls[0] pressPart:ICKeyframePartDiamond];
   assert(keyedLayer == 1 && keyedPart == ICKeyframePartDiamond);
-  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @3 ]} at:3];
+  // Keyframes sit off the clip's frames; within half a frame is on one.
+  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @2.996 ]} at:3 frame:1.0 / 60];
   assert(controls[0].state == ICKeyframeStateNone && controls[1].state == ICKeyframeStateOn);
   assert(controls[1].hasPrevious && !controls[1].hasNext);
-  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @3 ]} at:2];
+  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @2.996 ]} at:2 frame:1.0 / 60];
   assert(controls[1].state == ICKeyframeStateBetween && controls[1].hasPrevious && controls[1].hasNext);
 }
 
@@ -121,7 +121,6 @@ static void testKeyframeButtonsClaimSlots(void) {
   host.flags[@(TextParameterStyleSlotFirst)] = @(kFxParameterFlag_HIDDEN);
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  row.stylePanel.keyframeControls[0].revealed = YES;
   [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
   assert([host.undoName isEqualToString:@"Keyframe Outline Color"] && host.undoDepthAtWrite == 1);
   assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31"] && host.keyframes[@(TextParameterStyleSlotFirst)].count == 1);

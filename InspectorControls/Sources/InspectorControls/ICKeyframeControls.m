@@ -114,7 +114,7 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
   case ICKeyframePartNext:
     return _state != ICKeyframeStateNone && _hasNext;
   case ICKeyframePartDiamond:
-    return _state != ICKeyframeStateNone || _revealed || _hovered == ICKeyframePartDiamond;
+    return YES;
   }
   return NO;
 }
@@ -182,10 +182,11 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
   [NSGraphicsContext restoreGraphicsState];
 }
 
-// At rest the diamond shows the state; under the pointer and pressed it shows
-// what a click does, a plus to add a keyframe or a minus to delete one.
+// At rest the diamond shows the state; with the pointer over the parameter's
+// row, and pressed, it shows what a click does, a plus to add a keyframe or a
+// minus to delete one.
 - (void)drawDiamondAt:(NSPoint)middle {
-  BOOL hovered = _hovered == ICKeyframePartDiamond, pressed = _pressed == ICKeyframePartDiamond;
+  BOOL hovered = _hovered == ICKeyframePartDiamond || _revealed, pressed = _pressed == ICKeyframePartDiamond;
   NSBezierPath *outline = ICDiamond(middle, ICDiamondHalf - ICOutline / 2);
   outline.lineWidth = ICOutline;
   NSBezierPath *filled = ICDiamond(middle, ICDiamondHalf);
@@ -208,11 +209,10 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
     [ICRest() setFill];
     [filled fill];
     ICMarkSign(middle, YES, ICMark());
-  } else if (hovered || _state == ICKeyframeStateNone) {
-    NSColor *colour = hovered ? ICLit() : ICRest();
-    [colour setStroke];
+  } else if (hovered) {
+    [ICLit() setStroke];
     [outline stroke];
-    ICMarkSign(middle, YES, colour);
+    ICMarkSign(middle, YES, ICLit());
   } else {
     [ICDark() setStroke];
     [outline stroke];

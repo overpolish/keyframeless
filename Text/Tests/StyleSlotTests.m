@@ -91,14 +91,21 @@ static void testFramesInterpolateBetweenKeyframes(void) {
   assert(Near(Value(held, Outline), Red));
 }
 
-// A slot is freed once the renderer finds it without keyframes after its
-// claim: off the list, unnamed, hidden and empty. A count taken before a
-// claim does not free the slot claimed after it.
+// A slot is freed once the renderer finds it without keyframes, in a count
+// begun more than a second after its claim, as the host adds a keyframe a
+// little after it is asked: off the list, unnamed, hidden and empty. A count
+// taken before a claim does not free the slot claimed after it.
 static void testEmptiedSlotsAreFreed(void) {
   InspectorHost *host = Host();
   TextLook *look = [TextLook lookWithJSONString:TextShadowLook];
   UInt32 slot = TextStyleSlotKeyframe(host, At(1), Outline, @"Outline Color", Red);
   assert(!TextStyleSlotLostKeyframes(host, slot));
+  NSMutableArray *added = host.keyframes[@(slot)];
+  host.keyframes[@(slot)] = [NSMutableArray array];
+  TextStyleSlotsApply(host, At(1), look);
+  assert(!TextStyleSlotLostKeyframes(host, slot));
+  host.keyframes[@(slot)] = added;
+  [NSThread sleepForTimeInterval:1.1];
   TextStyleSlotsApply(host, At(1), look);
   assert(!TextStyleSlotLostKeyframes(host, slot));
   [host.keyframes[@(slot)] removeAllObjects];
@@ -111,8 +118,8 @@ static void testEmptiedSlotsAreFreed(void) {
 }
 
 // The renderer's keyframe times are each control's, in order; the diamond
-// deletes the keyframe at the playhead found among them, and nothing between
-// keyframes; deleting the last leaves the slot to be freed.
+// deletes the keyframe at the playhead found among them, within half a frame,
+// and nothing between keyframes.
 static void testKeyframesAreDeletedAtThePlayhead(void) {
   InspectorHost *host = Host();
   TextStyleSlotKeyframe(host, At(1), Outline, @"Outline Color", Red);
@@ -121,9 +128,9 @@ static void testKeyframesAreDeletedAtThePlayhead(void) {
   TextStyleSlotsApply(host, At(2), [TextLook lookWithJSONString:TextShadowLook]);
   assert([TextStyleSlotsKeyframeTimes(host, At(1))[Outline] isEqualToArray:(@[ @1, @3 ])]);
   assert(!TextStyleSlotDeleteKeyframe(host, At(2), Outline) && host.keyframes[@(slot)].count == 2);
-  assert(TextStyleSlotDeleteKeyframe(host, At(3), Outline) && host.keyframes[@(slot)].count == 1);
+  assert(TextStyleSlotDeleteKeyframe(host, At(3.01), Outline) && host.keyframes[@(slot)].count == 1);
   assert([TextStyleSlotsKeyframeTimes(host, At(1))[Outline] isEqualToArray:@[ @1 ]] && !TextStyleSlotLostKeyframes(host, slot));
-  assert(TextStyleSlotDeleteKeyframe(host, At(1), Outline) && TextStyleSlotLostKeyframes(host, slot));
+  assert(TextStyleSlotDeleteKeyframe(host, At(1), Outline) && ![TextStyleSlotsKeyframeTimes(host, At(1))[Outline] count]);
 }
 
 // A template that does not offer a keyframed control hides its slot, keeping

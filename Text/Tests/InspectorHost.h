@@ -29,4 +29,5 @@
 // lists them, adds one with the value held at its time, and counts its calls.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray *> *> *keyframes;
 @property(nonatomic) NSInteger keyframeCalls;
+// The timing API's frame is a thirtieth of a second.
 @end

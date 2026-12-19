@@ -81,7 +81,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" "$sources/Inspector/TextSlotRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" \
+    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStyleRow+Keyframes.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" "$sources/Inspector/TextSlotRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
   # shellcheck disable=SC2086
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks ${KF_TEST_WRAP:-} "$test_tmp/ParameterExport" "$1"
@@ -157,7 +157,7 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fs
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
   "$plugin/Tests/StylePanelTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Core/TextStyleSlots.m" \
-  "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" \
+  "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStyleRow+Keyframes.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StylePanelTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \

@@ -146,10 +146,11 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   [self reportHeight];
 }
 
-- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead {
-  if ([times isEqualToDictionary:self.keyframeTimes ?: @{}] && playhead == self.playhead) return;
+- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead frame:(double)frame {
+  if ([times isEqualToDictionary:self.keyframeTimes ?: @{}] && playhead == self.playhead && frame == self.frameSeconds) return;
   self.keyframeTimes = times;
   self.playhead = playhead;
+  self.frameSeconds = frame;
   [self showKeyframeStates];
 }
 
