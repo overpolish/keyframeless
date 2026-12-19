@@ -155,6 +155,13 @@ static id InspectorStoredValue(id value) {
   }];
   return nil;
 }
+- (NSError *)removeKeyframeAtIndex:(NSUInteger)index fromParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channel {
+  self.keyframeCalls++;
+  NSMutableArray<NSMutableArray *> *keys = [self keysOf:parameterID];
+  if (index >= keys.count) return [NSError errorWithDomain:@"InspectorHost" code:1 userInfo:nil];
+  [keys removeObjectAtIndex:index];
+  return nil;
+}
 - (NSError *)setParameter:(UInt32)parameterID name:(NSString *)name {
   if (!self.names) self.names = [NSMutableDictionary dictionary];
   self.names[@(parameterID)] = name;

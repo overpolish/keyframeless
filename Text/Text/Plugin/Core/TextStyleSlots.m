@@ -36,12 +36,17 @@ static BOOL TextStyleSlotsList(id<PROAPIAccessing> apiManager, NSArray<NSNumber 
 
 // What the renderer last found of each claimed slot of an effect, and when it
 // was claimed, for the inspector, which cannot list keyframes itself.
-typedef struct {
-  CFAbsoluteTime claimed, counted;
-  NSUInteger count;
-} TextStyleSlotSeen;
+@interface TextStyleSlotSeen : NSObject
+@property(nonatomic) CFAbsoluteTime claimed, counted;
+// The keyframes' times in seconds, in order, as the renderer last listed them;
+// nil before it has.
+@property(nonatomic, copy, nullable) NSArray<NSNumber *> *times;
+@end
 
-static NSMutableDictionary<NSString *, NSData *> *TextStyleSlotsSeen(void) {
+@implementation TextStyleSlotSeen
+@end
+
+static NSMutableDictionary<NSString *, TextStyleSlotSeen *> *TextStyleSlotsSeen(void) {
   static NSMutableDictionary *seen;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
@@ -51,22 +56,28 @@ static NSMutableDictionary<NSString *, NSData *> *TextStyleSlotsSeen(void) {
 }
 
 static void TextStyleSlotNote(id<PROAPIAccessing> apiManager, UInt32 slot, void (^change)(TextStyleSlotSeen *seen)) {
-  NSMutableDictionary *all = TextStyleSlotsSeen();
+  NSMutableDictionary<NSString *, TextStyleSlotSeen *> *all = TextStyleSlotsSeen();
   NSString *key = [NSString stringWithFormat:@"%p:%u", (__bridge void *)apiManager, (unsigned)slot];
   @synchronized(all) {
-    TextStyleSlotSeen seen = {0, 0, 1};
-    [all[key] getBytes:&seen length:sizeof(seen)];
-    change(&seen);
-    all[key] = [NSData dataWithBytes:&seen length:sizeof(seen)];
+    if (!all[key]) all[key] = [[TextStyleSlotSeen alloc] init];
+    change(all[key]);
   }
 }
 
 BOOL TextStyleSlotLostKeyframes(id<PROAPIAccessing> apiManager, UInt32 slot) {
   __block BOOL lost = NO;
   TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
-    lost = seen->count == 0 && seen->counted > seen->claimed;
+    lost = seen.times && !seen.times.count && seen.counted > seen.claimed;
   });
   return lost;
+}
+
+static NSArray<NSNumber *> *TextStyleSlotTimes(id<PROAPIAccessing> apiManager, UInt32 slot) {
+  __block NSArray<NSNumber *> *times = nil;
+  TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
+    times = seen.times;
+  });
+  return times;
 }
 
 // Each offered control of `look` with its key.
@@ -117,11 +128,13 @@ void TextStyleSlotsApply(id<PROAPIAccessing> apiManager, CMTime time, TextLook *
     UInt32 slot = number.unsignedIntValue;
     NSUInteger count = 0;
     if ([keyframes keyframeCount:&count forParameter:slot andChannel:0]) continue;
-    TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
-      seen->count = count;
-      seen->counted = CFAbsoluteTimeGetCurrent();
-    });
-    if (!count) continue;
+    if (!count) {
+      TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
+        seen.times = @[];
+        seen.counted = CFAbsoluteTimeGetCurrent();
+      });
+      continue;
+    }
     double *times = calloc(count, sizeof(double));
     simd_float4 *keyed = calloc(count, sizeof(simd_float4));
     NSString *control = nil;
@@ -136,6 +149,12 @@ void TextStyleSlotsApply(id<PROAPIAccessing> apiManager, CMTime time, TextLook *
       times[found] = CMTimeGetSeconds(key.time);
       keyed[found++] = value.value;
     }
+    NSMutableArray<NSNumber *> *listed = [NSMutableArray arrayWithCapacity:found];
+    for (NSUInteger i = 0; i < found; ++i) [listed addObject:@(times[i])];
+    TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
+      seen.times = listed;
+      seen.counted = CFAbsoluteTimeGetCurrent();
+    });
     if (found) values[control] = TextStyleData(TextStyleSlotSample(times, keyed, found, CMTimeGetSeconds(time)));
     free(times);
     free(keyed);
@@ -151,16 +170,6 @@ void TextStyleSlotsApplyHeld(id<PROAPIAccessing> apiManager, CMTime time, TextLo
     if (value.control.length) values[value.control] = TextStyleData(value.value);
   }
   TextStyleSet(look, values);
-}
-
-NSSet<NSString *> *TextStyleSlotsAnimated(id<PROAPIAccessing> apiManager, CMTime time) {
-  id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
-  NSMutableSet<NSString *> *animated = [NSMutableSet set];
-  for (NSNumber *slot in TextStyleSlotsClaimed(apiManager)) {
-    NSString *control = TextStyleSlotRead(get, slot.unsignedIntValue, time).control;
-    if (control.length) [animated addObject:control];
-  }
-  return animated;
 }
 
 UInt32 TextStyleSlotHolding(id<PROAPIAccessing> apiManager, CMTime time, NSString *key) {
@@ -190,7 +199,7 @@ UInt32 TextStyleSlotKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSStri
     if (![claimed containsObject:@(candidate)]) slot = candidate;
   if (!slot || !TextStyleSlotsList(apiManager, [claimed arrayByAddingObject:@(slot)])) return 0;
   TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
-    seen->claimed = CFAbsoluteTimeGetCurrent();
+    seen.claimed = CFAbsoluteTimeGetCurrent();
   });
   id<FxDynamicParameterAPI_v3> dynamic = [apiManager apiForProtocol:@protocol(FxDynamicParameterAPI_v3)];
   id<FxKeyframeAPI_v3> keyframes = [apiManager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
@@ -203,6 +212,37 @@ UInt32 TextStyleSlotKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSStri
   FxInitKeyframe(keyframe, kFxKeyframe_CurrentVersion);
   keyframe.time = time;
   return [keyframes addKeyframe:&keyframe toParameter:slot andChannel:0] ? 0 : slot;
+}
+
+NSDictionary<NSString *, NSArray<NSNumber *> *> *TextStyleSlotsKeyframeTimes(id<PROAPIAccessing> apiManager, CMTime time) {
+  id<FxParameterRetrievalAPI_v6> get = [apiManager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
+  NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *all = [NSMutableDictionary dictionary];
+  for (NSNumber *slot in TextStyleSlotsClaimed(apiManager)) {
+    NSString *control = TextStyleSlotRead(get, slot.unsignedIntValue, time).control;
+    if (control.length) all[control] = TextStyleSlotTimes(apiManager, slot.unsignedIntValue) ?: @[];
+  }
+  return all;
+}
+
+// Within this of a keyframe the playhead is on it: under a frame at any rate
+// Final Cut Pro plays, more than the rounding in a time read back.
+static const double TextStyleKeyframeTolerance = 0.001;
+
+BOOL TextStyleSlotDeleteKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSString *key) {
+  UInt32 slot = TextStyleSlotHolding(apiManager, time, key);
+  NSArray<NSNumber *> *times = slot ? TextStyleSlotTimes(apiManager, slot) : nil;
+  NSUInteger index = [times indexOfObjectPassingTest:^BOOL(NSNumber *at, NSUInteger __unused i, BOOL *__unused stop) {
+    return fabs(at.doubleValue - CMTimeGetSeconds(time)) < TextStyleKeyframeTolerance;
+  }];
+  if (index == NSNotFound) return NO;
+  id<FxKeyframeAPI_v3> keyframes = [apiManager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
+  if ([keyframes removeKeyframeAtIndex:index fromParameter:slot andChannel:0]) return NO;
+  NSMutableArray<NSNumber *> *left = [times mutableCopy];
+  [left removeObjectAtIndex:index];
+  TextStyleSlotNote(apiManager, slot, ^(TextStyleSlotSeen *seen) {
+    seen.times = left;
+  });
+  return YES;
 }
 
 void TextStyleSlotRelease(id<PROAPIAccessing> apiManager, CMTime time, UInt32 slot) {

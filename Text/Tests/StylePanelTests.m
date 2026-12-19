@@ -44,7 +44,7 @@ static void testTabsShowOneLayerAtATime(void) {
   [first layoutSubtreeIfNeeded];
   NSRect label = [panel convertRect:first.titleLabel.frame fromView:first];
   NSRect hex = [panel convertRect:first.hexField.frame fromView:first];
-  assert(fabs(NSMinX(label) - 14) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14 - 24)) < 0.5);
+  assert(fabs(NSMinX(label) - 14) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14 - ICKeyframeControlsWidth - 6)) < 0.5);
   assert(fabs(NSMaxX([panel convertRect:first.well.frame fromView:first]) + 6 - NSMinX(hex)) < 0.5);
   ICTabBar *bar = panel.tabBar;
   assert(bar.tabs.count == 2 && [bar.tabs[0].title isEqualToString:@"Outline"] && [bar.tabs[1].title isEqualToString:@"Shadow"]);
@@ -82,30 +82,36 @@ static void testEditsRewriteTheLook(void) {
   assert(fabsf([written.layers[0] valueNamed:@"uColor" fallback:0].w - 0.4f) < 0.01f && [written.layers[1].exposed isEqualToArray:@[ @"uColor" ]]);
 }
 
-// Each control has one keyframe button, at the panel's right margin on its
-// first row; a press reports the control, and a keyframed control's button
-// shows it.
-static void testKeyframeButtonsReportTheirControl(void) {
+// Each control has keyframe controls at the panel's right margin on its first
+// row, over the rows, so a click there reaches them; a press reports the
+// control and the part; keyframe times show whether the playhead is on one and
+// which way there are more.
+static void testKeyframeControlsReportTheirControl(void) {
   TextStylePanel *panel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, 320, 400)];
   [panel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  NSArray<NSButton *> *buttons = panel.keyframeButtons;
-  assert(buttons.count == 2 && fabs(NSMaxX(buttons[0].frame) - (320 - 14)) < 0.5);
+  NSArray<ICKeyframeControls *> *controls = panel.keyframeControls;
+  assert(controls.count == 2 && fabs(NSMaxX(controls[0].frame) - (320 - 14)) < 0.5);
+  NSView *group = controls[0].superview;
+  NSPoint middle = NSMakePoint(NSMidX(controls[0].frame), NSMidY(controls[0].frame));
+  assert([group hitTest:[group convertPoint:middle toView:group.superview]] == controls[0]);
   __block NSUInteger keyedLayer = NSNotFound;
-  __block NSString *keyedName = nil;
-  panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *parameter) {
-    keyedLayer = layerIndex;
-    keyedName = parameter.name;
+  __block ICKeyframePart keyedPart = ICKeyframePartNext;
+  panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part) {
+    keyedLayer = [parameter.name isEqualToString:@"uColor"] ? layerIndex : NSNotFound;
+    keyedPart = part;
   };
-  [buttons[0] performClick:nil];
-  assert(keyedLayer == 1 && [keyedName isEqualToString:@"uColor"]);
-  assert(buttons[0].state == NSControlStateValueOff && buttons[1].state == NSControlStateValueOff);
-  panel.animatedControls = [NSSet setWithObject:@"0:uColor"];
-  assert(buttons[0].state == NSControlStateValueOff && buttons[1].state == NSControlStateValueOn);
+  controls[0].revealed = YES;
+  [controls[0] pressPart:ICKeyframePartDiamond];
+  assert(keyedLayer == 1 && keyedPart == ICKeyframePartDiamond);
+  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @3 ]} at:3];
+  assert(controls[0].state == ICKeyframeStateNone && controls[1].state == ICKeyframeStateOn);
+  assert(controls[1].hasPrevious && !controls[1].hasNext);
+  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @3 ]} at:2];
+  assert(controls[1].state == ICKeyframeStateBetween && controls[1].hasPrevious && controls[1].hasNext);
 }
 
-// The Style row's keyframe button claims a slot for the control at the
-// playhead, keyed with the value the panel shows, in one undo step named for
-// it.
+// The Style row's diamond claims a slot for the control at the playhead,
+// keyed with the value the panel shows, in one undo step named for it.
 static void testKeyframeButtonsClaimSlots(void) {
   InspectorHost *host = [InspectorHost new];
   host.values[@(TextParameterLook)] = TextShadowLook;
@@ -115,7 +121,8 @@ static void testKeyframeButtonsClaimSlots(void) {
   host.flags[@(TextParameterStyleSlotFirst)] = @(kFxParameterFlag_HIDDEN);
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  [row.stylePanel.keyframeButtons[0] performClick:nil];
+  row.stylePanel.keyframeControls[0].revealed = YES;
+  [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
   assert([host.undoName isEqualToString:@"Keyframe Outline Color"] && host.undoDepthAtWrite == 1);
   assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31"] && host.keyframes[@(TextParameterStyleSlotFirst)].count == 1);
   TextStyleSlotValue *keyed = host.keyframes[@(TextParameterStyleSlotFirst)][0][1];
@@ -127,10 +134,10 @@ int main(void) {
     [NSApplication sharedApplication];
     [TextShaderLibrary useDirectory:[NSURL fileURLWithPath:@(getenv("KF_SHADERS"))]];
     testTabsShowOneLayerAtATime();
-    testKeyframeButtonsReportTheirControl();
+    testKeyframeControlsReportTheirControl();
     testKeyframeButtonsClaimSlots();
     testEditsRewriteTheLook();
   }
-  puts("StylePanelTests: a tab for each layer offering controls, values in place, edits written to the look in one undo step, keyframe buttons claiming slots passed");
+  puts("StylePanelTests: a tab for each layer offering controls, values in place, edits written to the look in one undo step, keyframe controls claiming slots passed");
   return 0;
 }

@@ -35,9 +35,6 @@ void TextStyleSlotsApply(id<PROAPIAccessing> apiManager, CMTime time, TextLook *
 // holds them, which the inspector can read.
 void TextStyleSlotsApplyHeld(id<PROAPIAccessing> apiManager, CMTime time, TextLook *look);
 
-// The keys of the controls that have slots.
-NSSet<NSString *> *TextStyleSlotsAnimated(id<PROAPIAccessing> apiManager, CMTime time);
-
 // The slot holding control `key`, or 0.
 UInt32 TextStyleSlotHolding(id<PROAPIAccessing> apiManager, CMTime time, NSString *key);
 
@@ -45,6 +42,15 @@ UInt32 TextStyleSlotHolding(id<PROAPIAccessing> apiManager, CMTime time, NSStrin
 // one it claims, named `name`. Returns the slot, or 0 when none is free or the
 // host refuses. Inside a host action.
 UInt32 TextStyleSlotKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSString *key, NSString *name, simd_float4 value);
+
+// Each animated control's keyframe times in seconds, in order, as the renderer
+// last listed them; empty before it has. Inside a host action.
+NSDictionary<NSString *, NSArray<NSNumber *> *> *TextStyleSlotsKeyframeTimes(id<PROAPIAccessing> apiManager, CMTime time);
+
+// Deletes control `key`'s keyframe at `time`, found among the times the
+// renderer listed, as listing them here could stall the host. Returns whether
+// there was one. Inside a host action.
+BOOL TextStyleSlotDeleteKeyframe(id<PROAPIAccessing> apiManager, CMTime time, NSString *key);
 
 // Whether the renderer has found claimed `slot` without keyframes since it was
 // claimed: the user removed them all, so it can be freed.

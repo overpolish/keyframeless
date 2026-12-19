@@ -7,6 +7,7 @@
 
 #import "ICColorRow.h"
 #import "ICTabBar.h"
+#import "ICKeyframeControls.h"
 #import "ICListItemHeading.h"
 #import "ICPopUpRow.h"
 #import "ICSwitchRow.h"
@@ -78,6 +79,30 @@ static void testTabBarsSelectAndReport(void) {
   assert(reports == 1 && bar.selectedIndex == 2);
 }
 
+// Keyframe controls show the diamond of a parameter not yet animated only
+// while revealed, and arrows only while animated with a keyframe that way; a
+// press on a part shown reports it, a press on a part not shown does nothing.
+static void testKeyframeControlsShowWhatTheyDo(void) {
+  ICKeyframeControls *controls = [[ICKeyframeControls alloc] initWithFrame:NSMakeRect(0, 0, ICKeyframeControlsWidth, ICKeyframeControlsHeight)];
+  __block NSMutableArray<NSNumber *> *pressed = [NSMutableArray array];
+  controls.onPress = ^(ICKeyframePart part) {
+    [pressed addObject:@(part)];
+  };
+  controls.hasPrevious = controls.hasNext = YES;
+  assert(![controls showsPart:ICKeyframePartDiamond] && ![controls showsPart:ICKeyframePartPrevious]);
+  [controls pressPart:ICKeyframePartDiamond];
+  controls.revealed = YES;
+  [controls pressPart:ICKeyframePartDiamond];
+  assert([pressed isEqualToArray:@[ @(ICKeyframePartDiamond) ]] && ![controls showsPart:ICKeyframePartNext]);
+  controls.state = ICKeyframeStateBetween;
+  controls.revealed = NO;
+  controls.hasNext = NO;
+  assert([controls showsPart:ICKeyframePartDiamond] && [controls showsPart:ICKeyframePartPrevious] && ![controls showsPart:ICKeyframePartNext]);
+  [controls pressPart:ICKeyframePartNext];
+  [controls pressPart:ICKeyframePartPrevious];
+  assert([pressed isEqualToArray:(@[ @(ICKeyframePartDiamond), @(ICKeyframePartPrevious) ])]);
+}
+
 // A value the items lack shows as an extra item, and picking reports it.
 static void testPopUpRowsShowAnyValue(void) {
   ICPopUpRow *row = [[ICPopUpRow alloc] initWithLabel:@"In" items:@[ @"None", @"Fade" ]];
@@ -137,10 +162,11 @@ int main(void) {
     testColourRowsReadHex();
     testColourWellsReportThroughTheRow();
     testTabBarsSelectAndReport();
+    testKeyframeControlsShowWhatTheyDo();
     testPopUpRowsShowAnyValue();
     testSwitchesAndListHeadings();
     testTitleBarsLineUp();
   }
-  puts("FormRowsTests: hex colours, colour wells, tab bars, pop-ups with any value, switches, list headings and title bars passed");
+  puts("FormRowsTests: hex colours, colour wells, tab bars, keyframe controls, pop-ups with any value, switches, list headings and title bars passed");
   return 0;
 }

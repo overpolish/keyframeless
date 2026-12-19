@@ -6,14 +6,11 @@
 #import "TextStylePanel_Private.h"
 
 #import "TextExposure.h"
-#import "TextStyleSlotValue.h"
 
 static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
-// The panel's side margin, where its header's title starts.
-static const CGFloat TextStylePanelInset = 14;
 
-// A control's keyframe button, and the column it sits in at the right.
-static const CGFloat TextStyleKeyframeSize = 16, TextStyleKeyframeColumn = 24;
+// The column a control's keyframe controls sit in at the right.
+static const CGFloat TextStyleKeyframeColumn = ICKeyframeControlsWidth + 6;
 
 // An inspector row leaves room on the left for the host's link badges and on
 // the right for its keyframe controls, which the panel draws in a column of
@@ -34,22 +31,10 @@ static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
 }
 @end
 
-// A control's keyframe button and the control it keys.
-@interface TextStyleDiamond : NSObject
-@property(nonatomic) NSUInteger layerIndex;
-@property(nonatomic) SSParameter *parameter;
-@property(nonatomic, copy) NSString *key;
-@property(nonatomic) NSButton *button;
-@end
-
-@implementation TextStyleDiamond
-@end
-
 @implementation TextStylePanel {
   NSScrollView *_scroll;
   NSMutableArray<TextStyleGroupView *> *_groupViews;
   NSMutableArray<NSString *> *_titles;
-  NSMutableArray<TextStyleDiamond *> *_diamonds;
   // The controls shown, to rebuild only when they change.
   NSString *_shown;
 }
@@ -65,7 +50,7 @@ static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
   _titles = [NSMutableArray array];
   _rowViews = [NSMutableArray array];
   _bindings = [NSMutableArray array];
-  _diamonds = [NSMutableArray array];
+  _keyframes = [NSMutableArray array];
   return self;
 }
 
@@ -73,8 +58,8 @@ static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
   return [_rowViews copy];
 }
 
-- (NSArray<NSButton *> *)keyframeButtons {
-  return [_diamonds valueForKey:@"button"];
+- (NSArray<ICKeyframeControls *> *)keyframeControls {
+  return [_keyframes valueForKey:@"controls"];
 }
 
 // Each layer's offered controls by name, with the layer's title and symbol,
@@ -106,7 +91,7 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   [_titles removeAllObjects];
   [_rowViews removeAllObjects];
   [_bindings removeAllObjects];
-  [_diamonds removeAllObjects];
+  [_keyframes removeAllObjects];
   [_tabBar removeFromSuperview];
   _tabBar = nil;
   _placeholder = nil;
@@ -131,12 +116,13 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
       y += TextStyleHeadingHeight;
     }
     for (SSParameter *parameter in group.parameters) {
-      [self addDiamondFor:parameter layer:group.layerIndex inView:view width:width y:y];
+      CGFloat top = y;
       for (NSView *row in [self rowsFor:parameter layer:group.layerIndex]) {
         row.frame = TextStyleRowFrame(width, y);
         [view addSubview:row];
         y += ICInspectorRowHeight;
       }
+      [self addKeyframeControlsFor:parameter layer:group.layerIndex inView:view width:width top:top bottom:y];
     }
     view.frame = NSMakeRect(0, 0, width, y + TextStylePanelMargin);
   }
@@ -155,53 +141,16 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
     };
     [self addSubview:_tabBar];
   }
-  [self showAnimated];
+  [self showKeyframeStates];
   [self showSelectedGroup];
   [self reportHeight];
 }
 
-// The control's keyframe button, at the right of its first row, in the column
-// the rows leave for it, as the inspector keeps keyframe buttons at the right.
-- (void)addDiamondFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex inView:(NSView *)view width:(CGFloat)width y:(CGFloat)y {
-  TextStyleDiamond *diamond = [[TextStyleDiamond alloc] init];
-  diamond.layerIndex = layerIndex;
-  diamond.parameter = parameter;
-  diamond.key = TextStyleControlKey(layerIndex, parameter.name);
-  NSButton *button = [NSButton buttonWithImage:[NSImage new] target:self action:@selector(keyframePressed:)];
-  button.bordered = NO;
-  button.tag = (NSInteger)_diamonds.count;
-  button.toolTip = @"Keyframe";
-  CGFloat size = TextStyleKeyframeSize;
-  button.frame = NSMakeRect(width - TextStylePanelInset - size, y + (ICInspectorRowHeight - size) / 2, size, size);
-  [view addSubview:button];
-  diamond.button = button;
-  [_diamonds addObject:diamond];
-}
-
-// A press reports the control; whether it is keyframed is the host's to say,
-// so the button goes back to showing animatedControls, which a press toggles.
-- (void)keyframePressed:(NSButton *)button {
-  NSUInteger index = (NSUInteger)button.tag;
-  if (index < _diamonds.count && self.onKeyframe) self.onKeyframe(_diamonds[index].layerIndex, _diamonds[index].parameter);
-  [self showAnimated];
-}
-
-- (void)setAnimatedControls:(NSSet<NSString *> *)animatedControls {
-  if ([animatedControls isEqualToSet:_animatedControls ?: [NSSet set]]) return;
-  _animatedControls = [animatedControls copy];
-  [self showAnimated];
-}
-
-// A keyframed control's diamond is filled in the host's accent.
-- (void)showAnimated {
-  NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:11 weight:NSFontWeightRegular];
-  for (TextStyleDiamond *diamond in _diamonds) {
-    BOOL animated = [_animatedControls containsObject:diamond.key];
-    diamond.button.image = [[NSImage imageWithSystemSymbolName:animated ? @"diamond.fill" : @"diamond" accessibilityDescription:@"Keyframe"]
-        imageWithSymbolConfiguration:size];
-    diamond.button.contentTintColor = animated ? ICInspectorTokens.accentMatchingHost : ICInspectorTokens.labelColor;
-    diamond.button.state = animated ? NSControlStateValueOn : NSControlStateValueOff;
-  }
+- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead {
+  if ([times isEqualToDictionary:self.keyframeTimes ?: @{}] && playhead == self.playhead) return;
+  self.keyframeTimes = times;
+  self.playhead = playhead;
+  [self showKeyframeStates];
 }
 
 - (TextStyleGroupView *)groupViewWithWidth:(CGFloat)width {
