@@ -58,21 +58,14 @@ static NSString *const KFDurationKey = @"duration", *const KFAmountKey = @"amoun
 
 @end
 
-static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *const KFIdentifierKey = @"identifier",
-                      *const KFEasingKey = @"easing", *const KFMotionKey = @"addedMotion", *const KFTimingKey = @"timing";
+static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", *const KFMotionKey = @"addedMotion",
+                      *const KFTimingKey = @"timing";
 
 @implementation KFPose
 
-+ (instancetype)poseWithValues:(NSArray<NSNumber *> *)values
-                          role:(KFPoseRole)role
-                    identifier:(uint32_t)identifier
-                        easing:(MTEasing)easing
-                        motion:(MTAddedMotion)motion
-                        timing:(KFPoseTiming *)timing {
++ (instancetype)poseWithValues:(NSArray<NSNumber *> *)values easing:(MTEasing)easing motion:(MTAddedMotion)motion timing:(KFPoseTiming *)timing {
   KFPose *pose = [[self alloc] init];
   pose->_values = [values copy];
-  pose->_role = role;
-  pose->_identifier = identifier;
   pose->_easing = easing;
   pose->_addedMotion = motion;
   pose->_timing = timing;
@@ -80,19 +73,11 @@ static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *con
 }
 
 + (instancetype)emptyPose {
-  return [self poseWithValues:@[] role:KFPoseRoleKeypose identifier:0 easing:MTEasingSmooth motion:MTAddedMotionNone
-                       timing:[KFPoseTiming defaultTiming]];
+  return [self keyposeWithValues:@[]];
 }
 
-// Zero names no keypose, so a start can always tell its keypose apart.
 + (instancetype)keyposeWithValues:(NSArray<NSNumber *> *)values {
-  return [self poseWithValues:values role:KFPoseRoleKeypose identifier:arc4random_uniform(UINT32_MAX) + 1
-                       easing:MTEasingSmooth motion:MTAddedMotionNone timing:[KFPoseTiming defaultTiming]];
-}
-
-+ (instancetype)startOf:(KFPose *)keypose holding:(NSArray<NSNumber *> *)values {
-  return [self poseWithValues:values role:KFPoseRoleStart identifier:keypose.identifier easing:MTEasingSmooth
-                       motion:MTAddedMotionNone timing:[KFPoseTiming defaultTiming]];
+  return [self poseWithValues:values easing:MTEasingSmooth motion:MTAddedMotionNone timing:[KFPoseTiming defaultTiming]];
 }
 
 - (BOOL)isEmpty {
@@ -100,11 +85,11 @@ static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *con
 }
 
 - (KFPose *)poseByReplacingValues:(NSArray<NSNumber *> *)values {
-  return [KFPose poseWithValues:values role:_role identifier:_identifier easing:_easing motion:_addedMotion timing:_timing];
+  return [KFPose poseWithValues:values easing:_easing motion:_addedMotion timing:_timing];
 }
 
 - (KFPose *)poseByReplacingTiming:(KFPoseTiming *)timing {
-  return [KFPose poseWithValues:_values role:_role identifier:_identifier easing:_easing motion:_addedMotion timing:timing];
+  return [KFPose poseWithValues:_values easing:_easing motion:_addedMotion timing:timing];
 }
 
 + (BOOL)supportsSecureCoding {
@@ -113,8 +98,6 @@ static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *con
 
 - (void)encodeWithCoder:(NSCoder *)coder {
   [coder encodeObject:_values forKey:KFValuesKey];
-  [coder encodeInteger:_role forKey:KFRoleKey];
-  [coder encodeInt64:_identifier forKey:KFIdentifierKey];
   [coder encodeInteger:_easing forKey:KFEasingKey];
   [coder encodeInteger:_addedMotion forKey:KFMotionKey];
   [coder encodeObject:_timing forKey:KFTimingKey];
@@ -126,13 +109,10 @@ static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *con
   if (!(self = [super init])) return nil;
   NSArray *values = [coder decodeObjectOfClasses:[NSSet setWithObjects:NSArray.class, NSNumber.class, nil] forKey:KFValuesKey];
   KFPoseTiming *timing = [coder decodeObjectOfClass:KFPoseTiming.class forKey:KFTimingKey];
-  NSInteger role = [coder decodeIntegerForKey:KFRoleKey], easing = [coder decodeIntegerForKey:KFEasingKey];
-  NSInteger motion = [coder decodeIntegerForKey:KFMotionKey];
+  NSInteger easing = [coder decodeIntegerForKey:KFEasingKey], motion = [coder decodeIntegerForKey:KFMotionKey];
   BOOL numbers = [values isKindOfClass:NSArray.class];
   for (id value in numbers ? values : @[]) numbers = numbers && [value isKindOfClass:NSNumber.class];
   _values = numbers ? [values copy] : @[];
-  _role = role == KFPoseRoleStart ? KFPoseRoleStart : KFPoseRoleKeypose;
-  _identifier = (uint32_t)[coder decodeInt64ForKey:KFIdentifierKey];
   _easing = easing >= MTEasingSmooth && easing <= MTEasingBounce ? (MTEasing)easing : MTEasingSmooth;
   _addedMotion = motion >= MTAddedMotionNone && motion <= MTAddedMotionHandheld ? (MTAddedMotion)motion : MTAddedMotionNone;
   _timing = [timing isKindOfClass:KFPoseTiming.class] ? timing : [KFPoseTiming defaultTiming];
@@ -146,12 +126,12 @@ static NSString *const KFValuesKey = @"values", *const KFRoleKey = @"role", *con
 - (BOOL)isEqual:(id)other {
   if (![other isKindOfClass:KFPose.class]) return NO;
   KFPose *pose = other;
-  return [pose.values isEqualToArray:_values] && pose.role == _role && pose.identifier == _identifier &&
-         pose.easing == _easing && pose.addedMotion == _addedMotion && [pose.timing isEqual:_timing];
+  return [pose.values isEqualToArray:_values] && pose.easing == _easing && pose.addedMotion == _addedMotion &&
+         [pose.timing isEqual:_timing];
 }
 
 - (NSUInteger)hash {
-  return _identifier ^ (NSUInteger)_role;
+  return _values.hash ^ (NSUInteger)_easing;
 }
 
 // The lane samples its keyposes from their own times and values, so between

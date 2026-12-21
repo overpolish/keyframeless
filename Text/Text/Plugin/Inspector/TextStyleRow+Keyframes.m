@@ -105,18 +105,4 @@ typedef struct {
   }];
 }
 
-// Keyframes moved or deleted in Video Animation are followed once the mouse
-// is up. The host gives no call when it changes them, so the Style row, always
-// present, looks on each refresh.
-- (void)followTimeline {
-  if (self.following || !KFSlotsNeedReconcile(self.apiManager)) return;
-  self.following = YES;
-  __weak TextStyleRow *weakSelf = self;
-  [self later:^(id<PROAPIAccessing> manager, CMTime __unused time) {
-    KFSlotsReconcile(manager);
-    TextStyleRow *row = weakSelf;
-    row.following = NO;
-  }];
-}
-
 @end

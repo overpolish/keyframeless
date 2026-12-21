@@ -14,9 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface TextStyleRow ()
 @property(nonatomic, weak, readonly) id<PROAPIAccessing> apiManager;
 @property(nonatomic, weak, readonly) KFInspectorClock *clock;
-// Freeing slots whose keyframes were removed, or following edits made in
-// Video Animation, is under way.
-@property(nonatomic) BOOL releasing, following;
+// Freeing slots whose keyframes were removed is under way.
+@property(nonatomic) BOOL releasing;
 // Runs `body` in a host action of its own just after a refresh, which may not
 // write.
 - (void)later:(void (^)(id<PROAPIAccessing> manager, CMTime time))body;
@@ -32,8 +31,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)step:(BOOL)forward toKeyframeOf:(NSString *)key;
 // Frees the claimed slots the renderer found emptied.
 - (void)releaseEmptySlots;
-// Follows keyframes moved or deleted in Video Animation (KFSlotsReconcile).
-- (void)followTimeline;
 @end
 
 NS_ASSUME_NONNULL_END

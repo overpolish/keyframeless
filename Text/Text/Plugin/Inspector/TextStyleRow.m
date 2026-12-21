@@ -157,7 +157,6 @@ static NSValue *TextRememberedPanelPlace(void) {
     }];
   }
   [self releaseEmptySlots];
-  [self followTimeline];
   // The look is read only while the panel shows it.
   if (!self.panel.showing) return;
   NSString *json = nil;

@@ -11,11 +11,14 @@ NS_ASSUME_NONNULL_BEGIN
 // Keyframing a control claims a free slot, named for the control and shown,
 // so it has its own entry in the host's timeline, and a hidden string lists
 // the claimed slots with the control each animates, such as `31=1:uColor`.
-// Each keyframe holds a KFPose: a keypose the user set, or the start of the
-// transition into one, which the lane places and keeps in step so the
-// transition can be retimed in the host's timeline (docs/host/keyframes.md).
-// Listing keyframes from the inspector can stall the host, so the renderer
-// lists them (KFSlotsRecordKeyframes) and everything else reads that record.
+// Each keyframe is a keypose (KFPose) holding the transition into it, so the
+// host's timeline shows only what the user set, and moving or stretching
+// keyframes there keeps every transition's length. The lane writes keyframes
+// only when asked: the host undoes each keyframe write as a step of its own
+// (docs/host/keyframes.md), and a lane that answered changes with writes of
+// its own would fight undo. Listing keyframes from the inspector can stall
+// the host, so the renderer lists them (KFSlotsRecordKeyframes) and
+// everything else reads that record.
 
 // The plugin's pool: the hidden list parameter and `count` slots from
 // `firstSlot`. Registered once, at load.
@@ -75,26 +78,13 @@ NSDictionary<NSString *, NSArray<KFKeypose *> *> *KFSlotsKeyposes(id<PROAPIAcces
 
 // Keys `control` at `time` with `values`: the keypose there takes them and
 // keeps its timing; elsewhere a new keypose eases in over the default timing,
-// its start placed before it. The first keyframe claims a free slot. Returns
-// the slot, or 0 when none is free or the host refuses. Inside a host action.
+// a switch's at once. The first keyframe claims a free slot. Returns the
+// slot, or 0 when none is free or the host refuses. Inside a host action.
 UInt32 KFSlotKey(id<PROAPIAccessing> manager, CMTime time, KFSlotControl *control, NSArray<NSNumber *> *values);
 
-// Deletes control `key`'s keypose at `time` and the start of its transition.
-// Returns whether there was one. Inside a host action.
+// Deletes control `key`'s keypose at `time`. Returns whether there was one.
+// Inside a host action.
 BOOL KFSlotDeleteKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key);
-
-// Whether the host's timeline has changed a slot's keyframes since the lane
-// last placed them, with no mouse button down, so KFSlotsReconcile has work.
-// Keyframes as an undo or redo leaves them are taken as they are: the host
-// undoes each keyframe write as a step of its own, and writing over a step
-// would take the next undo's place.
-BOOL KFSlotsNeedReconcile(id<PROAPIAccessing> manager);
-// Follows edits made in the host's timeline. A moved keypose keeps its
-// transition, its start moving with it; a moved start sets the transition's
-// length; a deleted start makes it a cut; a deleted keypose takes its start
-// with it; keyframes all stretched by one ratio, as trimming the clip does,
-// keep their transitions' lengths. Inside a host action.
-void KFSlotsReconcile(id<PROAPIAccessing> manager);
 
 // Whether the renderer found claimed `slot` without keyframes, in a count
 // begun more than a second after the lane last wrote it, as the host adds a

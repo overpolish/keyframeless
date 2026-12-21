@@ -10,7 +10,7 @@ Motion graphics plugins for Final Cut Pro and Motion.
 - [PluginHost](PluginHost/README.md): host actions, the refresh clock and parameter shapes for a plugin's own inspector views.
 - [ControlGeometry](ControlGeometry/README.md): host-independent geometry for those controls.
 - [MotionTiming](MotionTiming/README.md): keyframe timing and Added Motion in plain C: transitions into each destination, easings, and motion during holds.
-- [PoseLanes](PoseLanes/README.md): keyframed values kept in a plugin's own custom parameters, each keyframe holding the timing of the move into it, retimable in the host's timeline.
+- [PoseLanes](PoseLanes/README.md): keyframed values kept in a plugin's own custom parameters, each keyframe holding the timing of the move into it.
 - [RenderSupport](RenderSupport/README.md): per-GPU Metal resources, distance fields and copies into an output texture.
 - [ShaderSupport](ShaderSupport/README.md): Shadertoy-style GLSL with Mirage's control directives, transpiled to Metal through glslang and SPIRV-Cross.
 - [CodeEditor](CodeEditor/README.md): a GLSL code editor for a plugin's own windows.

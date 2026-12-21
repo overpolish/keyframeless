@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
-// Slots: keyframing a control claims a free slot and keys keyposes, each
-// transition's start placed before its keypose; samples move into keyposes
-// through MotionTiming, switches without a transition; deleting a keypose
-// takes its start; edits in the host's timeline are followed once the record
-// shows them; emptied slots are freed and slots follow the plugin's controls.
+// Slots: keyframing a control claims a free slot and keys keyposes; samples
+// move into keyposes through MotionTiming, switches without a transition, and
+// keyposes moved or stretched in the host's timeline keep their transitions;
+// deleting removes a keypose; emptied slots are freed and slots follow the
+// plugin's controls.
 #import "SlotHost.h"
 @import PoseLanes;
 
@@ -53,14 +53,12 @@ static void Settle(SlotHost *host) {
   KFSlotsRecordKeyframes(host);
 }
 
-// A keypose keeps its values, place, timing and identity through saving; a
-// damaged one reads as empty, and an unknown easing as Smooth.
+// A keypose keeps its values and timing through saving; a damaged one reads
+// as empty, and an unknown easing as Smooth.
 static void testPosesAreSaved(void) {
   KFPose *keypose = [[KFPose keyposeWithValues:@[ @1, @2 ]] poseByReplacingTiming:[[KFPoseTiming alloc] initWithDuration:1.5 amount:2 speed:0.5 seed:7]];
   NSData *data = [NSKeyedArchiver archivedDataWithRootObject:keypose requiringSecureCoding:YES error:nil];
   assert([[NSKeyedUnarchiver unarchivedObjectOfClass:KFPose.class fromData:data error:nil] isEqual:keypose]);
-  KFPose *start = [KFPose startOf:keypose holding:@[ @0, @0 ]];
-  assert(start.role == KFPoseRoleStart && start.identifier == keypose.identifier && keypose.identifier != 0);
   NSKeyedArchiver *damaged = [[NSKeyedArchiver alloc] initRequiringSecureCoding:YES];
   [damaged encodeObject:@[ @1, @"two" ] forKey:@"values"];
   [damaged encodeInteger:99 forKey:@"easing"];
@@ -69,32 +67,31 @@ static void testPosesAreSaved(void) {
   assert(read.empty && read.easing == MTEasingSmooth && read.timing.duration == 0.5);
 }
 
-// The first keyframe claims a slot, listed, named and shown, with a keypose
-// and no start. A later keypose eases in over half a second from a start
-// placed before it, holding the value before; one closer than that takes the
-// whole gap with no start. A value set on a keypose keeps its timing; on a
-// start, the start becomes a keypose, easing in from a start of its own, and
-// the keypose after it, now only a start's length away, takes the gap.
-static void testKeyingPlacesStarts(void) {
+// The first keyframe claims a slot, listed, named and shown, with a keypose.
+// Each later value keys one keyframe: a new keypose easing in over half a
+// second, or on a keypose, its values with its timing kept. A switch's
+// keypose changes at once.
+static void testKeyingKeysKeyposes(void) {
   SlotHost *host = Host();
-  KFSlotControl *color = Control(@"1:uColor", 4, NO);
+  KFSlotControl *color = Control(@"1:uColor", 4, NO), *shown = Control(@"0:uShown", 1, YES);
   UInt32 slot = KFSlotKey(host, At(1), color, @[ @1, @0, @0, @1 ]);
   assert(slot == First && [host.values[@(List)] isEqualToString:@"31=1:uColor"] && [host.names[@(slot)] isEqualToString:@"1:uColor Name"]);
   assert(!(host.flags[@(slot)].unsignedIntValue & kFxParameterFlag_HIDDEN) && Times(host, slot, @[ @1 ]));
-  assert(KFSlotKey(host, At(3), color, @[ @0, @0, @1, @1 ]) == slot && Times(host, slot, @[ @1, @2.5, @3 ]));
-  KFPose *start = Pose(host, slot, 1), *keypose = Pose(host, slot, 2);
-  assert(start.role == KFPoseRoleStart && start.identifier == keypose.identifier && [start.values isEqualToArray:Pose(host, slot, 0).values]);
-  assert(KFSlotKey(host, At(3.2), color, @[ @0, @1, @0, @1 ]) && Times(host, slot, @[ @1, @2.5, @3, @3.2 ]));
-  assert(KFSlotKey(host, At(3), color, @[ @1, @1, @1, @1 ]) && Pose(host, slot, 2).identifier == keypose.identifier);
-  assert([Pose(host, slot, 2).values isEqualToArray:(@[ @1, @1, @1, @1 ])] && Pose(host, slot, 2).timing.duration == 0.5);
-  assert(KFSlotKey(host, At(2.5), color, @[ @0, @0, @0, @1 ]) && Pose(host, slot, 2).role == KFPoseRoleKeypose);
-  assert(Times(host, slot, @[ @1, @2, @2.5, @3, @3.2 ]) && Pose(host, slot, 1).role == KFPoseRoleStart);
-  assert(KFSlotHolding(host, @"1:uColor") == slot);
+  assert(KFSlotKey(host, At(3), color, @[ @0, @0, @1, @1 ]) == slot && Times(host, slot, @[ @1, @3 ]));
+  assert(Pose(host, slot, 1).timing.duration == 0.5 && Pose(host, slot, 1).easing == MTEasingSmooth);
+  host.keyframes[@(slot)][1][1] = [Pose(host, slot, 1) poseByReplacingTiming:[[KFPoseTiming alloc] initWithDuration:1 amount:1 speed:1 seed:0]];
+  Settle(host);
+  assert(KFSlotKey(host, At(3), color, @[ @1, @1, @1, @1 ]) && Times(host, slot, @[ @1, @3 ]));
+  assert([Pose(host, slot, 1).values isEqualToArray:(@[ @1, @1, @1, @1 ])] && Pose(host, slot, 1).timing.duration == 1);
+  assert(KFSlotKey(host, At(3.2), color, @[ @0, @1, @0, @1 ]) && Times(host, slot, @[ @1, @3, @3.2 ]));
+  UInt32 toggle = KFSlotKey(host, At(1), shown, @[ @0 ]);
+  KFSlotKey(host, At(3), shown, @[ @1 ]);
+  assert(Pose(host, toggle, 1).timing.duration == 0 && KFSlotHolding(host, @"0:uShown") == toggle);
 }
 
 // A sample holds until the transition, moves into the keypose by its easing
-// and holds after, and before the first; a switch changes at its keypose, with
-// no transition or start.
+// and holds after, and before the first; a switch changes at its keypose,
+// even one holding a transition.
 static void testSamplesEaseIntoKeyposes(void) {
   SlotHost *host = Host();
   KFSlotControl *width = Control(@"0:uWidth", 1, NO), *shown = Control(@"0:uShown", 1, YES);
@@ -105,8 +102,7 @@ static void testSamplesEaseIntoKeyposes(void) {
   assert(Sample(host, slot, width, 3) == 100 && Sample(host, slot, width, 5) == 100);
   UInt32 toggle = KFSlotKey(host, At(1), shown, @[ @0 ]);
   KFSlotKey(host, At(3), shown, @[ @1 ]);
-  assert(Times(host, toggle, @[ @1, @3 ]) && Sample(host, toggle, shown, 2.99) == 0 && Sample(host, toggle, shown, 3) == 1);
-  // A switch's keypose with a transition stored still changes at once.
+  assert(Sample(host, toggle, shown, 2.99) == 0 && Sample(host, toggle, shown, 3) == 1);
   host.keyframes[@(toggle)][1][1] = [Pose(host, toggle, 1) poseByReplacingTiming:[KFPoseTiming defaultTiming]];
   Settle(host);
   assert(Sample(host, toggle, shown, 2.9) == 0 && Sample(host, toggle, shown, 3) == 1);
@@ -114,100 +110,34 @@ static void testSamplesEaseIntoKeyposes(void) {
   assert(keyposes[@"0:uWidth"].count == 2 && fabs(keyposes[@"0:uWidth"][1].time - 3) < 1e-3);
 }
 
-// Deleting a keypose takes its start; the keypose after keeps its own, or, now
-// first, loses it. A start is not a keypose to delete.
+// Moving a keypose in the host's timeline, or stretching them all as
+// trimming a title does, keeps each transition's length; nothing is written.
+static void testTimelineEditsKeepTransitions(void) {
+  SlotHost *host = Host();
+  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
+  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
+  KFSlotKey(host, At(3), width, @[ @100 ]);
+  Settle(host);
+  [host move:slot from:3 to:4];
+  Settle(host);
+  assert(Sample(host, slot, width, 3.4) == 0 && fabs(Sample(host, slot, width, 3.75) - 50) < 1e-6 && Times(host, slot, @[ @1, @4 ]));
+  [host move:slot from:4 to:8];
+  [host move:slot from:1 to:2];
+  Settle(host);
+  assert(Sample(host, slot, width, 7.4) == 0 && fabs(Sample(host, slot, width, 7.75) - 50) < 1e-6 && Times(host, slot, @[ @2, @8 ]));
+}
+
+// Deleting removes the keypose at the playhead, within half a frame, and
+// nothing between keyposes.
 static void testDeletingKeyposes(void) {
   SlotHost *host = Host();
   KFSlotControl *width = Control(@"0:uWidth", 1, NO);
   UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
   KFSlotKey(host, At(3), width, @[ @50 ]);
   KFSlotKey(host, At(5), width, @[ @100 ]);
-  assert(Times(host, slot, @[ @1, @2.5, @3, @4.5, @5 ]));
-  assert(!KFSlotDeleteKeypose(host, At(4.5), @"0:uWidth") && !KFSlotDeleteKeypose(host, At(2), @"0:uWidth"));
-  assert(KFSlotDeleteKeypose(host, At(3), @"0:uWidth") && Times(host, slot, @[ @1, @4.5, @5 ]));
-  assert([Pose(host, slot, 1).values isEqualToArray:@[ @0 ]]);
+  assert(!KFSlotDeleteKeypose(host, At(2), @"0:uWidth") && Times(host, slot, @[ @1, @3, @5 ]));
+  assert(KFSlotDeleteKeypose(host, At(3.01), @"0:uWidth") && Times(host, slot, @[ @1, @5 ]));
   assert(KFSlotDeleteKeypose(host, At(1), @"0:uWidth") && Times(host, slot, @[ @5 ]));
-}
-
-// Edits in the host's timeline, once the record shows them: a moved keypose
-// keeps its transition and its start follows; a moved start sets the length;
-// a deleted start makes a cut; a deleted keypose takes its start; keyframes
-// stretched together keep their lengths.
-static void testFollowingTheTimeline(void) {
-  SlotHost *host = Host();
-  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
-  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
-  KFSlotKey(host, At(3), width, @[ @100 ]);
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host));
-  [host move:slot from:3 to:4];
-  Settle(host);
-  assert(KFSlotsNeedReconcile(host));
-  KFSlotsReconcile(host);
-  assert(Times(host, slot, @[ @1, @3.5, @4 ]) && Pose(host, slot, 2).timing.duration == 0.5);
-  Settle(host);
-  [host move:slot from:3.5 to:3];
-  Settle(host);
-  KFSlotsReconcile(host);
-  assert(Times(host, slot, @[ @1, @3, @4 ]) && fabs(Pose(host, slot, 2).timing.duration - 1) < 1e-3);
-  assert(fabs(Sample(host, slot, width, 3.5) - 50) < 0.1);
-  Settle(host);
-  [host.keyframes[@(slot)] removeObjectAtIndex:1];
-  Settle(host);
-  KFSlotsReconcile(host);
-  assert(Times(host, slot, @[ @1, @4 ]) && Pose(host, slot, 1).timing.duration == 0);
-  assert(Sample(host, slot, width, 3.99) == 0 && Sample(host, slot, width, 4) == 100);
-
-  KFSlotControl *depth = Control(@"1:uDepth", 1, NO);
-  UInt32 other = KFSlotKey(host, At(1), depth, @[ @0 ]);
-  KFSlotKey(host, At(3), depth, @[ @100 ]);
-  Settle(host);
-  [host move:other from:3 to:5];
-  [host move:other from:2.5 to:4];
-  Settle(host);
-  KFSlotsReconcile(host);
-  assert(Times(host, other, @[ @1, @4.5, @5 ]) && Pose(host, other, 2).timing.duration == 0.5);
-  Settle(host);
-  [host.keyframes[@(other)] removeObjectAtIndex:2];
-  Settle(host);
-  KFSlotsReconcile(host);
-  assert(Times(host, other, @[ @1 ]));
-}
-
-// The host undoes each of the lane's keyframe writes as a step of its own and
-// an edit in the timeline as one, so undoing passes through the keyframes
-// each step left: the lane takes every one as it is, writing nothing, and
-// still follows an edit made after.
-static void testUndoIsNotFought(void) {
-  SlotHost *host = Host();
-  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
-  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
-  KFSlotKey(host, At(3), width, @[ @100 ]);
-  Settle(host);
-  NSArray<NSArray *> *saved = [[NSArray alloc] initWithArray:host.keyframes[@(slot)] copyItems:YES];
-  assert(KFSlotDeleteKeypose(host, At(1), @"0:uWidth") && Times(host, slot, @[ @3 ]));
-  Settle(host);
-  [host.keyframes[@(slot)] insertObject:[saved[1] mutableCopy] atIndex:0];
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host) && Times(host, slot, @[ @2.5, @3 ]));
-  [host.keyframes[@(slot)] insertObject:[saved[0] mutableCopy] atIndex:0];
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host) && Times(host, slot, @[ @1, @2.5, @3 ]));
-  [host move:slot from:3 to:4];
-  Settle(host);
-  assert(KFSlotsNeedReconcile(host));
-  KFSlotsReconcile(host);
-  assert(Times(host, slot, @[ @1, @3.5, @4 ]));
-  Settle(host);
-  [host.keyframes[@(slot)] removeObjectAtIndex:1];
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host) && Times(host, slot, @[ @1, @4 ]));
-  [host.keyframes[@(slot)] insertObject:[saved[1] mutableCopy] atIndex:1];
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host));
-  [host move:slot from:4 to:3];
-  Settle(host);
-  assert(!KFSlotsNeedReconcile(host) && Times(host, slot, @[ @1, @2.5, @3 ]));
 }
 
 // A slot is freed once the renderer finds it without keyframes, in a count
@@ -236,13 +166,12 @@ static void testFreeingAndFollowing(void) {
 int main(void) {
   @autoreleasepool {
     testPosesAreSaved();
-    testKeyingPlacesStarts();
+    testKeyingKeysKeyposes();
     testSamplesEaseIntoKeyposes();
+    testTimelineEditsKeepTransitions();
     testDeletingKeyposes();
-    testFollowingTheTimeline();
-    testUndoIsNotFought();
     testFreeingAndFollowing();
   }
-  puts("SlotTests: poses saved, keyposes keyed with their starts placed, samples eased through MotionTiming, deletes, timeline edits followed and undos let be, slots freed and followed passed");
+  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, deletes, slots freed and followed passed");
   return 0;
 }

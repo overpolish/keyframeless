@@ -32,7 +32,7 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
 # MotionTiming, whose one C file is built once.
 xcrun clang -std=c17 -I "$timing/include" -c "$timing/MotionTiming.c" -o "$test_tmp/MotionTiming.o"
 slot_sources="$pose_lanes/KFPose.m $pose_lanes/KFSlotPool.m $pose_lanes/KFSlotRecord.m $pose_lanes/KFSlotEdits.m
-  $pose_lanes/KFSlotReconcile.m $test_tmp/MotionTiming.o"
+  $test_tmp/MotionTiming.o"
 # The transpiler's one C++ file is built once and linked with glslang and
 # SPIRV-Cross into every suite that renders or reads shader layers.
 xcrun clang++ -std=c++17 -fobjc-arc -I "$shaders/include" -I "$shaders" \

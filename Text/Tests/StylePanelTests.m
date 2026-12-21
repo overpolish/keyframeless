@@ -139,7 +139,7 @@ static void testKeyframeControlsReportTheirControl(void) {
 
 // The Style row's diamond claims a slot for the control at the playhead,
 // keyed with the value the panel shows, in one undo step named for it; keyed
-// again later, the keypose eases in from a start placed before it.
+// again later, it adds a keypose there.
 static void testKeyframeButtonsClaimSlots(void) {
   TextStyleSlotsRegister();
   InspectorHost *host = [InspectorHost new];
@@ -156,11 +156,11 @@ static void testKeyframeButtonsClaimSlots(void) {
   NSArray<NSArray *> *keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31=1:uColor"] && keyframes.count == 1);
   KFPose *keyed = keyframes[0][1];
-  assert(keyed.role == KFPoseRoleKeypose && keyed.values.count == 4 && keyed.values[0].floatValue == 1 && keyed.values[1].floatValue == 0);
+  assert(keyed.values.count == 4 && keyed.values[0].floatValue == 1 && keyed.values[1].floatValue == 0);
   host.time = CMTimeMake(3, 1);
   [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
   keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
-  assert(keyframes.count == 3 && fabs([keyframes[1][0] doubleValue] - 2.5) < 1e-3 && ((KFPose *)keyframes[1][1]).role == KFPoseRoleStart);
+  assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 0.5);
 }
 
 int main(void) {
