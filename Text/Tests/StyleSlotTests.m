@@ -7,6 +7,7 @@
 #import "TextExposure.h"
 #import "TextLookJSON.h"
 #import "TextShaderLibrary.h"
+#import "TextState.h"
 #import "TextStyleSlots.h"
 
 #import <assert.h>
@@ -109,13 +110,63 @@ static void testSlotsFollowTheTemplate(void) {
   assert(!(host.flags[@(depth)].unsignedIntValue & kFxParameterFlag_HIDDEN) && [host.names[@(depth)] isEqualToString:@"Extrude Depth"]);
 }
 
+// Size has its own slot, named for it, over the corner handles' range; the
+// size comes from Text's Size parameter until keyframed and from the slot
+// after, Added Motion swinging it by its share of that range.
+static void testSizeIsKeyframedInItsSlot(void) {
+  InspectorHost *host = Host();
+  KFSlotControl *size = TextStyleSizeControl();
+  assert([size.key isEqualToString:@"text:uSize"] && [size.name isEqualToString:@"Size"] && size.componentCount == 1);
+  assert(size.lower[0].doubleValue == 8 && size.upper[0].doubleValue == 400);
+  assert(TextStyleSlotsSize(host, At(2), 100) == 100);
+  UInt32 slot = KFSlotKey(host, At(1), size, @[ @60 ]);
+  KFSlotKey(host, At(3), size, @[ @120 ]);
+  assert(slot && [host.values[@(TextParameterStyleSlots)] isEqualToString:@"31=text:uSize"]);
+  assert(TextStyleSlotsSize(host, At(1), 100) == 60 && TextStyleSlotsSize(host, At(3), 100) == 120);
+  assert(fabs(TextStyleSlotsSize(host, At(2.75), 100) - 90) < 1e-6);
+  KFSlotChangeKeypose(host, At(3), size.key, ^(KFPose *keypose) {
+    return [keypose poseByReplacingAddedMotion:MTAddedMotionWave];
+  });
+  double peak = 0;
+  for (double t = 4; t < 9; t += 0.01) peak = fmax(peak, fabs(TextStyleSlotsSize(host, At(t), 100) - 120));
+  assert(peak > 19 && peak <= 392 * 0.05 + 1e-6);
+}
+
+// The text renders at Text's Size until Size is keyframed, and at its slot's
+// value after.
+static void testRenderUsesTheKeyframedSize(void) {
+  InspectorHost *host = Host();
+  NSDictionary<NSNumber *, id> *parameters = @{
+    @(TextParameterString) : @"Text",
+    @(TextParameterFontName) : @"Helvetica",
+    @(TextParameterSize) : @100,
+    @(TextParameterColour) : @[ @1, @1, @1, @1 ],
+    @(TextParameterLineSpacing) : @0,
+    @(TextParameterTracking) : @0,
+    @(TextParameterAlignment) : @1,
+    @(TextParameterAnchor) : @1,
+    @(TextParameterWidth) : @0,
+    @(TextParameterPosition) : @[ @0.5, @0.5 ],
+    @(TextParameterAnimateIn) : @YES,
+    @(TextParameterAnimateOut) : @YES,
+  };
+  [host.values addEntriesFromDictionary:parameters];
+  assert([TextState stateFromAPIManager:host atTime:At(3)].style.size == 100);
+  KFSlotKey(host, At(1), TextStyleSizeControl(), @[ @60 ]);
+  KFSlotKey(host, At(3), TextStyleSizeControl(), @[ @120 ]);
+  assert([TextState stateFromAPIManager:host atTime:At(3)].style.size == 120);
+  assert([TextState stateFromAPIManager:host atTime:At(1)].style.size == 60);
+}
+
 int main(void) {
   @autoreleasepool {
     [TextShaderLibrary useDirectory:[NSURL fileURLWithPath:@(getenv("KF_SHADERS"))]];
     testControlsDescribeTheirSlots();
     testLookTakesSlotValues();
     testSlotsFollowTheTemplate();
+    testSizeIsKeyframedInItsSlot();
+    testRenderUsesTheKeyframedSize();
   }
-  puts("StyleSlotTests: controls described for their slots, the look taking eased slot values and switches at their keyposes, and slots following the template passed");
+  puts("StyleSlotTests: controls described for their slots, the look taking eased slot values and switches at their keyposes, slots following the template, and Size keyframed in its own slot and rendered from it passed");
   return 0;
 }

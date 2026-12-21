@@ -172,8 +172,11 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fs
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
+  -framework CoreGraphics -framework Metal -framework Accelerate \
   "$plugin/Tests/StyleSlotTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Core/TextStyleSlots.m" \
-  $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StyleSlotTests"
+  "$sources/Core/TextState.m" "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" "$sources/Creator/TextMotionCompletions.m" \
+  "$sources/Creator/TextStyleExchange.m" "$sources/Creator/TextAuthoringGuide.m" "$sources/Creator/TextShaderVocabulary.m" "$editor/CECompletion.m" \
+  $render_sources $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StyleSlotTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/SaidWordRowTests"
 KF_SHADERS="$sources/Resources/Shaders" KF_TEMPLATES="$sources/Resources/Templates" "$test_tmp/StylePanelTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/StyleSlotTests"

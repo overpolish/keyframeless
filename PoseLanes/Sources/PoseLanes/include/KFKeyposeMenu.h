@@ -12,14 +12,19 @@ extern const double KFTransitionQuick, KFTransitionMedium, KFTransitionSlow;
 
 // A choice from the menu: the name of its undo step and how it changes the
 // keypose, applied to the keypose as the host then holds it
-// (KFSlotChangeKeypose). Called while the menu is still tracking.
+// (KFSlotChangeKeypose). Called while the menu is still open, from the
+// ViewBridge button callback, so the caller applies it from the main queue
+// (docs/host/inspector.md).
 typedef void (^KFKeyposeMenuChoice)(NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
 
 // A keypose's menu: In, the transition's curve and length, greyed out on a
 // lane's first keypose, which nothing moves into, and on a switch's; and Out,
-// the Added Motion during the hold after it with its amount and speed, left
-// out for a switch. The caller adds its own items, such as Delete Keyframe.
-// Items enable themselves, so the menu does not auto-enable them.
+// the Added Motion during the hold after it with its amount and speed and
+// Randomize, which gives it other phases, left out for a switch. Each choice
+// keeps the menu open and shows at once, so several can be made in one
+// visit; the menu closes on a click outside it. The caller adds its own items,
+// such as Delete Keyframe. Items enable themselves, so the menu does not
+// auto-enable them.
 NSMenu *KFKeyposeMenu(KFPose *keypose, BOOL first, BOOL isSwitch, KFKeyposeMenuChoice onChoice);
 
 // The halves of a keypose's diamond: how the value arrives, a point for a

@@ -69,7 +69,7 @@
 - `Legacy/` contains archived projects, libraries, assets, services, tooling, and documentation. Its workspace and scripts apply to the archived projects only.
 - Plugins and shared packages must build and test without `Legacy/`. Do not add build or runtime dependencies on archived libraries.
 - Consult archived implementations for proven algorithms, interactions, and performance characteristics. When porting code, preserve its licensing and attribution and adapt it to the package that will use it.
-- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. InspectorControls and MotionTiming came across whole, PluginHost in part, and PoseLanes as a new package that keeps MagicMove's pose format; consult the rest for FxPlug host behaviour and workarounds the same way as `Legacy/`, and bring pieces across only when a plugin needs them.
+- The MagicMove beta is dropped, and its work continues in Mirage. Its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) stay on the `magicmove-next` branch as a reference: consult them for FxPlug host behaviour and workarounds the same way as `Legacy/`, and bring pieces across only when a plugin needs them. InspectorControls, MotionTiming and part of PluginHost came across and have moved on since; PoseLanes is a new package. None of them keeps compatibility with MagicMove.
 - Screenwide (`~/coding/screenwide`) is a design reference for text editing, captions, animation presets, and interface conventions. Do not copy, link, or port its code: Keyframeless implements its own.
 
 # Documentation and comments

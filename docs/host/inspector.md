@@ -32,6 +32,10 @@ A pop-up button's action is delivered once its menu has closed, so writing the p
 
 Verified: MagicMove's timing editor in FCP and Motion on macOS 26.
 
+A context menu item drawn by a view (`ICMenuToggleView`) keeps the menu open when clicked, and its action arrives as a ViewBridge button callback. Work sent from it to the main dispatch queue runs while the menu is still open, as that queue is served in the tracking loop, so a host action there writes the parameter and the viewer shows it behind the menu; the item then shows its new state. A run-loop block in the default mode would wait for the menu to close instead. Text's keypose menu applies In and Out this way (`KFKeyposeMenu.h`).
+
+Verified: MagicMove's property menu in FCP on macOS 26, whose Link with items stayed open and linked keyposes one after another (`KFNativePropertyMenu.m` on the `magicmove-next` branch). Unverified: Text's keypose menu in FCP 13.0, and an item view's drawn icon showing there.
+
 ## Hidden strings edited by a custom view
 
 Text stores its font as a hidden string parameter (`kFxParameterFlag_HIDDEN`) edited through a custom view that saves nothing (`kFxParameterFlag_DONT_SAVE`), because a font menu crashes FCPXML in FCP 13.0 (parameters.md).

@@ -4,6 +4,8 @@
 static NSString *const KFDurationKey = @"duration", *const KFAmountKey = @"amount", *const KFSpeedKey = @"speed",
                       *const KFSeedKey = @"seed";
 
+const double KFMotionShare = 0.05;
+
 @implementation KFPoseTiming
 
 + (instancetype)defaultTiming {
@@ -29,6 +31,10 @@ static NSString *const KFDurationKey = @"duration", *const KFAmountKey = @"amoun
 
 - (KFPoseTiming *)timingByReplacingSpeed:(double)speed {
   return [[KFPoseTiming alloc] initWithDuration:_duration amount:_amount speed:speed seed:_seed];
+}
+
+- (KFPoseTiming *)timingByReplacingSeed:(uint32_t)seed {
+  return [[KFPoseTiming alloc] initWithDuration:_duration amount:_amount speed:_speed seed:seed];
 }
 
 + (BOOL)supportsSecureCoding {

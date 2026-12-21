@@ -7,11 +7,14 @@
 
 @implementation TextExposedGroup
 
-- (instancetype)initWithLayer:(TextLayer *)layer index:(NSUInteger)layerIndex parameters:(NSArray<SSParameter *> *)parameters {
+- (instancetype)initWithIndex:(NSUInteger)layerIndex
+                        title:(NSString *)title
+                       symbol:(NSString *)symbol
+                   parameters:(NSArray<SSParameter *> *)parameters {
   if ((self = [super init])) {
     _layerIndex = layerIndex;
-    _title = [layer.title copy];
-    _symbol = [layer.symbol copy];
+    _title = [title copy];
+    _symbol = [symbol copy];
     _parameters = [parameters copy];
   }
   return self;
@@ -28,7 +31,7 @@ NSArray<TextExposedGroup *> *TextExposedGroups(TextLook *look) {
     NSMutableArray<SSParameter *> *parameters = [NSMutableArray array];
     for (SSParameter *parameter in layer.parameters)
       if ([layer.exposed containsObject:parameter.name]) [parameters addObject:parameter];
-    if (parameters.count) [groups addObject:[[TextExposedGroup alloc] initWithLayer:layer index:i parameters:parameters]];
+    if (parameters.count) [groups addObject:[[TextExposedGroup alloc] initWithIndex:i title:layer.title symbol:layer.symbol parameters:parameters]];
   }
   return groups;
 }

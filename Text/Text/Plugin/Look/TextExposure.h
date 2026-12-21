@@ -17,6 +17,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, copy) NSString *title;
 @property(nonatomic, readonly, copy, nullable) NSString *symbol;
 @property(nonatomic, readonly, copy) NSArray<SSParameter *> *parameters;
+- (instancetype)initWithIndex:(NSUInteger)layerIndex
+                        title:(NSString *)title
+                       symbol:(nullable NSString *)symbol
+                   parameters:(NSArray<SSParameter *> *)parameters;
 @end
 
 // The groups of `look` that offer any control, its front layer first, as the

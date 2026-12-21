@@ -3,20 +3,48 @@
 
 const double KFTransitionQuick = 0.25, KFTransitionMedium = 0.5, KFTransitionSlow = 1;
 
-// Added Motion's amount and speed steps, as multiples of MotionTiming's own.
-static const double KFMotionLow = 0.5, KFMotionMedium = 1, KFMotionHigh = 2;
+// Amount steps give swings of 2, 5 and 10% of a control's range
+// (KFMotionShare); speed steps half, once and twice MotionTiming's pace.
+static const double KFAmounts[] = {0.4, 1, 2}, KFSpeeds[] = {0.5, 1, 2};
+
+// The keypose as the open menu shows it, and how each item shows it: its
+// checkmark and whether it is enabled. Each choice changes the keypose here
+// and shows it in every item, as the menu stays open.
+@interface KFKeyposeMenuModel : NSObject
+@property(nonatomic) KFPose *pose;
+@property(nonatomic, copy) KFKeyposeMenuChoice onChoice;
+@property(nonatomic, readonly) NSMutableArray<void (^)(KFPose *pose)> *refreshers;
+@end
+
+@implementation KFKeyposeMenuModel
+- (instancetype)init {
+  if ((self = [super init])) _refreshers = [NSMutableArray array];
+  return self;
+}
+
+- (void)refresh {
+  for (void (^refresh)(KFPose *) in self.refreshers) refresh(self.pose);
+}
+@end
 
 // An item's target, which the item keeps through its represented object, as a
-// menu item holds its target weakly.
+// menu item holds its target weakly. `makeChange` gives the change a press
+// makes, drawn once per press, so Randomize's seed is the same where it shows
+// and where it is applied.
 @interface KFKeyposeMenuAction : NSObject
+@property(nonatomic) KFKeyposeMenuModel *model;
 @property(nonatomic, copy) NSString *undoName;
-@property(nonatomic, copy) KFPose *_Nullable (^change)(KFPose *keypose);
-@property(nonatomic, copy) KFKeyposeMenuChoice onChoice;
+@property(nonatomic, copy) KFPose *_Nullable (^ (^makeChange)(KFPose *keypose))(KFPose *keypose);
 @end
 
 @implementation KFKeyposeMenuAction
 - (void)choose:(NSMenuItem *)__unused item {
-  self.onChoice(self.undoName, self.change);
+  KFKeyposeMenuModel *model = self.model;
+  KFPose *_Nullable (^change)(KFPose *) = self.makeChange(model.pose);
+  KFPose *changed = change(model.pose);
+  if (changed) model.pose = changed;
+  [model refresh];
+  model.onChoice(self.undoName, change);
 }
 @end
 
@@ -28,45 +56,51 @@ static NSString *KFSeconds(double seconds) {
   return [NSString stringWithFormat:@"%g s", round(seconds * 100) / 100];
 }
 
-// No icon for an item.
-static const ICSpeedIcon KFNoIcon = (ICSpeedIcon)-1;
-
-// Leads the item's title with `icon` and shows `detail` in the secondary
-// colour at the menu's right. The icon is drawn into the title, as Final Cut
-// Pro does not show a plug-in's menu item images (ICMenuIconTitle). The plain
-// title, which setting the attributed one replaces, is set back for lookups
-// and accessibility; the attributed one still shows.
-static void KFDecorate(NSMenuItem *item, ICSpeedIcon icon, NSString *_Nullable detail) {
-  NSString *title = item.title;
-  NSDictionary *font = @{NSFontAttributeName : [NSFont menuFontOfSize:0]};
-  NSMutableAttributedString *text = icon == KFNoIcon ? [[NSMutableAttributedString alloc] initWithString:title attributes:font]
-                                                     : [ICMenuIconTitle(ICSpeedIconImage(icon), title) mutableCopy];
-  if (detail) {
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight location:130 options:@{}] ];
-    [text addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, text.length)];
-    NSMutableDictionary *secondary = [font mutableCopy];
-    secondary[NSForegroundColorAttributeName] = NSColor.secondaryLabelColor;
-    secondary[NSParagraphStyleAttributeName] = style;
-    [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\t" stringByAppendingString:detail] attributes:secondary]];
-  }
-  item.attributedTitle = text;
-  item.title = title;
-}
-
-static NSMenuItem *KFChoice(NSString *title, ICSpeedIcon icon, BOOL checked, NSString *undoName,
-                            KFPose *_Nullable (^change)(KFPose *keypose), KFKeyposeMenuChoice onChoice) {
-  KFKeyposeMenuAction *action = [[KFKeyposeMenuAction alloc] init];
-  action.undoName = undoName;
-  action.change = change;
-  action.onChoice = onChoice;
-  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(choose:) keyEquivalent:@""];
-  item.target = action;
-  item.representedObject = action;
-  item.state = checked ? NSControlStateValueOn : NSControlStateValueOff;
-  if (icon != KFNoIcon) KFDecorate(item, icon, nil);
+// An item drawn by a view that keeps the menu open, its checkmark and enabled
+// state following the keypose.
+static NSMenuItem *KFLiveItem(KFKeyposeMenuModel *model, NSString *title, NSImage *_Nullable icon, BOOL (^checked)(KFPose *pose),
+                              BOOL (^enabled)(KFPose *pose)) {
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
+  ICMenuToggleView *view = [[ICMenuToggleView alloc] initWithMenuItem:item];
+  view.icon = icon;
+  item.view = view;
+  __weak NSMenuItem *weakItem = item;
+  void (^refresh)(KFPose *) = ^(KFPose *pose) {
+    NSMenuItem *shown = weakItem;
+    shown.state = checked && checked(pose) ? NSControlStateValueOn : NSControlStateValueOff;
+    shown.enabled = !enabled || enabled(pose);
+    ((NSControl *)shown.view).enabled = shown.enabled;
+    shown.view.needsDisplay = YES;
+  };
+  refresh(model.pose);
+  [model.refreshers addObject:refresh];
   return item;
 }
+
+static NSMenuItem *KFChoice(KFKeyposeMenuModel *model, NSString *title, NSImage *_Nullable icon, NSString *undoName,
+                            BOOL (^checked)(KFPose *pose), BOOL (^enabled)(KFPose *pose),
+                            KFPose *_Nullable (^ (^makeChange)(KFPose *keypose))(KFPose *keypose)) {
+  NSMenuItem *item = KFLiveItem(model, title, icon, checked, enabled);
+  KFKeyposeMenuAction *action = [[KFKeyposeMenuAction alloc] init];
+  action.model = model;
+  action.undoName = undoName;
+  action.makeChange = makeChange;
+  item.action = @selector(choose:);
+  item.target = action;
+  item.representedObject = action;
+  return item;
+}
+
+// A change that is the same however often it is made.
+static KFPose *_Nullable (^ (^KFFixed(KFPose *_Nullable (^change)(KFPose *)))(KFPose *))(KFPose *) {
+  return ^(KFPose *__unused keypose) {
+    return change;
+  };
+}
+
+static BOOL (^const KFMoving)(KFPose *) = ^BOOL(KFPose *pose) {
+  return pose.addedMotion != MTAddedMotionNone;
+};
 
 static NSMenuItem *KFSubmenuItem(NSString *title, NSMenu *submenu, BOOL enabled) {
   NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
@@ -77,9 +111,8 @@ static NSMenuItem *KFSubmenuItem(NSString *title, NSMenu *submenu, BOOL enabled)
   return item;
 }
 
-static NSMenu *KFInMenu(KFPose *keypose, KFKeyposeMenuChoice onChoice) {
+static NSMenu *KFInMenu(KFKeyposeMenuModel *model) {
   NSMenu *menu = [[NSMenu alloc] init];
-  double duration = keypose.timing.duration;
   static const struct {
     const char *title;
     MTEasing easing;
@@ -90,10 +123,12 @@ static NSMenu *KFInMenu(KFPose *keypose, KFKeyposeMenuChoice onChoice) {
   for (size_t i = 0; i < sizeof curves / sizeof curves[0]; ++i) {
     MTEasing easing = curves[i].easing;
     // A curve chosen on a cut needs a length to curve over.
-    [menu addItem:KFChoice(@(curves[i].title), curves[i].icon, duration > 0 && keypose.easing == easing, @"Set In", ^KFPose *(KFPose *pose) {
+    [menu addItem:KFChoice(model, @(curves[i].title), ICSpeedIconImage(curves[i].icon), @"Set In", ^BOOL(KFPose *pose) {
+            return pose.timing.duration > 0 && pose.easing == easing;
+          }, nil, KFFixed(^KFPose *(KFPose *pose) {
             KFPose *eased = [pose poseByReplacingEasing:easing];
             return pose.timing.duration > 0 ? eased : [eased poseByReplacingTiming:[pose.timing timingByReplacingDuration:KFTransitionMedium]];
-          }, onChoice)];
+          }))];
   }
   [menu addItem:NSMenuItem.separatorItem];
   static const struct {
@@ -105,44 +140,48 @@ static NSMenu *KFInMenu(KFPose *keypose, KFKeyposeMenuChoice onChoice) {
                  {"Slow", KFTransitionSlow, ICSpeedIconSlow},
                  {"Cut", 0, ICSpeedIconCut}};
   BOOL preset = NO;
+  double duration = model.pose.timing.duration;
   for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; ++i) {
     double seconds = lengths[i].seconds;
-    BOOL on = KFSame(duration, seconds);
-    preset = preset || on;
-    NSMenuItem *item = KFChoice(@(lengths[i].title), lengths[i].icon, on, @"Set In", ^KFPose *(KFPose *pose) {
-      return [pose poseByReplacingTiming:[pose.timing timingByReplacingDuration:seconds]];
-    }, onChoice);
-    [menu addItem:item];
+    preset = preset || KFSame(duration, seconds);
+    [menu addItem:KFChoice(model, @(lengths[i].title), ICSpeedIconImage(lengths[i].icon), @"Set In", ^BOOL(KFPose *pose) {
+            return KFSame(pose.timing.duration, seconds);
+          }, nil, KFFixed(^KFPose *(KFPose *pose) {
+            return [pose poseByReplacingTiming:[pose.timing timingByReplacingDuration:seconds]];
+          }))];
   }
-  // A length set some other way shows as it is, with the icon of the nearest
-  // preset; choosing it changes nothing.
+  // A length set some other way shows as it was when the menu opened, with
+  // the icon of the nearest preset; choosing it changes nothing.
   if (!preset) {
-    NSMenuItem *custom = [[NSMenuItem alloc] initWithTitle:@"Custom" action:nil keyEquivalent:@""];
     ICSpeedIcon icon = duration < (KFTransitionQuick + KFTransitionMedium) / 2 ? ICSpeedIconQuick
                        : duration < (KFTransitionMedium + KFTransitionSlow) / 2 ? ICSpeedIconMedium
                                                                                  : ICSpeedIconSlow;
-    KFDecorate(custom, icon, KFSeconds(duration));
-    custom.state = NSControlStateValueOn;
-    custom.enabled = NO;
+    NSMenuItem *custom = KFLiveItem(model, @"Custom", ICSpeedIconImage(icon), ^BOOL(KFPose *pose) {
+      return KFSame(pose.timing.duration, duration);
+    }, ^BOOL(KFPose *__unused pose) {
+      return NO;
+    });
+    ((ICMenuToggleView *)custom.view).detail = KFSeconds(duration);
     [menu addItem:custom];
   }
   return menu;
 }
 
-static NSMenu *KFStepMenu(NSArray<NSString *> *titles, double current, KFPoseTiming * (^set)(KFPoseTiming *timing, double step),
-                          KFKeyposeMenuChoice onChoice) {
+static NSMenu *KFStepMenu(KFKeyposeMenuModel *model, NSArray<NSString *> *titles, const double *steps, BOOL amount) {
   NSMenu *menu = [[NSMenu alloc] init];
-  const double steps[] = {KFMotionLow, KFMotionMedium, KFMotionHigh};
   for (NSUInteger i = 0; i < 3; ++i) {
     double step = steps[i];
-    [menu addItem:KFChoice(titles[i], KFNoIcon, KFSame(current, step), @"Set Out", ^KFPose *(KFPose *pose) {
-            return [pose poseByReplacingTiming:set(pose.timing, step)];
-          }, onChoice)];
+    [menu addItem:KFChoice(model, titles[i], nil, @"Set Out", ^BOOL(KFPose *pose) {
+            return KFSame(amount ? pose.timing.amount : pose.timing.speed, step);
+          }, KFMoving, KFFixed(^KFPose *(KFPose *pose) {
+            KFPoseTiming *timing = amount ? [pose.timing timingByReplacingAmount:step] : [pose.timing timingByReplacingSpeed:step];
+            return [pose poseByReplacingTiming:timing];
+          }))];
   }
   return menu;
 }
 
-static NSMenu *KFOutMenu(KFPose *keypose, KFKeyposeMenuChoice onChoice) {
+static NSMenu *KFOutMenu(KFKeyposeMenuModel *model) {
   NSMenu *menu = [[NSMenu alloc] init];
   static const struct {
     const char *title;
@@ -154,26 +193,45 @@ static NSMenu *KFOutMenu(KFPose *keypose, KFKeyposeMenuChoice onChoice) {
                  {"Handheld", MTAddedMotionHandheld, ICSpeedIconHandheld}};
   for (size_t i = 0; i < sizeof motions / sizeof motions[0]; ++i) {
     MTAddedMotion motion = motions[i].motion;
-    [menu addItem:KFChoice(@(motions[i].title), motions[i].icon, keypose.addedMotion == motion, @"Set Out", ^KFPose *(KFPose *pose) {
+    [menu addItem:KFChoice(model, @(motions[i].title), ICSpeedIconImage(motions[i].icon), @"Set Out", ^BOOL(KFPose *pose) {
+            return pose.addedMotion == motion;
+          }, nil, KFFixed(^KFPose *(KFPose *pose) {
             return [pose poseByReplacingAddedMotion:motion];
-          }, onChoice)];
+          }))];
   }
   [menu addItem:NSMenuItem.separatorItem];
-  BOOL moving = keypose.addedMotion != MTAddedMotionNone;
-  [menu addItem:KFSubmenuItem(@"Amount", KFStepMenu(@[ @"Subtle", @"Medium", @"Strong" ], keypose.timing.amount, ^(KFPoseTiming *timing, double step) {
-                                return [timing timingByReplacingAmount:step];
-                              }, onChoice), moving)];
-  [menu addItem:KFSubmenuItem(@"Speed", KFStepMenu(@[ @"Slow", @"Medium", @"Fast" ], keypose.timing.speed, ^(KFPoseTiming *timing, double step) {
-                                return [timing timingByReplacingSpeed:step];
-                              }, onChoice), moving)];
+  NSMenuItem *amount = KFSubmenuItem(@"Amount", KFStepMenu(model, @[ @"Subtle", @"Medium", @"Strong" ], KFAmounts, YES), YES);
+  NSMenuItem *speed = KFSubmenuItem(@"Speed", KFStepMenu(model, @[ @"Slow", @"Medium", @"Fast" ], KFSpeeds, NO), YES);
+  __weak NSMenuItem *weakAmount = amount, *weakSpeed = speed;
+  void (^refresh)(KFPose *) = ^(KFPose *pose) {
+    weakAmount.enabled = KFMoving(pose);
+    weakSpeed.enabled = KFMoving(pose);
+  };
+  refresh(model.pose);
+  [model.refreshers addObject:refresh];
+  [menu addItem:amount];
+  [menu addItem:speed];
+  // A new seed each press, never the one shown.
+  [menu addItem:KFChoice(model, @"Randomize", [NSImage imageWithSystemSymbolName:@"dice" accessibilityDescription:nil], @"Randomize Out",
+                         nil, KFMoving, ^(KFPose *keypose) {
+                           uint32_t seed;
+                           do seed = arc4random();
+                           while (seed == keypose.timing.seed);
+                           return ^KFPose *(KFPose *pose) {
+                             return [pose poseByReplacingTiming:[pose.timing timingByReplacingSeed:seed]];
+                           };
+                         })];
   return menu;
 }
 
 NSMenu *KFKeyposeMenu(KFPose *keypose, BOOL first, BOOL isSwitch, KFKeyposeMenuChoice onChoice) {
+  KFKeyposeMenuModel *model = [[KFKeyposeMenuModel alloc] init];
+  model.pose = keypose;
+  model.onChoice = onChoice;
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Keypose"];
   menu.autoenablesItems = NO;
-  [menu addItem:KFSubmenuItem(@"In", KFInMenu(keypose, onChoice), !first && !isSwitch)];
-  if (!isSwitch) [menu addItem:KFSubmenuItem(@"Out", KFOutMenu(keypose, onChoice), YES)];
+  [menu addItem:KFSubmenuItem(@"In", KFInMenu(model), !first && !isSwitch)];
+  if (!isSwitch) [menu addItem:KFSubmenuItem(@"Out", KFOutMenu(model), YES)];
   return menu;
 }
 

@@ -21,9 +21,9 @@
 - (void)keyframe:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
   id<PROAPIAccessing> manager = self.apiManager;
   TextLook *shown = self.stylePanel.look;
-  if (!manager || layerIndex >= shown.layers.count) return;
+  if (!manager || (layerIndex != TextStyleTextGroup && layerIndex >= shown.layers.count)) return;
   KFSlotControl *control = TextStyleSlotControl(shown, layerIndex, parameter);
-  NSArray<NSNumber *> *values = TextStyleSlotValues(control, [shown.layers[layerIndex] valueForParameter:parameter]);
+  NSArray<NSNumber *> *values = TextStyleSlotValues(control, [self.stylePanel valueOfParameter:parameter layer:layerIndex]);
   BOOL on = [self controlsFor:control.key].state == ICKeyframeStateOn;
   KFHostEdit(manager, self, [(on ? @"Delete Keyframe " : @"Keyframe ") stringByAppendingString:control.name], ^BOOL(CMTime time) {
     return on ? KFSlotDeleteKeypose(manager, time, control.key) : KFSlotKey(manager, time, control, values) != 0;
@@ -37,7 +37,7 @@
                  change:(KFPose *_Nullable (^)(KFPose *keypose))change {
   id<PROAPIAccessing> manager = self.apiManager;
   TextLook *shown = self.stylePanel.look;
-  if (!manager || layerIndex >= shown.layers.count) return;
+  if (!manager || (layerIndex != TextStyleTextGroup && layerIndex >= shown.layers.count)) return;
   KFSlotControl *control = TextStyleSlotControl(shown, layerIndex, parameter);
   KFHostEdit(manager, self, [NSString stringWithFormat:@"%@ %@", undoName, control.name], ^BOOL(CMTime time) {
     return KFSlotChangeKeypose(manager, time, control.key, change);
@@ -48,7 +48,7 @@
 - (ICKeyframeControls *)controlsFor:(NSString *)key {
   NSArray<ICKeyframeControls *> *all = self.stylePanel.keyframeControls;
   NSUInteger index = 0;
-  for (TextExposedGroup *group in TextExposedGroups(self.stylePanel.look))
+  for (TextExposedGroup *group in TextStyleGroups(self.stylePanel.look))
     for (SSParameter *parameter in group.parameters) {
       if ([TextStyleControlKey(group.layerIndex, parameter.name) isEqualToString:key]) return index < all.count ? all[index] : nil;
       ++index;

@@ -179,9 +179,9 @@ BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *contr
         .modulationMins = ranged ? lower : NULL,
         .modulationMaxs = ranged ? upper : NULL,
         .modulationRangeCount = ranged ? components : 0,
-        .customMotion = true,
-        .motionAmount = pose.timing.amount,
+        .motionAmount = pose.timing.amount * KFMotionShare,
         .motionSpeed = pose.timing.speed,
+        .motionSeed = pose.timing.seed,
     };
   }
   if (count > keyposes.count)

@@ -162,6 +162,38 @@ static void testLastKeyposeMovesUntilTheClipEnds(void) {
   assert(moving > 1 && fabs(Sample(host, slot, width, 110 - 1.0 / 30) - 100) < 1e-6);
 }
 
+// The largest swing from `centre` between `from` and `to` seconds.
+static double Peak(SlotHost *host, UInt32 slot, KFSlotControl *control, double centre, double from, double to) {
+  double peak = 0;
+  for (double t = from; t <= to; t += 0.01) peak = fmax(peak, fabs(Sample(host, slot, control, t) - centre));
+  return peak;
+}
+
+// A keypose's Added Motion swings by its amount's share of the control's
+// range, Medium five percent, and its seed sets the motion's phases.
+static void testMotionFollowsTheKeyposeTiming(void) {
+  SlotHost *host = Host();
+  host.clipDuration = 20;
+  KFSlotControl *width = [[KFSlotControl alloc] initWithKey:@"0:uWidth" name:@"Width" componentCount:1 switch:NO lower:@[ @0 ] upper:@[ @200 ]];
+  UInt32 slot = KFSlotKey(host, At(1), width, @[ @50 ]);
+  KFSlotKey(host, At(3), width, @[ @100 ]);
+  KFSlotChangeKeypose(host, At(3), @"0:uWidth", ^(KFPose *keypose) {
+    return [keypose poseByReplacingAddedMotion:MTAddedMotionWave];
+  });
+  double medium = Peak(host, slot, width, 100, 4, 12);
+  assert(medium > 9.8 && medium <= 10 + 1e-6);
+  double before = Sample(host, slot, width, 5.3);
+  KFSlotChangeKeypose(host, At(3), @"0:uWidth", ^(KFPose *keypose) {
+    return [keypose poseByReplacingTiming:[keypose.timing timingByReplacingSeed:99]];
+  });
+  assert(fabs(Sample(host, slot, width, 5.3) - before) > 1e-3);
+  KFSlotChangeKeypose(host, At(3), @"0:uWidth", ^(KFPose *keypose) {
+    return [keypose poseByReplacingTiming:[keypose.timing timingByReplacingAmount:2]];
+  });
+  double strong = Peak(host, slot, width, 100, 4, 12);
+  assert(strong > 19.6 && strong <= 20 + 1e-6);
+}
+
 // Deleting removes the keypose at the playhead, within half a frame, and
 // nothing between keyposes.
 static void testDeletingKeyposes(void) {
@@ -206,9 +238,10 @@ int main(void) {
     testTimelineEditsKeepTransitions();
     testChangingKeyposes();
     testLastKeyposeMovesUntilTheClipEnds();
+    testMotionFollowsTheKeyposeTiming();
     testDeletingKeyposes();
     testFreeingAndFollowing();
   }
-  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, keyposes changed, the last moving until the clip ends, deletes, slots freed and followed passed");
+  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, keyposes changed, the last moving until the clip ends, motion sized by the range and seeded, deletes, slots freed and followed passed");
   return 0;
 }

@@ -45,7 +45,7 @@ Set `componentColorsVisible` when the graph displays the row's curves, including
 
 `ICMenuTextField` offers the same menu hook for a standalone label through `menuProvider`.
 
-`ICMenuToggleView` displays a checkmarked option that keeps its menu open when clicked. The plugin handles the `NSMenuItem` action and updates its state. Text starts at 28pt: the native 16pt heading inset plus 12pt.
+`ICMenuToggleView` displays a checkmarked option that keeps its menu open when clicked, optionally led by an icon (`icon`, a template image tinted as its title is, drawn by the view as Final Cut Pro shows no plug-in menu item images) and with a value at its right (`detail`). The plugin handles the `NSMenuItem` action and updates its state. Text starts at 28pt: the native 16pt heading inset plus 12pt.
 
 `ICPopUpButton` is a borderless `NSPopUpButton` with right-aligned text and drawn chevrons. Use its standard item, selection, and target/action APIs. Align its trailing edge with the row's final unit label to line up with numeric fields. Disabled text and chevrons use the shared disabled colour.
 

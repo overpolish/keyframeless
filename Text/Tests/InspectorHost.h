@@ -29,5 +29,7 @@
 // lists them, adds one with the value held at its time, and counts its calls.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray *> *> *keyframes;
 @property(nonatomic) NSInteger keyframeCalls;
-// The timing API's frame is a thirtieth of a second.
+// A colour is stored as four numbers and a point as two. The timing API's
+// frame is a thirtieth of a second, and its clip runs from
+// 0 for 10 seconds.
 @end

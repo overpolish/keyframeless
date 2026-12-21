@@ -17,11 +17,29 @@ void TextStyleSlotsRegister(void) {
   });
 }
 
+SSParameter *TextStyleSizeParameter(void) {
+  static SSParameter *size;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    size = [SSDirectives directivesInSource:@"// #float label=\"Size\" min=8 max=400 default=100\nuniform float uSize;\n"].parameters.firstObject;
+  });
+  return size;
+}
+
+NSArray<TextExposedGroup *> *TextStyleGroups(TextLook *look) {
+  TextExposedGroup *text = [[TextExposedGroup alloc] initWithIndex:TextStyleTextGroup
+                                                             title:@"Text"
+                                                            symbol:@"textformat.size"
+                                                        parameters:@[ TextStyleSizeParameter() ]];
+  return [@[ text ] arrayByAddingObjectsFromArray:TextExposedGroups(look)];
+}
+
 NSString *TextStyleControlKey(NSUInteger layerIndex, NSString *uniform) {
+  if (layerIndex == TextStyleTextGroup) return [@"text:" stringByAppendingString:uniform];
   return [NSString stringWithFormat:@"%lu:%@", (unsigned long)layerIndex, uniform];
 }
 
-KFSlotControl *TextStyleSlotControl(TextLook *look, NSUInteger layerIndex, SSParameter *parameter) {
+KFSlotControl *TextStyleSlotControl(TextLook *_Nullable look, NSUInteger layerIndex, SSParameter *parameter) {
   NSUInteger count = parameter.kind == SSParameterColor ? 4 : parameter.kind == SSParameterPoint ? 2 : 1;
   BOOL isColor = parameter.kind == SSParameterColor;
   NSMutableArray<NSNumber *> *lower = [NSMutableArray array], *upper = [NSMutableArray array];
@@ -31,7 +49,8 @@ KFSlotControl *TextStyleSlotControl(TextLook *look, NSUInteger layerIndex, SSPar
   }
   NSString *title = layerIndex < look.layers.count ? look.layers[layerIndex].title : @"";
   return [[KFSlotControl alloc] initWithKey:TextStyleControlKey(layerIndex, parameter.name)
-                                       name:[NSString stringWithFormat:@"%@ %@", title, parameter.label]
+                                       name:layerIndex == TextStyleTextGroup ? parameter.label
+                                                                             : [NSString stringWithFormat:@"%@ %@", title, parameter.label]
                              componentCount:count
                                      switch:parameter.kind == SSParameterBool
                                       lower:lower
@@ -63,9 +82,20 @@ void TextStyleSlotsApply(id<PROAPIAccessing> apiManager, CMTime time, TextLook *
     }
 }
 
+KFSlotControl *TextStyleSizeControl(void) {
+  return TextStyleSlotControl(nil, TextStyleTextGroup, TextStyleSizeParameter());
+}
+
+double TextStyleSlotsSize(id<PROAPIAccessing> apiManager, CMTime time, double size) {
+  KFSlotControl *control = TextStyleSizeControl();
+  UInt32 slot = KFSlotHolding(apiManager, control.key);
+  double sampled = size;
+  return slot && CMTIME_IS_NUMERIC(time) && KFSlotSample(apiManager, slot, control, time, &sampled) ? sampled : size;
+}
+
 void TextStyleSlotsFollowLook(id<PROAPIAccessing> apiManager, TextLook *look) {
   NSMutableDictionary<NSString *, NSString *> *names = [NSMutableDictionary dictionary];
-  for (TextExposedGroup *group in TextExposedGroups(look))
+  for (TextExposedGroup *group in TextStyleGroups(look))
     for (SSParameter *parameter in group.parameters) {
       KFSlotControl *control = TextStyleSlotControl(look, group.layerIndex, parameter);
       names[control.key] = control.name;

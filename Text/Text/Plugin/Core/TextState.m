@@ -81,9 +81,11 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
       ![get getBoolValue:&animateIn fromParameter:TextParameterAnimateIn atTime:time] ||
       ![get getBoolValue:&animateOut fromParameter:TextParameterAnimateOut atTime:time])
     return nil;
+  // Listed first, as Text's own easing works from the slots' keyframes.
+  KFSlotsRecordKeyframes(apiManager);
   TextColour colour = {red, green, blue, alpha};
   TextStyle *style = [[TextStyle alloc] initWithFontName:font ?: @""
-                                                    size:size
+                                                    size:TextStyleSlotsSize(apiManager, time, size)
                                                   colour:colour
                                              lineSpacing:spacing
                                                 tracking:tracking];
@@ -92,8 +94,6 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   // A clip whose host cannot read Word by Word keeps the look's own choice.
   if ([get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:time])
     parsedLook = [parsedLook lookRevealingWords:wordByWord];
-  // Listed first, as Text's own easing works from the slots' keyframes.
-  KFSlotsRecordKeyframes(apiManager);
   TextStyleSlotsApply(apiManager, time, parsedLook);
   return [[self alloc] initWithText:text ?: @""
                               style:style

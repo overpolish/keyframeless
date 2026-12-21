@@ -35,6 +35,7 @@ static const CGFloat TextStylePanelInset = 14;
 @property(nonatomic, readonly) NSMutableArray<TextStyleKeyframes *> *keyframes;
 // The animated controls' keyposes and the playhead, as last shown.
 @property(nonatomic, copy) NSDictionary<NSString *, NSArray<KFKeypose *> *> *keyframeLists;
+@property(nonatomic) double textSize;
 @property(nonatomic) double playhead, frameSeconds;
 @end
 
@@ -44,6 +45,8 @@ static const CGFloat TextStylePanelInset = 14;
 // showValueOf: updates them and their edits reach onEdit.
 - (NSArray<NSView *> *)rowsFor:(SSParameter *)parameter layer:(NSUInteger)layerIndex;
 - (void)showValueOf:(TextStyleBinding *)binding;
+// Whether `layerIndex` is a layer of the look shown or the Text group.
+- (BOOL)showsLayer:(NSUInteger)layerIndex;
 @end
 
 // Each control's keyframe controls (TextStylePanel+Keyframes.m).

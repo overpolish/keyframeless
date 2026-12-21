@@ -23,11 +23,11 @@ static NSString *Hex(NSView *row) {
   return ((ICColorRow *)row).hexField.stringValue;
 }
 
-// Two layers offering controls show as tabs, the front layer's first and
-// selected, each with its shader's symbol; picking a tab shows its rows and
-// reports it; a new value with the same controls updates the rows in place;
-// the panel asks for its tallest layer's rows and the bar. One layer's shows
-// under a heading with no bar, and a look offering nothing says so.
+// The Text group's Size and two layers offering controls show as tabs, Text
+// first and selected, then the front layer's, each with its symbol; picking a
+// tab shows its rows and reports it; a new value with the same controls
+// updates the rows in place; the panel asks for its tallest group's rows and
+// the bar. A look offering nothing shows Size alone under a heading.
 static void testTabsShowOneLayerAtATime(void) {
   TextStylePanel *panel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, 320, 400)];
   __block NSString *picked = nil;
@@ -36,33 +36,37 @@ static void testTabsShowOneLayerAtATime(void) {
   };
   [panel showLook:[TextLook lookWithJSONString:TextShadowLook]];
   NSArray<NSView *> *rows = panel.rows;
-  assert(rows.count == 2 && [rows[0] isKindOfClass:ICColorRow.class] && ((ICColorRow *)rows[0]).opensColorPanel);
-  assert([Hex(rows[0]) isEqualToString:@"#ff0000ff"] && [Hex(rows[1]) isEqualToString:@"#00000066"]);
+  assert(rows.count == 3 && [rows[0] isKindOfClass:ICSliderRow.class] && [rows[1] isKindOfClass:ICColorRow.class]);
+  assert(((ICColorRow *)rows[1]).opensColorPanel);
+  assert([Hex(rows[1]) isEqualToString:@"#ff0000ff"] && [Hex(rows[2]) isEqualToString:@"#00000066"]);
   // Rows line up with the panel's title and end at the keyframe column, the
   // panel's margin and a keyframe button from its right edge, with no room
   // kept for the inspector's gutters.
-  ICColorRow *first = (ICColorRow *)rows[0];
+  panel.selectedGroup = @"Outline";
+  ICColorRow *first = (ICColorRow *)rows[1];
   [first layoutSubtreeIfNeeded];
   NSRect label = [panel convertRect:first.titleLabel.frame fromView:first];
   NSRect hex = [panel convertRect:first.hexField.frame fromView:first];
   assert(fabs(NSMinX(label) - 14) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14 - ICKeyframeControlsWidth - 6)) < 0.5);
   assert(fabs(NSMaxX([panel convertRect:first.well.frame fromView:first]) + 6 - NSMinX(hex)) < 0.5);
+  panel.selectedGroup = @"Text";
   ICTabBar *bar = panel.tabBar;
-  assert(bar.tabs.count == 2 && [bar.tabs[0].title isEqualToString:@"Outline"] && [bar.tabs[1].title isEqualToString:@"Shadow"]);
-  assert(bar.selectedIndex == 0 && rows[0].window == nil && [rows[0] isDescendantOf:panel]);
-  [bar.tabs[1] performClick:nil];
-  assert([picked isEqualToString:@"Shadow"] && [panel.selectedGroup isEqualToString:@"Shadow"] && [rows[1] isDescendantOf:panel]);
-  assert(![rows[0] isDescendantOf:panel]);
+  assert(bar.tabs.count == 3 && [bar.tabs[0].title isEqualToString:@"Text"] && [bar.tabs[1].title isEqualToString:@"Outline"]);
+  assert([bar.tabs[2].title isEqualToString:@"Shadow"]);
+  assert(bar.selectedIndex == 0 && rows[0].window == nil && [rows[0] isDescendantOf:panel] && ![rows[1] isDescendantOf:panel]);
+  [bar.tabs[2] performClick:nil];
+  assert([picked isEqualToString:@"Shadow"] && [panel.selectedGroup isEqualToString:@"Shadow"] && [rows[2] isDescendantOf:panel]);
+  assert(![rows[0] isDescendantOf:panel] && ![rows[1] isDescendantOf:panel]);
   assert(fabs(panel.preferredHeight - (8 + ICInspectorRowHeight + 8 + ICTabBarHeight)) < 0.5);
   NSString *bluer = [TextShadowLook stringByReplacingOccurrencesOfString:@"#ff0000" withString:@"#0000ff"];
   [panel showLook:[TextLook lookWithJSONString:bluer]];
-  assert(panel.rows[0] == rows[0] && [Hex(rows[0]) isEqualToString:@"#0000ffff"] && [panel.selectedGroup isEqualToString:@"Shadow"]);
+  assert(panel.rows[1] == rows[1] && [Hex(rows[1]) isEqualToString:@"#0000ffff"] && [panel.selectedGroup isEqualToString:@"Shadow"]);
   NSString *outlineOnly = [TextShadowLook stringByReplacingOccurrencesOfString:@"\"values\": {\"uColor\": \"#00000066\"}, \"expose\": [\"uColor\"]"
                                                                     withString:@"\"values\": {\"uColor\": \"#00000066\"}"];
   [panel showLook:[TextLook lookWithJSONString:outlineOnly]];
-  assert(!panel.tabBar && panel.rows.count == 1 && [((NSTextField *)panel.placeholder).stringValue isEqualToString:@"Outline"]);
+  assert(panel.tabBar.tabs.count == 2 && panel.rows.count == 2);
   [panel showLook:[TextLook lookWithJSONString:@"{\"layers\": [{\"shader\": \"face\"}]}"]];
-  assert(!panel.rows.count && [panel.placeholder isKindOfClass:ICEmptyState.class] && !panel.tabBar);
+  assert(!panel.tabBar && panel.rows.count == 1 && [((NSTextField *)panel.placeholder).stringValue isEqualToString:@"Text"]);
 }
 
 // Changing the outline's colour rewrites that value in the clip's Look
@@ -74,7 +78,7 @@ static void testEditsRewriteTheLook(void) {
   host.values[@(TextParameterTemplate)] = @2;
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  ICColorRow *outline = (ICColorRow *)row.stylePanel.rows[0];
+  ICColorRow *outline = (ICColorRow *)row.stylePanel.rows[1];
   outline.onChange([NSColor colorWithSRGBRed:0 green:1 blue:0 alpha:1]);
   assert(host.writes == 1 && host.depthAtWrite == 1 && host.undoDepthAtWrite == 1);
   assert([host.undoName isEqualToString:@"Outline Color"]);
@@ -97,36 +101,44 @@ static NSArray<NSString *> *Names(NSMenu *menu) {
 
 static void testKeyframeControlsReportTheirControl(void) {
   TextStylePanel *panel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, 320, 400)];
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(900, 300, 320, 400)
+                                                 styleMask:NSWindowStyleMaskBorderless
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  window.releasedWhenClosed = NO;
+  [window.contentView addSubview:panel];
+  [window orderFront:nil];
   [panel showLook:[TextLook lookWithJSONString:TextShadowLook]];
   NSArray<ICKeyframeControls *> *controls = panel.keyframeControls;
-  assert(controls.count == 2 && fabs(NSMaxX(controls[0].frame) - (320 - 14)) < 0.5);
-  NSView *group = controls[0].superview;
-  NSPoint middle = NSMakePoint(NSMidX(controls[0].frame), NSMidY(controls[0].frame));
-  assert([group hitTest:[group convertPoint:middle toView:group.superview]] == controls[0]);
+  assert(controls.count == 3 && fabs(NSMaxX(controls[1].frame) - (320 - 14)) < 0.5);
+  NSView *group = controls[1].superview;
+  NSPoint middle = NSMakePoint(NSMidX(controls[1].frame), NSMidY(controls[1].frame));
+  assert([group hitTest:[group convertPoint:middle toView:group.superview]] == controls[1]);
   __block NSUInteger keyedLayer = NSNotFound;
   __block ICKeyframePart keyedPart = ICKeyframePartNext;
   panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part) {
     keyedLayer = [parameter.name isEqualToString:@"uColor"] ? layerIndex : NSNotFound;
     keyedPart = part;
   };
-  [controls[0] pressPart:ICKeyframePartDiamond];
+  [controls[1] pressPart:ICKeyframePartDiamond];
   assert(keyedLayer == 1 && keyedPart == ICKeyframePartDiamond);
   // Keyposes sit off the clip's frames; within half a frame is on one.
   KFPose *pose = [KFPose keyposeWithValues:@[ @0, @0, @0, @1 ]];
   NSArray *keyposes = @[ [KFKeypose keyposeAt:1 pose:pose], [KFKeypose keyposeAt:2.996 pose:pose] ];
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
-  assert(controls[0].state == ICKeyframeStateNone && controls[1].state == ICKeyframeStateOn);
-  assert(controls[1].hasPrevious && !controls[1].hasNext);
+  assert(controls[1].state == ICKeyframeStateNone && controls[2].state == ICKeyframeStateOn);
+  assert(controls[2].hasPrevious && !controls[2].hasNext);
   // A keypose after the first shows its Smooth arrival round and its hold
   // square; the first, which nothing moves into, a point.
-  assert(controls[1].arrival == ICKeyframeEdgeRound && controls[1].departure == ICKeyframeEdgeSquare);
+  assert(controls[2].arrival == ICKeyframeEdgeRound && controls[2].departure == ICKeyframeEdgeSquare);
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:1 frame:1.0 / 60];
-  assert(controls[1].arrival == ICKeyframeEdgePoint && controls[1].departure == ICKeyframeEdgeSquare);
+  assert(controls[2].arrival == ICKeyframeEdgePoint && controls[2].departure == ICKeyframeEdgeSquare);
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
   // On a keypose the diamond's menu offers Delete Keyframe, led by its icon,
   // which deletes once the menu has closed, and the keypose's In and Out,
-  // whose choices also wait for the menu to close.
-  NSMenu *onKeyframe = controls[1].diamondMenu();
+  // whose choices reach the row from the main queue and show in the menu at
+  // once, as it stays open.
+  NSMenu *onKeyframe = controls[2].diamondMenu();
   assert([Names(onKeyframe) isEqualToArray:(@[ @"Delete Keyframe", @"", @"In", @"Out" ])] && onKeyframe.itemArray[2].enabled);
   __block NSString *chosen = nil;
   __block KFPose * (^change)(KFPose *) = nil;
@@ -135,8 +147,9 @@ static void testKeyframeControlsReportTheirControl(void) {
     change = choice;
   };
   NSMenu *in = onKeyframe.itemArray[2].submenu;
-  [in performActionForItemAtIndex:[in indexOfItemWithTitle:@"Slow"]];
-  assert(!chosen);
+  NSMenuItem *slow = in.itemArray[(NSUInteger)[in indexOfItemWithTitle:@"Slow"]];
+  [in performActionForItemAtIndex:[in indexOfItem:slow]];
+  assert(!chosen && slow.state == NSControlStateValueOn);
   [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
   assert([chosen isEqualToString:@"Set In"] && change(pose).timing.duration == 1);
   assert([onKeyframe.itemArray[0].attributedTitle containsAttachmentsInRange:NSMakeRange(0, 1)]);
@@ -150,10 +163,11 @@ static void testKeyframeControlsReportTheirControl(void) {
   assert(deleted == 0);
   // Between keyposes, or before the first, there is no menu.
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:2 frame:1.0 / 60];
-  assert(controls[1].state == ICKeyframeStateBetween && controls[1].hasPrevious && controls[1].hasNext);
-  assert(!controls[1].diamondMenu());
+  assert(controls[2].state == ICKeyframeStateBetween && controls[2].hasPrevious && controls[2].hasNext);
+  assert(!controls[2].diamondMenu());
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:0.5 frame:1.0 / 60];
-  assert(!controls[1].diamondMenu());
+  assert(!controls[2].diamondMenu());
+  [window close];
 }
 
 // The Style row's diamond claims a slot for the control at the playhead,
@@ -170,14 +184,14 @@ static void testKeyframeButtonsClaimSlots(void) {
   host.time = CMTimeMake(1, 1);
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
-  [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
+  [row.stylePanel.keyframeControls[1] pressPart:ICKeyframePartDiamond];
   assert([host.undoName isEqualToString:@"Keyframe Outline Color"] && host.undoDepthAtWrite == 1);
   NSArray<NSArray *> *keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31=1:uColor"] && keyframes.count == 1);
   KFPose *keyed = keyframes[0][1];
   assert(keyed.values.count == 4 && keyed.values[0].floatValue == 1 && keyed.values[1].floatValue == 0);
   host.time = CMTimeMake(3, 1);
-  [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
+  [row.stylePanel.keyframeControls[1] pressPart:ICKeyframePartDiamond];
   keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 0.5);
   // A choice from the keypose's menu rewrites it in one undo step named for
@@ -194,6 +208,39 @@ static void testKeyframeButtonsClaimSlots(void) {
   assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 1);
 }
 
+// Size shows the size given; until keyframed, an edit writes Text's Size
+// parameter in one undo step named for it; its diamond keys it in its own
+// slot, and later edits key the slot, leaving the parameter as it was.
+static void testSizeWritesItsParameterUntilKeyframed(void) {
+  TextStyleSlotsRegister();
+  InspectorHost *host = [InspectorHost new];
+  host.values[@(TextParameterLook)] = TextShadowLook;
+  host.values[@(TextParameterTemplate)] = @0;
+  host.values[@(TextParameterSize)] = @100;
+  host.values[@(TextParameterStyleSlots)] = @"";
+  host.values[@(TextParameterStyleSlotFirst)] = [KFPose emptyPose];
+  host.flags[@(TextParameterStyleSlotFirst)] = @(kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_HIDDEN);
+  TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
+  [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
+  [row.stylePanel showTextSize:100];
+  ICSliderRow *size = (ICSliderRow *)row.stylePanel.rows[0];
+  assert([size.titleLabel.stringValue isEqualToString:@"Size"] && size.fields.firstObject.doubleValue == 100);
+  size.fields.firstObject.doubleValue = 140;
+  size.onValueCommit(size.fields.firstObject);
+  assert([host.values[@(TextParameterSize)] doubleValue] == 140 && [host.undoName isEqualToString:@"Size"] && host.undoDepthAtWrite == 1);
+  [row.stylePanel showTextSize:140];
+  [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
+  assert([host.undoName isEqualToString:@"Keyframe Size"] && [host.values[@(TextParameterStyleSlots)] isEqualToString:@"31=text:uSize"]);
+  NSArray<NSArray *> *keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert(keyframes.count == 1 && [((KFPose *)keyframes[0][1]).values[0] doubleValue] == 140);
+  host.time = CMTimeMake(3, 1);
+  size.fields.firstObject.doubleValue = 200;
+  size.onValueCommit(size.fields.firstObject);
+  keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert(keyframes.count == 2 && [((KFPose *)keyframes[1][1]).values[0] doubleValue] == 200);
+  assert([host.values[@(TextParameterSize)] doubleValue] == 140);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -201,8 +248,9 @@ int main(void) {
     testTabsShowOneLayerAtATime();
     testKeyframeControlsReportTheirControl();
     testKeyframeButtonsClaimSlots();
+    testSizeWritesItsParameterUntilKeyframed();
     testEditsRewriteTheLook();
   }
-  puts("StylePanelTests: a tab for each layer offering controls, values in place, edits written to the look in one undo step, keyframe controls claiming slots passed");
+  puts("StylePanelTests: a Text tab with Size and a tab for each layer offering controls, values in place, edits written to the look in one undo step, keyframe controls claiming slots, the keypose menu applying choices while open, Size written until keyframed passed");
   return 0;
 }

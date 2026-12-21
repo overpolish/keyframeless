@@ -81,6 +81,36 @@ static id InspectorStoredValue(id value) {
 - (BOOL)setIntValue:(int)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
   return [self write:@(value) to:parameterID];
 }
+- (BOOL)getFloatValue:(double *)value fromParameter:(UInt32)parameterID atTime:(CMTime)time {
+  id stored = self.values[@(parameterID)];
+  if (![stored isKindOfClass:NSNumber.class]) return NO;
+  *value = [stored doubleValue];
+  return YES;
+}
+- (BOOL)setFloatValue:(double)value toParameter:(UInt32)parameterID atTime:(CMTime)time {
+  return [self write:@(value) to:parameterID];
+}
+- (BOOL)getRedValue:(double *)red
+         greenValue:(double *)green
+          blueValue:(double *)blue
+         alphaValue:(double *)alpha
+      fromParameter:(UInt32)parameterID
+             atTime:(CMTime)time {
+  NSArray<NSNumber *> *stored = self.values[@(parameterID)];
+  if (![stored isKindOfClass:NSArray.class] || stored.count != 4) return NO;
+  *red = stored[0].doubleValue;
+  *green = stored[1].doubleValue;
+  *blue = stored[2].doubleValue;
+  *alpha = stored[3].doubleValue;
+  return YES;
+}
+- (BOOL)getXValue:(double *)x YValue:(double *)y fromParameter:(UInt32)parameterID atTime:(CMTime)time {
+  NSArray<NSNumber *> *stored = self.values[@(parameterID)];
+  if (![stored isKindOfClass:NSArray.class] || stored.count != 2) return NO;
+  *x = stored[0].doubleValue;
+  *y = stored[1].doubleValue;
+  return YES;
+}
 - (BOOL)getCustomParameterValue:(NSObject<NSSecureCoding, NSCopying> **)value
                   fromParameter:(UInt32)parameterID
                          atTime:(CMTime)time {
@@ -157,6 +187,12 @@ static id InspectorStoredValue(id value) {
 }
 - (void)frameDuration:(CMTime *)frameDuration {
   *frameDuration = CMTimeMake(1, 30);
+}
+- (void)startTimeForEffect:(CMTime *)startTime {
+  *startTime = kCMTimeZero;
+}
+- (void)durationTimeForEffect:(CMTime *)duration {
+  *duration = CMTimeMake(10, 1);
 }
 - (NSError *)removeKeyframeAtIndex:(NSUInteger)index fromParameter:(NSUInteger)parameterID andChannel:(NSUInteger)channel {
   self.keyframeCalls++;

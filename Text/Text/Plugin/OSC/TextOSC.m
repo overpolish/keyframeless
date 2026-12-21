@@ -9,6 +9,7 @@
 #import "TextFonts.h"
 #import "TextParameters.h"
 #import "TextSaidWordValue.h"
+#import "TextStyleSlots.h"
 
 @implementation TextOSC {
   // The geometry and box when the drag began; drags are measured from them.
@@ -91,7 +92,11 @@
   CGPoint unit = TextAnchorUnit(start.placement);
   BOOL centred = unit.x == 0.5 && (side || unit.y == 0.5);
   BOOL wrote = YES;
-  if (corner) wrote &= [set setFloatValue:next.size toParameter:TextParameterSize atTime:time];
+  // A keyframed Size is keyed in its slot, which overrides the parameter.
+  KFSlotControl *sizeControl = TextStyleSizeControl();
+  if (corner && KFSlotHolding(self.apiManager, sizeControl.key))
+    wrote &= KFSlotKey(self.apiManager, time, sizeControl, @[ @(next.size) ]) != 0;
+  else if (corner) wrote &= [set setFloatValue:next.size toParameter:TextParameterSize atTime:time];
   if (corner && start.lineSpacing != 0)
     wrote &= [set setFloatValue:next.lineSpacing toParameter:TextParameterLineSpacing atTime:time];
   if (side || (corner && start.placement.width > 0))

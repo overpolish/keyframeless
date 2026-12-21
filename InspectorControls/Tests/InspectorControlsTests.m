@@ -344,6 +344,35 @@ int main(void) {
       [NSGraphicsContext restoreGraphicsState];
       assert(([hoverBitmap colorAtX:150 y:11].alphaComponent > 0.5)==highlight.boolValue);
     }
+    // An icon draws before the title, which moves past it, and a detail at
+    // the option's right; without them neither place is drawn.
+    NSBitmapImageRep *(^draw)(ICMenuToggleView *) = ^NSBitmapImageRep *(ICMenuToggleView *view) {
+      NSBitmapImageRep *bitmap=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+          pixelsWide:(NSInteger)NSWidth(view.bounds) pixelsHigh:22 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+          isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+      [view highlight:NO];
+      [NSGraphicsContext saveGraphicsState];
+      NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+      [view drawRect:view.bounds];
+      [NSGraphicsContext restoreGraphicsState];
+      return bitmap;
+    };
+    BOOL (^inked)(NSBitmapImageRep *, NSInteger, NSInteger, NSInteger) = ^BOOL(NSBitmapImageRep *bitmap, NSInteger from, NSInteger to, NSInteger y) {
+      for (NSInteger x = from; x < to; ++x) if ([bitmap colorAtX:x y:y].alphaComponent > 0.3) return YES;
+      return NO;
+    };
+    NSBitmapImageRep *plain = draw(toggle);
+    assert(!inked(plain, 29, 47, 2) && !inked(plain, (NSInteger)NSWidth(toggle.bounds) - 40, (NSInteger)NSWidth(toggle.bounds) - 12, 11));
+    NSImage *square = [NSImage imageWithSize:NSMakeSize(20, 20) flipped:NO drawingHandler:^BOOL(NSRect bounds) {
+      [NSColor.blackColor set];
+      NSRectFill(bounds);
+      return YES;
+    }];
+    square.template = YES;
+    toggle.icon = square;
+    toggle.detail = @"0.8 s";
+    NSBitmapImageRep *decorated = draw(toggle);
+    assert(inked(decorated, 29, 47, 2) && inked(decorated, (NSInteger)NSWidth(toggle.bounds) - 40, (NSInteger)NSWidth(toggle.bounds) - 12, 11));
 
     row.fields[0].doubleValue = 12.3456;
     assert(fabs(row.fields[0].doubleValue - 12.3456) < 1e-12);

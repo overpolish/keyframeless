@@ -15,15 +15,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// The Style panel's contents: what the clip's template offers to adjust
-// (TextExposure.h), one layer's controls at a time, chosen from a bar of tabs
-// along the bottom, each the layer's symbol over its title; a template
-// offering one layer's shows them under a heading instead. Each control is
+// The Style panel's contents: the text's Size, then what the clip's template
+// offers to adjust (TextExposure.h), one group's controls at a time, chosen
+// from a bar of tabs along the bottom, each the group's symbol over its
+// title; a template offering nothing shows Size under a heading instead. Each control is
 // one of the inspector's own rows: a colour well, which opens the colour
 // panel, and hex field for a colour, a slider for a number, a switch, and X
 // and Y sliders for a point in ems, with Final Cut Pro's keyframe controls at
 // its right (ICKeyframeControls). On a keypose the diamond is amber, and its
-// menu offers Delete Keyframe. With nothing offered it says so.
+// menu offers Delete Keyframe and the keypose's In and Out (KFKeyposeMenu.h).
 //
 // It asks to be as tall as its tallest layer's controls and the bar, so the
 // bar stays put from tab to tab, up to TextStylePanelMostHeight, past which
@@ -39,10 +39,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onEdit)(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value);
 // Called when the user presses one of a control's keyframe controls.
 @property(nonatomic, copy, nullable) void (^onKeyframe)(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part);
-// Called after the diamond's menu closes with a choice of In or Out for the
-// control's keypose on the playhead: its undo step's name and the change.
+// Called with a choice of In or Out for the control's keypose on the playhead
+// from the diamond's menu, which stays open for more: its undo step's name
+// and the change.
 @property(nonatomic, copy, nullable) void (^onKeyposeChoice)
     (NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
+// The value `parameter` shows: for the Text group's Size, the size last
+// shown (showTextSize:), else the look's.
+- (simd_float4)valueOfParameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex;
+// Shows the text's size in the Text group's Size row.
+- (void)showTextSize:(double)size;
 // Shows each keyframed control's keyposes, by its key (TextStyleControlKey),
 // against the playhead at `playhead` in seconds: whether it is on one, within
 // half of a `frame`, and which way there are more.

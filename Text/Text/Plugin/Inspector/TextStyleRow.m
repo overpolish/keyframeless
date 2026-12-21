@@ -120,8 +120,9 @@ static NSValue *TextRememberedPanelPlace(void) {
 }
 
 // The value is set in the look as it stands now, so edits made meanwhile
-// elsewhere, in the Creator or another panel, are kept. A keyframed control is
-// set in its slot at the playhead instead, which the host keys there.
+// elsewhere, in the Creator or another panel, are kept; Size is set in Text's
+// Size parameter. A keyframed control is set in its slot at the playhead
+// instead, which the host keys there.
 - (void)write:(simd_float4)value toParameter:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex {
   id<PROAPIAccessing> manager = _apiManager;
   if (!manager) return;
@@ -130,6 +131,7 @@ static NSValue *TextRememberedPanelPlace(void) {
     id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
     KFSlotControl *control = TextStyleSlotControl(self.stylePanel.look, layerIndex, parameter);
     if (KFSlotHolding(manager, control.key)) return KFSlotKey(manager, time, control, TextStyleSlotValues(control, value)) != 0;
+    if (layerIndex == TextStyleTextGroup) return [set setFloatValue:value.x toParameter:TextParameterSize atTime:time];
     NSString *json = nil;
     if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return NO;
     TextLook *look = [TextLook lookWithJSONString:json];
@@ -165,6 +167,9 @@ static NSValue *TextRememberedPanelPlace(void) {
   NSString *json = nil;
   if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return;
   // Keyframed controls show their slots' values at the playhead.
+  double size = 0;
+  if ([get getFloatValue:&size fromParameter:TextParameterSize atTime:action.currentTime])
+    [_stylePanel showTextSize:TextStyleSlotsSize(_apiManager, action.currentTime, size)];
   TextLook *look = [TextLook lookWithJSONString:json];
   TextStyleSlotsApply(_apiManager, action.currentTime, look);
   [_stylePanel showKeyframes:KFSlotsKeyposes(_apiManager)

@@ -5,9 +5,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Added Motion's swing at its peak at amount 1, as a share of a control's
+// range.
+extern const double KFMotionShare;
+
 // The transition into a keypose and the motion during the hold after it.
 // Duration belongs to the transition, in seconds; amount, speed and seed to
-// the Added Motion.
+// the Added Motion: amount and speed multiply its Medium strength, a swing of
+// KFMotionShare of the control's range, and its Medium pace, Wave once a
+// second; the seed sets its phases.
 @interface KFPoseTiming : NSObject <NSSecureCoding, NSCopying>
 // Half a second in, with Added Motion at its default amount and speed.
 + (instancetype)defaultTiming;
@@ -15,6 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (KFPoseTiming *)timingByReplacingDuration:(double)duration;
 - (KFPoseTiming *)timingByReplacingAmount:(double)amount;
 - (KFPoseTiming *)timingByReplacingSpeed:(double)speed;
+- (KFPoseTiming *)timingByReplacingSeed:(uint32_t)seed;
 @property(nonatomic, readonly) double duration;
 @property(nonatomic, readonly) double amount;
 @property(nonatomic, readonly) double speed;

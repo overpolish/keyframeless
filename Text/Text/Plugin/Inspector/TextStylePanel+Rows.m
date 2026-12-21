@@ -19,9 +19,13 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
 
 @implementation TextStylePanel (Rows)
 
+- (BOOL)showsLayer:(NSUInteger)layerIndex {
+  return layerIndex == TextStyleTextGroup || layerIndex < self.look.layers.count;
+}
+
 - (void)showValueOf:(TextStyleBinding *)binding {
-  if (binding.layerIndex >= self.look.layers.count) return;
-  simd_float4 value = [self.look.layers[binding.layerIndex] valueForParameter:binding.parameter];
+  if (![self showsLayer:binding.layerIndex]) return;
+  simd_float4 value = [self valueOfParameter:binding.parameter layer:binding.layerIndex];
   if ([binding.row isKindOfClass:ICColorRow.class]) {
     ICColorRow *row = (ICColorRow *)binding.row;
     if (!simd_equal(TextStyleValueOfColour(row.color), value)) row.color = TextStyleColour(value);
@@ -76,7 +80,7 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
     return @[ [self slider:parameter.label parameter:parameter layer:layerIndex axis:0 minimum:parameter.minimum maximum:parameter.maximum] ];
   case SSParameterPoint: {
     // A point is in ems from the text box's centre, as in the Creator.
-    simd_float4 value = [self.look.layers[layerIndex] valueForParameter:parameter];
+    simd_float4 value = [self valueOfParameter:parameter layer:layerIndex];
     float reach = MAX(fabsf(value.x), fabsf(value.y)) > 4 ? 12 : 4;
     return @[
       [self slider:[parameter.label stringByAppendingString:@" X"] parameter:parameter layer:layerIndex axis:0 minimum:-reach maximum:reach],
@@ -93,7 +97,7 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
                    axis:(NSInteger)axis
                 minimum:(double)minimum
                 maximum:(double)maximum {
-  NSUInteger digits = parameter.kind == SSParameterInt ? 0 : 2;
+  NSUInteger digits = parameter.kind == SSParameterInt || layerIndex == TextStyleTextGroup ? 0 : 2;
   ICSliderRow *row = [[ICSliderRow alloc] initWithLabel:label identifier:0 suffix:@"" fractionDigits:digits];
   row.sliderView.minValue = minimum;
   row.sliderView.maxValue = maximum;
@@ -103,8 +107,8 @@ static simd_float4 TextStyleValueOfColour(NSColor *color) {
   __weak TextStylePanel *weakSelf = self;
   row.onValueCommit = ^(ICValueTextField *field) {
     TextStylePanel *panel = weakSelf;
-    if (!panel || layerIndex >= panel.look.layers.count) return;
-    simd_float4 value = [panel.look.layers[layerIndex] valueForParameter:parameter];
+    if (![panel showsLayer:layerIndex]) return;
+    simd_float4 value = [panel valueOfParameter:parameter layer:layerIndex];
     if (axis == 1) value.y = (float)field.doubleValue;
     else value.x = (float)field.doubleValue;
     [panel edit:layerIndex parameter:parameter value:value];

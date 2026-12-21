@@ -58,8 +58,11 @@ int main(void) {
     id<MTLTexture> output = [metal.device newTextureWithDescriptor:descriptor];
     CGRect whole = {CGPointZero, Frame4K};
     printf("%-12s %5s %9s %9s %9s %9s %10s\n", "template", "size", "pose ms", "render ms", "max ms", "frames/s", "soak MB");
-    // KF_BENCHMARK_ONLY="box,glow" limits the run to those templates.
+    // KF_BENCHMARK_ONLY="box,glow" limits the run to those templates, and
+    // KF_BENCHMARK_MOVING_SIZE=1 changes the size a little every frame, as a
+    // keyframed Size does, so no frame finds its layout already made.
     NSString *only = @(getenv("KF_BENCHMARK_ONLY") ?: "");
+    BOOL movingSize = getenv("KF_BENCHMARK_MOVING_SIZE") != NULL;
     NSSet<NSString *> *chosen = only.length ? [NSSet setWithArray:[only componentsSeparatedByString:@","]] : nil;
     for (TextTemplate *textTemplate in templates) for (size_t sized = 0; sized < sizeof TypeSizes / sizeof *TypeSizes; ++sized) {
       if (chosen && ![chosen containsObject:textTemplate.identifier]) continue;
@@ -68,7 +71,7 @@ int main(void) {
       for (int i = 0; i < Warm + Timed; ++i) {
         @autoreleasepool {
           double elapsed = 3.0 * i / (Warm + Timed), started = Now();
-          TextState *state = StateAt(textTemplate, elapsed, size);
+          TextState *state = StateAt(textTemplate, elapsed, movingSize ? size + 0.01 * i : size);
           double posed = Now();
           if (!TextRenderExposed(state, Frame4K, whole, whole, metal, output, nil, NULL)) return 1;
           double rendered = Now();

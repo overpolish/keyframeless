@@ -6,68 +6,71 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static double mt_seed_hash(int seed, int index) {
-    unsigned v = (unsigned)(seed * 2654435761u + index * 2246822519u);
-    v ^= v >> 16; v *= 0x45d9f3b; v ^= v >> 16;
+static double mt_seed_hash(uint32_t seed, uint32_t index) {
+    uint32_t v = seed * 2654435761u + index * 2246822519u;
+    v ^= v >> 16; v *= 0x45d9f3bu; v ^= v >> 16;
     return (double)(v & 0xFFFF) / 65535.0;
 }
 
-// Hold algorithms adapted from KKEasing. Component seeds keep independent
-// axes distinct while producing the same motion on every evaluation.
-static double mt_motion_factor(double t, MTAddedMotion motion, size_t component,
-                               double amount, double speed, uint32_t baseSeed) {
-    t = fmax(0.0, fmin(1.0, t));
-    int seed = (int)baseSeed;
-    if (component > 0) {
-        seed = (int)(baseSeed ^ ((unsigned)component * 0x9E3779B9u));
-        if (seed == 0) seed = (int)component + 1;
-    }
-    double envelope = sin(t * M_PI);
-    if (motion == MTAddedMotionWave) {
-        double phase = seed ? mt_seed_hash(seed, 0) * M_PI * 2.0 : 0.0;
-        return 1.0 + amount * 0.45 * sin(t * M_PI * 12.0 * speed + phase) * envelope;
-    }
+// Each component sways out of step with the others, its phases drawn from the
+// destination's seed and its index, so a seed gives the same motion on every
+// evaluation and another seed a different one.
+static uint32_t mt_component_seed(uint32_t seed, size_t component) {
+    return seed ^ ((uint32_t)component * 0x9E3779B9u);
+}
+
+// The shape of the hold motion between -1 and 1, `seconds` into the hold, at
+// rates in cycles per second scaled by `speed`. Wave is one sine at 1 cycle a
+// second; Wiggle mixes four quicker ones, weighted towards the slowest; and
+// Handheld five octaves from 0.4 cycles a second, each half the last, as a
+// held camera drifts slowly and shakes a little. The seed sets each sine's
+// phase and detunes Wiggle and Handheld slightly.
+static double mt_motion_shape(MTAddedMotion motion, double seconds, double speed, uint32_t seed) {
+    double turn = 2.0 * M_PI * seconds * speed;
+    if (motion == MTAddedMotionWave) return sin(turn + mt_seed_hash(seed, 0) * 2.0 * M_PI);
     if (motion == MTAddedMotionWiggle) {
-        double f0=17.0,f1=31.0,f2=59.0,f3=97.0,p0=0,p1=0,p2=0,p3=0;
-        if (seed) {
-            f0=13.0+mt_seed_hash(seed,0)*10.0; f1=27.0+mt_seed_hash(seed,1)*12.0;
-            f2=47.0+mt_seed_hash(seed,2)*24.0; f3=79.0+mt_seed_hash(seed,3)*36.0;
-            p0=mt_seed_hash(seed,4)*M_PI*2.0; p1=mt_seed_hash(seed,5)*M_PI*2.0;
-            p2=mt_seed_hash(seed,6)*M_PI*2.0; p3=mt_seed_hash(seed,7)*M_PI*2.0;
+        static const double rates[4] = {1.5, 2.7, 5.2, 8.6}, weights[4] = {0.4, 0.3, 0.2, 0.1};
+        double sum = 0.0;
+        for (uint32_t k = 0; k < 4; ++k) {
+            double detune = 1.0 + 0.2 * (mt_seed_hash(seed, k + 8) - 0.5);
+            sum += weights[k] * sin(turn * rates[k] * detune + mt_seed_hash(seed, k) * 2.0 * M_PI);
         }
-        double noise = sin(t * f0 * 3.0 * speed + p0) * 0.4 + sin(t * f1 * 3.0 * speed + p1) * 0.3 +
-                       sin(t * f2 * 3.0 * speed + p2) * 0.2 + sin(t * f3 * 3.0 * speed + p3) * 0.1;
-        return 1.0 + amount * 0.24 * noise * envelope;
+        return sum;
     }
     if (motion == MTAddedMotionHandheld) {
-        double sum = 0.0, norm = 0.0, amp = 1.0;
-        for (int k = 0; k < 5; ++k) {
-            double phase = seed ? mt_seed_hash(seed, k) * M_PI * 2.0 : k * 1.2399;
-            double detune = 1.0 + 0.03 * (mt_seed_hash(seed, k + 16) - 0.5);
-            double cycles = 3.75 * pow(2.0, k) * detune;
-            sum += amp * sin(t * 2.0 * M_PI * cycles * speed + phase);
-            norm += amp; amp *= 0.5;
+        double sum = 0.0, norm = 0.0, weight = 1.0;
+        for (uint32_t k = 0; k < 5; ++k) {
+            double detune = 1.0 + 0.06 * (mt_seed_hash(seed, k + 16) - 0.5);
+            sum += weight * sin(turn * 0.4 * pow(2.0, k) * detune + mt_seed_hash(seed, k) * 2.0 * M_PI);
+            norm += weight; weight *= 0.5;
         }
-        return 1.0 + amount * 0.36 * (sum / norm) * envelope;
+        return sum / norm;
     }
-    return 1.0;
+    return 0.0;
 }
 
-// Hold motion uses the authored source amplitude, including a range fallback
-// at zero. Transition values are never multiplied by Added Motion.
-static double mt_motion_amplitude(double value, const MTDestination *d, size_t component) {
-    if (fabs(value) >= 1.0e-6) return value;
+// Rises from nothing over the hold's first quarter second, or its first
+// quarter when shorter, and falls the same way at its end, so the motion
+// starts and stops still and keeps a steady strength between.
+static double mt_motion_envelope(double seconds, double hold) {
+    double fade = fmin(0.25, hold / 4.0);
+    if (fade <= 0.0) return 0.0;
+    double edge = fmax(0.0, fmin(1.0, fmin(seconds, hold - seconds) / fade));
+    return edge * edge * (3.0 - 2.0 * edge);
+}
+
+// The swing's full size for a component: its range when it has one, else the
+// size of its value, so a share of it means the same on any control.
+static double mt_motion_scale(double value, const MTDestination *d, size_t component) {
     if (d->modulationMins && d->modulationMaxs && component < d->modulationRangeCount) {
         double range = d->modulationMaxs[component] - d->modulationMins[component];
-        if (range > 0.0) return range * 0.25;
+        if (range > 0.0) return range;
     }
-    return value;
+    return fabs(value);
 }
 
-static bool mt_motion_enabled(const MTDestination *d, size_t component) {
-    return (!d->customMotionComponents || (component<32 && (d->motionComponentMask & (UINT32_C(1)<<component)))) &&
-           d->addedMotion != MTAddedMotionNone &&
-           (!d->customMotion || d->motionAmount > 0.0);
+static bool mt_motion_enabled(const MTDestination *d) {
+    return d->addedMotion != MTAddedMotionNone && d->motionAmount > 0.0;
 }
 
 // Adapted from KKEasing's Elastic at its default intensity and frequency:
@@ -124,12 +127,11 @@ static double mt_raw_component(const MTDestination *d, size_t count, size_t c, d
     double hold = span-duration;
     double progress = duration > 0.0 ? mt_base_progress(fmax(0.0, fmin(1.0, (seconds - start) / duration)), b->easing) : 0.0;
     double value = (1.0 - progress) * a->values[c] + progress * b->values[c];
-    if (mt_motion_enabled(a,c) && hold>0.0 && seconds<start) {
-        double local=fmax(0.0,fmin(1.0,(seconds-a->arrival)/hold));
-        double amount = a->customMotion ? a->motionAmount : 1.0;
-        double speed = a->customMotion ? a->motionSpeed : 1.0;
-        value += (mt_motion_factor(local,a->addedMotion,(a->customMotionComponents && a->motionLinked) ? 0 : c,amount,speed,a->customMotionComponents ? a->motionSeed : 0)-1.0)*
-                 mt_motion_amplitude(a->values[c],a,c);
+    if (mt_motion_enabled(a) && hold>0.0 && seconds<start) {
+        double into = fmax(0.0, seconds - a->arrival);
+        value += a->motionAmount * mt_motion_scale(a->values[c], a, c) *
+                 mt_motion_shape(a->addedMotion, into, a->motionSpeed, mt_component_seed(a->motionSeed, c)) *
+                 mt_motion_envelope(into, hold);
     }
     return value;
 }
@@ -158,7 +160,7 @@ static double mt_hermite(const MTDestination *d, size_t count, size_t c,
 // clear of both keys so their authored values remain exact.
 static double mt_transition_component(const MTDestination *d,size_t count,size_t c,double seconds) {
     for (size_t i=1;i<count;i++) {
-        if (!mt_motion_enabled(&d[i-1],c)) continue;
+        if (!mt_motion_enabled(&d[i-1])) continue;
         double span=d[i].arrival-d[i-1].arrival;
         double duration=fmin(d[i].duration,span), hold=span-duration;
         double window=0.42*fmin(hold,duration);
@@ -183,7 +185,7 @@ bool MTSample(const MTDestination *d, size_t count, size_t components,
         for (size_t c = 0; c < d[i].modulationRangeCount; ++c)
             if (!isfinite(d[i].modulationMins[c]) || !isfinite(d[i].modulationMaxs[c]) ||
                 d[i].modulationMaxs[c] < d[i].modulationMins[c]) return false;
-        if (d[i].customMotion &&
+        if (d[i].addedMotion != MTAddedMotionNone &&
             (!isfinite(d[i].motionAmount) || d[i].motionAmount < 0.0 ||
              !isfinite(d[i].motionSpeed) || d[i].motionSpeed <= 0.0)) return false;
     }
@@ -194,8 +196,8 @@ bool MTSample(const MTDestination *d, size_t count, size_t components,
             double nextSpan=d[i+1].arrival-d[i].arrival;
             double previousTransition=fmin(d[i].duration,previousSpan);
             double nextHold=nextSpan-fmin(d[i+1].duration,nextSpan);
-            bool incomingHold=mt_motion_enabled(&d[i-1],c) && previousTransition==0.0;
-            bool outgoingHold=mt_motion_enabled(&d[i],c) && nextHold>0.0;
+            bool incomingHold=mt_motion_enabled(&d[i-1]) && previousTransition==0.0;
+            bool outgoingHold=mt_motion_enabled(&d[i]) && nextHold>0.0;
             if (!incomingHold && !outgoingHold) continue;
             // Preserve explicit zero-duration cuts instead of rounding them.
             if (previousTransition==0.0 && d[i-1].values[c]!=d[i].values[c]) continue;

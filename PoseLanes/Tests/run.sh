@@ -23,8 +23,8 @@ for suite in SlotTests:SlotHost.m MenuTests:; do
     -I "$timing/include" -fmodule-map-file="$test_tmp/MotionTiming.modulemap" \
     -I "$inspector/include" -fmodule-map-file="$test_tmp/InspectorControls.modulemap" \
     -I "$sources" -I "$root/PoseLanes/Tests" -F "$sdk" \
-    -framework AppKit -framework Foundation -framework CoreMedia \
-    "$root/PoseLanes/Tests/$name.m" ${extra:+"$root/PoseLanes/Tests/$extra"} "$sources"/*.m "$inspector/ICSpeedIcon.m" "$test_tmp/MotionTiming.o" \
+    -framework AppKit -framework Foundation -framework CoreMedia -framework QuartzCore \
+    "$root/PoseLanes/Tests/$name.m" ${extra:+"$root/PoseLanes/Tests/$extra"} "$sources"/*.m "$inspector"/*.m "$test_tmp/MotionTiming.o" \
     -o "$test_tmp/$name"
   "$test_tmp/$name"
 done

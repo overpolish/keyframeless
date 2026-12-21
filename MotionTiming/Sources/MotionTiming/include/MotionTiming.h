@@ -34,18 +34,17 @@ typedef struct {
     double duration;
     const double *values;
     MTEasing easing;
-    MTAddedMotion addedMotion; // Modulation owned by this destination's outgoing interval.
-    const double *modulationMins; // Optional per-component zero-centred range.
+    MTAddedMotion addedMotion; // Motion during the hold after this destination.
+    const double *modulationMins; // Optional per-component range for the motion's size.
     const double *modulationMaxs;
     size_t modulationRangeCount;
-    bool customMotion; // When true, use motionAmount and motionSpeed below.
-    double motionAmount; // Motion intensity; must be finite and nonnegative when custom.
-    double motionSpeed; // Motion frequency multiplier; must be finite and positive when custom.
-    // Opt in to explicit component options; omitted fields use the defaults below.
-    bool customMotionComponents;
+    // With added motion: the swing at its peak as a share of the component's
+    // range, or of its value without one, finite and nonnegative; a multiplier
+    // on the motion's rates in cycles per second, finite and positive; and the
+    // seed its phases come from.
+    double motionAmount;
+    double motionSpeed;
     uint32_t motionSeed;
-    bool motionLinked;
-    uint32_t motionComponentMask; // Low bits select components; zero selects none.
 } MTDestination;
 
 /// Holds the preceding destination until arrival-duration, then smoothly
@@ -54,13 +53,14 @@ typedef struct {
 /// Destinations must have finite, nonnegative times/durations, strictly
 /// increasing arrivals, and componentCount finite values each. Returns false
 /// for invalid input and leaves output untouched. No allocation or host state.
-/// Outgoing addedMotion uses intensity/frequency=1 unless customMotion is true,
-/// in which case motionAmount and motionSpeed control intensity and frequency.
-/// Motion runs during the hold, with a 0.42-span Hermite handoff into the
+/// Added motion runs during the hold after its destination, timed in seconds
+/// from the arrival so its pace does not depend on the hold's length; Wave
+/// sways once a second at speed 1. It fades in and out over a quarter second,
+/// or a quarter of a shorter hold, with a 0.42-span Hermite handoff into the
 /// plain transition. Available-time transitions have no hold and no added motion.
 /// Joins touching motion pass through each key exactly; zero-duration cuts stay exact.
-/// Optional modulation ranges have modulationRangeCount entries in both arrays;
-/// they supply quarter-range amplitude when a component value is zero.
+/// Optional modulation ranges have modulationRangeCount entries in both arrays
+/// and give the motion its size.
 /// Output must not overlap the input values.
 bool MTSample(const MTDestination *destinations, size_t count,
               size_t componentCount, double seconds, double *output);

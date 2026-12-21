@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 // The keypose menu: In and Out offered where they apply, with icons, the
-// keypose's settings checked, each choice changing the keypose and named for its undo
-// step; and the diamond's halves for each setting.
+// keypose's settings checked, each choice changing the keypose and named for
+// its undo step, the menu staying open and following each choice, Randomize
+// drawing other phases; and the diamond's halves for each setting.
 #import <assert.h>
 #import <stdio.h>
 
@@ -41,11 +42,15 @@ static KFPose *Choose(NSMenu *menu, NSString *title, KFPose *keypose, NSString *
   return chosenChange(keypose);
 }
 
-// Whether `item` shows an icon before its title, drawn into the title as
-// Final Cut Pro shows no menu item images, and keeps its plain title.
+// Whether `item` is drawn by a view that keeps the menu open.
+static BOOL KeepsOpen(NSMenuItem *item) {
+  return [item.view isKindOfClass:ICMenuToggleView.class];
+}
+
+// Whether `item` shows an icon before its title, drawn by its view as Final
+// Cut Pro shows no menu item images.
 static BOOL HasIcon(NSMenuItem *item) {
-  NSAttributedString *shown = item.attributedTitle;
-  return shown.length && [shown containsAttachmentsInRange:NSMakeRange(0, 1)] && ![item.title containsString:@"\uFFFC"];
+  return KeepsOpen(item) && ((ICMenuToggleView *)item.view).icon != nil;
 }
 
 static KFPose *WithDuration(KFPose *keypose, double seconds) {
@@ -73,7 +78,7 @@ static void testMenuOffersWhatApplies(void) {
   KFPose *custom = [WithDuration(keypose, 0.8) poseByReplacingEasing:MTEasingSpring];
   in = Item(Menu(custom, NO, NO), @"In").submenu;
   assert([Checked(in) isEqualToArray:(@[ @"Spring", @"Custom" ])] && !Item(in, @"Custom").enabled);
-  assert([Item(in, @"Custom").attributedTitle.string hasSuffix:@"0.8 s"] && HasIcon(Item(in, @"Custom")));
+  assert([((ICMenuToggleView *)Item(in, @"Custom").view).detail isEqualToString:@"0.8 s"] && HasIcon(Item(in, @"Custom")));
   in = Item(Menu(WithDuration(keypose, 0), NO, NO), @"In").submenu;
   assert([Checked(in) isEqualToArray:@[ @"Cut" ]]);
   KFPose *moving = [[keypose poseByReplacingAddedMotion:MTAddedMotionWiggle]
@@ -101,10 +106,39 @@ static void testChoicesChangeTheKeypose(void) {
   assert(bounce.easing == MTEasingBounce && bounce.timing.duration == 0.5);
   KFPose *handheld = Choose(out, @"Handheld", keypose, @"Set Out");
   assert(handheld.addedMotion == MTAddedMotionHandheld && handheld.timing.duration == 0.5);
-  assert(Choose(out, @"None", keypose, @"Set Out").addedMotion == MTAddedMotionNone);
   KFPose *strong = Choose(Item(out, @"Amount").submenu, @"Strong", keypose, @"Set Out");
   assert(strong.timing.amount == 2 && strong.timing.speed == 1 && strong.addedMotion == MTAddedMotionWave);
+  assert(Choose(Item(out, @"Amount").submenu, @"Subtle", keypose, @"Set Out").timing.amount == 0.4);
   assert(Choose(Item(out, @"Speed").submenu, @"Fast", keypose, @"Set Out").timing.speed == 2);
+  assert(Choose(out, @"None", keypose, @"Set Out").addedMotion == MTAddedMotionNone);
+}
+
+// Every choice keeps the menu open, and the menu follows each one: its
+// checkmarks move, Amount, Speed and Randomize light up once there is
+// motion, and Randomize draws a new seed each press, the same however often
+// that press's change is applied.
+static void testMenuStaysOpenAndFollows(void) {
+  KFPose *keypose = [KFPose keyposeWithValues:@[ @1 ]];
+  NSMenu *menu = Menu(keypose, NO, NO);
+  NSMenu *in = Item(menu, @"In").submenu, *out = Item(menu, @"Out").submenu;
+  NSMenu *amounts = Item(out, @"Amount").submenu;
+  for (NSMenu *submenu in @[ in, out, amounts, Item(out, @"Speed").submenu ])
+    for (NSMenuItem *item in submenu.itemArray)
+      assert(item.separatorItem || item.submenu || KeepsOpen(item));
+  Choose(in, @"Slow", keypose, @"Set In");
+  Choose(in, @"Linear", keypose, @"Set In");
+  assert([Checked(in) isEqualToArray:(@[ @"Linear", @"Slow" ])]);
+  assert(!Item(out, @"Randomize").enabled && !Item(out, @"Amount").enabled);
+  Choose(out, @"Wave", keypose, @"Set Out");
+  assert([Checked(out) isEqualToArray:@[ @"Wave" ]] && Item(out, @"Amount").enabled && Item(out, @"Randomize").enabled);
+  assert(((NSControl *)Item(out, @"Randomize").view).enabled);
+  Choose(amounts, @"Strong", keypose, @"Set Out");
+  assert([Checked(amounts) isEqualToArray:@[ @"Strong" ]]);
+  uint32_t seed = Choose(out, @"Randomize", keypose, @"Randomize Out").timing.seed;
+  assert(seed != keypose.timing.seed && chosenChange(keypose).timing.seed == seed);
+  assert(Choose(out, @"Randomize", keypose, @"Randomize Out").timing.seed != seed);
+  Choose(out, @"None", keypose, @"Set Out");
+  assert(!Item(out, @"Amount").enabled && !Item(out, @"Randomize").enabled);
 }
 
 // Halves: none before the first keypose, then the curve's shape, square for a
@@ -144,8 +178,9 @@ int main(void) {
     [NSApplication sharedApplication];
     testMenuOffersWhatApplies();
     testChoicesChangeTheKeypose();
+    testMenuStaysOpenAndFollows();
     testEdgesShowTheTiming();
   }
-  puts("MenuTests: In and Out offered where they apply with the keypose's settings checked, choices changing the keypose, diamond halves passed");
+  puts("MenuTests: In and Out offered where they apply with the keypose's settings checked, choices changing the keypose, the menu staying open and following them, diamond halves passed");
   return 0;
 }

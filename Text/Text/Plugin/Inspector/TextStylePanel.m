@@ -76,7 +76,7 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
 
 - (void)showLook:(TextLook *)look {
   _look = look;
-  NSArray<TextExposedGroup *> *groups = TextExposedGroups(look);
+  NSArray<TextExposedGroup *> *groups = TextStyleGroups(look);
   NSString *shape = TextStyleShape(groups);
   if (![shape isEqualToString:_shown ?: @"-"]) {
     _shown = shape;
@@ -96,14 +96,6 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   _tabBar = nil;
   _placeholder = nil;
   CGFloat width = NSWidth(self.bounds);
-  if (!groups.count) {
-    TextStyleGroupView *view = [self groupViewWithWidth:width];
-    ICEmptyState *empty = [[ICEmptyState alloc] initWithSymbolName:@"paintpalette"];
-    empty.message = @"This style has nothing to adjust.";
-    empty.frame = NSMakeRect(0, 0, width, TextStyleEmptyHeight);
-    [view addSubview:empty];
-    _placeholder = empty;
-  }
   for (TextExposedGroup *group in groups) {
     TextStyleGroupView *view = [self groupViewWithWidth:width];
     [_titles addObject:group.title];
@@ -144,6 +136,18 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   [self showKeyframeStates];
   [self showSelectedGroup];
   [self reportHeight];
+}
+
+- (simd_float4)valueOfParameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
+  if (layerIndex == TextStyleTextGroup) return (simd_float4){(float)self.textSize, 0, 0, 0};
+  return layerIndex < self.look.layers.count ? [self.look.layers[layerIndex] valueForParameter:parameter] : (simd_float4){0, 0, 0, 0};
+}
+
+- (void)showTextSize:(double)size {
+  if (size == self.textSize) return;
+  self.textSize = size;
+  for (TextStyleBinding *binding in self.bindings)
+    if (binding.layerIndex == TextStyleTextGroup) [self showValueOf:binding];
 }
 
 - (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame {
