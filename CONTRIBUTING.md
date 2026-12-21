@@ -4,6 +4,8 @@
 
 - `Text/` owns the Text generator: its parameters, layout, rendering of its content, inspector, and what its on-screen control's boxes are and what dragging them writes.
 - `ControlGeometry/` holds host-independent control geometry in plain C.
+- `MotionTiming/` holds keyframe timing and Added Motion in plain C, with no Foundation, FxPlug or UI code.
+- `PoseLanes/` holds keyframed values in a plugin's custom parameters: the pose each keyframe holds, slots claimed at run time, start keyframes kept in step, and following edits made in the host's timeline. Plugins register their slots and describe their controls; nothing here knows a plugin's parameters.
 - `RenderSupport/` holds Metal plumbing shared by every plugin: per-GPU resources, distance fields and copies.
 - `ShaderSupport/` turns Shadertoy-style GLSL with control directives into Metal pipelines, knowing nothing of what a host gives the shader.
 - `CodeEditor/` holds the GLSL code editor, with no FxPlug code and no plugin's vocabulary.

@@ -11,11 +11,9 @@
 
 @implementation TextStyleRow (Keyframes)
 
-// A control's name as its slot and undo step show it: its layer's title and
-// its own label.
+// A control's name as its slot and undo step show it.
 - (NSString *)nameOf:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
-  NSString *title = layerIndex < self.stylePanel.look.layers.count ? self.stylePanel.look.layers[layerIndex].title : @"Style";
-  return [NSString stringWithFormat:@"%@ %@", title, parameter.label];
+  return TextStyleSlotControl(self.stylePanel.look, layerIndex, parameter).name;
 }
 
 // On a keyframe the diamond deletes it; otherwise it keys the control at the
@@ -24,11 +22,11 @@
   id<PROAPIAccessing> manager = self.apiManager;
   TextLook *shown = self.stylePanel.look;
   if (!manager || layerIndex >= shown.layers.count) return;
-  simd_float4 value = [shown.layers[layerIndex] valueForParameter:parameter];
-  NSString *name = [self nameOf:parameter layer:layerIndex], *key = TextStyleControlKey(layerIndex, parameter.name);
-  BOOL on = [self controlsFor:key].state == ICKeyframeStateOn;
-  KFHostEdit(manager, self, [(on ? @"Delete Keyframe " : @"Keyframe ") stringByAppendingString:name], ^BOOL(CMTime time) {
-    return on ? TextStyleSlotDeleteKeyframe(manager, time, key) : TextStyleSlotKeyframe(manager, time, key, name, value) != 0;
+  KFSlotControl *control = TextStyleSlotControl(shown, layerIndex, parameter);
+  NSArray<NSNumber *> *values = TextStyleSlotValues(control, [shown.layers[layerIndex] valueForParameter:parameter]);
+  BOOL on = [self controlsFor:control.key].state == ICKeyframeStateOn;
+  KFHostEdit(manager, self, [(on ? @"Delete Keyframe " : @"Keyframe ") stringByAppendingString:control.name], ^BOOL(CMTime time) {
+    return on ? KFSlotDeleteKeypose(manager, time, control.key) : KFSlotKey(manager, time, control, values) != 0;
   });
   [self.clock refreshNow];
 }
@@ -55,9 +53,9 @@ typedef struct {
   if (!manager) return step;
   KFInHostAction(manager, self, ^BOOL(CMTime time) {
     step.now = CMTimeGetSeconds(time);
-    step.frame = TextStyleSlotsFrame(manager);
-    for (NSNumber *at in TextStyleSlotsKeyframeTimes(manager, time)[key]) {
-      double t = at.doubleValue, half = step.frame / 2;
+    step.frame = KFSlotsFrame(manager);
+    for (KFKeypose *keyframe in KFSlotsKeyposes(manager)[key]) {
+      double t = keyframe.time, half = step.frame / 2;
       if (forward ? t > step.now + half && !(t >= step.target) : t < step.now - half && !(t <= step.target)) step.target = t;
     }
     return YES;
@@ -95,15 +93,29 @@ typedef struct {
 - (void)releaseEmptySlots {
   if (self.releasing) return;
   NSMutableArray<NSNumber *> *empty = [NSMutableArray array];
-  for (NSNumber *slot in TextStyleSlotsClaimed(self.apiManager))
-    if (TextStyleSlotLostKeyframes(self.apiManager, slot.unsignedIntValue)) [empty addObject:slot];
+  for (NSNumber *slot in KFSlotsClaimed(self.apiManager))
+    if (KFSlotLostKeyframes(self.apiManager, slot.unsignedIntValue)) [empty addObject:slot];
   if (!empty.count) return;
   self.releasing = YES;
   __weak TextStyleRow *weakSelf = self;
   [self later:^(id<PROAPIAccessing> manager, CMTime time) {
-    for (NSNumber *slot in empty) TextStyleSlotRelease(manager, time, slot.unsignedIntValue);
+    for (NSNumber *slot in empty) KFSlotRelease(manager, time, slot.unsignedIntValue);
     TextStyleRow *row = weakSelf;
     row.releasing = NO;
+  }];
+}
+
+// Keyframes moved or deleted in Video Animation are followed once the mouse
+// is up. The host gives no call when it changes them, so the Style row, always
+// present, looks on each refresh.
+- (void)followTimeline {
+  if (self.following || !KFSlotsNeedReconcile(self.apiManager)) return;
+  self.following = YES;
+  __weak TextStyleRow *weakSelf = self;
+  [self later:^(id<PROAPIAccessing> manager, CMTime __unused time) {
+    KFSlotsReconcile(manager);
+    TextStyleRow *row = weakSelf;
+    row.following = NO;
   }];
 }
 

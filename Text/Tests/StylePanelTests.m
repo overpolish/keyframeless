@@ -8,7 +8,7 @@
 #import "TextStylePanel.h"
 #import "TextShaderLibrary.h"
 #import "TextStyleRow.h"
-#import "TextStyleSlotValue.h"
+#import "TextStyleSlots.h"
 
 #import <assert.h>
 #import <stdio.h>
@@ -84,8 +84,16 @@ static void testEditsRewriteTheLook(void) {
 
 // Each control has keyframe controls at the panel's right margin on its first
 // row, over the rows, so a click there reaches them; a press reports the
-// control and the part; keyframe times show whether the playhead is on one and
-// which way there are more.
+// control and the part; keyframes show whether the playhead is on one, how
+// its value arrives and leaves, and which way there are more.
+// A menu's item names, without the icons their titles lead with.
+static NSArray<NSString *> *Names(NSMenu *menu) {
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  for (NSMenuItem *item in menu.itemArray)
+    [names addObject:[item.title stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\uFFFC\u2002"]]];
+  return names;
+}
+
 static void testKeyframeControlsReportTheirControl(void) {
   TextStylePanel *panel = [[TextStylePanel alloc] initWithFrame:NSMakeRect(0, 0, 320, 400)];
   [panel showLook:[TextLook lookWithJSONString:TextShadowLook]];
@@ -102,30 +110,57 @@ static void testKeyframeControlsReportTheirControl(void) {
   };
   [controls[0] pressPart:ICKeyframePartDiamond];
   assert(keyedLayer == 1 && keyedPart == ICKeyframePartDiamond);
-  // Keyframes sit off the clip's frames; within half a frame is on one.
-  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @2.996 ]} at:3 frame:1.0 / 60];
+  // Keyposes sit off the clip's frames; within half a frame is on one.
+  KFPose *pose = [KFPose keyposeWithValues:@[ @0, @0, @0, @1 ]];
+  NSArray *keyposes = @[ [KFKeypose keyposeAt:1 pose:pose], [KFKeypose keyposeAt:2.996 pose:pose] ];
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
   assert(controls[0].state == ICKeyframeStateNone && controls[1].state == ICKeyframeStateOn);
   assert(controls[1].hasPrevious && !controls[1].hasNext);
-  [panel showKeyframeTimes:@{@"0:uColor" : @[ @1, @2.996 ]} at:2 frame:1.0 / 60];
+  // On a keypose the diamond's menu offers Delete Keyframe, led by its icon,
+  // which deletes once the menu has closed.
+  NSMenu *onKeyframe = controls[1].diamondMenu();
+  assert([Names(onKeyframe) isEqualToArray:@[ @"Delete Keyframe" ]]);
+  assert([onKeyframe.itemArray[0].attributedTitle containsAttachmentsInRange:NSMakeRange(0, 1)]);
+  __block NSUInteger deleted = NSNotFound;
+  panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *__unused parameter, ICKeyframePart part) {
+    deleted = part == ICKeyframePartDiamond ? layerIndex : NSNotFound;
+  };
+  [onKeyframe performActionForItemAtIndex:0];
+  assert(deleted == NSNotFound);
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  assert(deleted == 0);
+  // Between keyposes, or before the first, there is no menu.
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:2 frame:1.0 / 60];
   assert(controls[1].state == ICKeyframeStateBetween && controls[1].hasPrevious && controls[1].hasNext);
+  assert(!controls[1].diamondMenu());
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:0.5 frame:1.0 / 60];
+  assert(!controls[1].diamondMenu());
 }
 
 // The Style row's diamond claims a slot for the control at the playhead,
-// keyed with the value the panel shows, in one undo step named for it.
+// keyed with the value the panel shows, in one undo step named for it; keyed
+// again later, the keypose eases in from a start placed before it.
 static void testKeyframeButtonsClaimSlots(void) {
+  TextStyleSlotsRegister();
   InspectorHost *host = [InspectorHost new];
   host.values[@(TextParameterLook)] = TextShadowLook;
   host.values[@(TextParameterTemplate)] = @0;
   host.values[@(TextParameterStyleSlots)] = @"";
-  host.values[@(TextParameterStyleSlotFirst)] = [TextStyleSlotValue emptyValue];
-  host.flags[@(TextParameterStyleSlotFirst)] = @(kFxParameterFlag_HIDDEN);
+  host.values[@(TextParameterStyleSlotFirst)] = [KFPose emptyPose];
+  host.flags[@(TextParameterStyleSlotFirst)] = @(kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_HIDDEN);
+  host.time = CMTimeMake(1, 1);
   TextStyleRow *row = [[TextStyleRow alloc] initWithAPIManager:host clock:[[KFInspectorClock alloc] initWithManager:host]];
   [row.stylePanel showLook:[TextLook lookWithJSONString:TextShadowLook]];
   [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
   assert([host.undoName isEqualToString:@"Keyframe Outline Color"] && host.undoDepthAtWrite == 1);
-  assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31"] && host.keyframes[@(TextParameterStyleSlotFirst)].count == 1);
-  TextStyleSlotValue *keyed = host.keyframes[@(TextParameterStyleSlotFirst)][0][1];
-  assert([keyed.control isEqualToString:@"1:uColor"] && keyed.value.x == 1 && keyed.value.y == 0);
+  NSArray<NSArray *> *keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert([host.values[@(TextParameterStyleSlots)] isEqualToString:@"31=1:uColor"] && keyframes.count == 1);
+  KFPose *keyed = keyframes[0][1];
+  assert(keyed.role == KFPoseRoleKeypose && keyed.values.count == 4 && keyed.values[0].floatValue == 1 && keyed.values[1].floatValue == 0);
+  host.time = CMTimeMake(3, 1);
+  [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
+  keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert(keyframes.count == 3 && fabs([keyframes[1][0] doubleValue] - 2.5) < 1e-3 && ((KFPose *)keyframes[1][1]).role == KFPoseRoleStart);
 }
 
 int main(void) {

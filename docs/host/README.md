@@ -8,6 +8,7 @@ What Final Cut Pro, Motion and the FxPlug SDK actually do, as found while buildi
 | [On-screen controls](on-screen-controls.md) | Canvas and object space, drawing into the viewer, writes and undo from a control, redraws |
 | [Rendering](rendering.md) | Threads, plugin state, tiling, GPU selection, output formats |
 | [Parameters](parameters.md) | Identifiers, string parameters, reading values, FCPXML import and export, keyframes, what Video Animation lists, hiding, renaming, flags |
+| [Keyframe speed](keyframes.md) | What a custom parameter's keyframes offer, Final Cut Pro's Speed menu, its ease curves, speeds as keyframes are added and deleted |
 | [Inspector](inspector.md) | Custom views, host actions from a view, polling, menus, hidden values |
 | [Time](time.md) | Render time, timeline time, project start timecode, moving the playhead, where a title's keyframes sit, when a new keyframe counts |
 | [Registration](registration.md) | PlugInKit, where plugins appear in Motion, Motion templates for Final Cut Pro |

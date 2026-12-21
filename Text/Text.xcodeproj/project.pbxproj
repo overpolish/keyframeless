@@ -20,6 +20,7 @@
 		D1000000000000000000002C /* OnScreenControls in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000067 /* OnScreenControls */; };
 		D1000000000000000000002D /* InspectorControls in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006C /* InspectorControls */; };
 		D1000000000000000000002E /* PluginHost in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006D /* PluginHost */; };
+		D10000000000000000000072 /* PoseLanes in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000071 /* PoseLanes */; };
 		D1000000000000000000002F /* inspector-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000001A /* inspector-logo.png */; };
 		D10000000000000000000032 /* ShaderSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D1000000000000000000006F /* ShaderSupport */; };
 		D10000000000000000000033 /* CodeEditor in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000035 /* CodeEditor */; };
@@ -117,6 +118,7 @@
 				D1000000000000000000002C /* OnScreenControls in Frameworks */,
 				D1000000000000000000002D /* InspectorControls in Frameworks */,
 				D1000000000000000000002E /* PluginHost in Frameworks */,
+				D10000000000000000000072 /* PoseLanes in Frameworks */,
 				D10000000000000000000026 /* PluginManager.framework in Frameworks */,
 				D10000000000000000000024 /* Foundation.framework in Frameworks */,
 				D10000000000000000000025 /* AppKit.framework in Frameworks */,
@@ -213,6 +215,7 @@
 				D10000000000000000000067 /* OnScreenControls */,
 				D1000000000000000000006C /* InspectorControls */,
 				D1000000000000000000006D /* PluginHost */,
+				D10000000000000000000071 /* PoseLanes */,
 			);
 			productName = "XPC Service";
 			productReference = D10000000000000000000013 /* Text XPC Service.pluginkit */;
@@ -252,6 +255,7 @@
 				D10000000000000000000069 /* XCLocalSwiftPackageReference "../OnScreenControls" */,
 				D1000000000000000000006A /* XCLocalSwiftPackageReference "../InspectorControls" */,
 				D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */,
+				D10000000000000000000070 /* XCLocalSwiftPackageReference "../PoseLanes" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D10000000000000000000003 /* Products */;
@@ -641,6 +645,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../ShaderSupport;
 		};
+		D10000000000000000000070 /* XCLocalSwiftPackageReference "../PoseLanes" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../PoseLanes;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -673,6 +681,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D1000000000000000000006B /* XCLocalSwiftPackageReference "../PluginHost" */;
 			productName = PluginHost;
+		};
+		D10000000000000000000071 /* PoseLanes */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10000000000000000000070 /* XCLocalSwiftPackageReference "../PoseLanes" */;
+			productName = PoseLanes;
 		};
 		D1000000000000000000006F /* ShaderSupport */ = {
 			isa = XCSwiftPackageProductDependency;

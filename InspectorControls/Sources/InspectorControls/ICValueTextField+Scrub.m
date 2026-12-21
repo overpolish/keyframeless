@@ -87,6 +87,7 @@ static NSCursor *ICBlankCursor(void) {
     }
   }
   if (!scrubbing) {
+    [self takeKeyboard];
     self.userClickPending = YES;
     self.inMouseDown = YES;
     if ([self.window makeFirstResponder:self]) [self selectText:nil];

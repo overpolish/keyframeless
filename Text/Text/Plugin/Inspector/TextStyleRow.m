@@ -125,10 +125,8 @@ static NSValue *TextRememberedPanelPlace(void) {
   KFHostEdit(manager, self, [self nameOf:parameter layer:layerIndex], ^BOOL(CMTime time) {
     id<FxParameterRetrievalAPI_v6> get = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
     id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
-    NSString *key = TextStyleControlKey(layerIndex, parameter.name);
-    UInt32 slot = TextStyleSlotHolding(manager, time, key);
-    if (slot)
-      return [set setCustomParameterValue:[TextStyleSlotValue valueWithControl:key value:value] toParameter:slot atTime:time];
+    KFSlotControl *control = TextStyleSlotControl(self.stylePanel.look, layerIndex, parameter);
+    if (KFSlotHolding(manager, control.key)) return KFSlotKey(manager, time, control, TextStyleSlotValues(control, value)) != 0;
     NSString *json = nil;
     if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return NO;
     TextLook *look = [TextLook lookWithJSONString:json];
@@ -151,24 +149,25 @@ static NSValue *TextRememberedPanelPlace(void) {
   // Slots follow the template, and are named again as a project opens.
   if (changed || !_followed) {
     _followed = YES;
-    [self later:^(id<PROAPIAccessing> manager, CMTime time) {
+    [self later:^(id<PROAPIAccessing> manager, CMTime __unused time) {
       id<FxParameterRetrievalAPI_v6> reader = [manager apiForProtocol:@protocol(FxParameterRetrievalAPI_v6)];
       NSString *look = nil;
       if ([reader getStringParameterValue:&look fromParameter:TextParameterLook])
-        TextStyleSlotsFollowLook(manager, time, [TextLook lookWithJSONString:look]);
+        TextStyleSlotsFollowLook(manager, [TextLook lookWithJSONString:look]);
     }];
   }
   [self releaseEmptySlots];
+  [self followTimeline];
   // The look is read only while the panel shows it.
   if (!self.panel.showing) return;
   NSString *json = nil;
   if (![get getStringParameterValue:&json fromParameter:TextParameterLook]) return;
   // Keyframed controls show their slots' values at the playhead.
   TextLook *look = [TextLook lookWithJSONString:json];
-  TextStyleSlotsApplyHeld(_apiManager, action.currentTime, look);
-  [_stylePanel showKeyframeTimes:TextStyleSlotsKeyframeTimes(_apiManager, action.currentTime)
-                              at:CMTimeGetSeconds(action.currentTime)
-                           frame:TextStyleSlotsFrame(_apiManager)];
+  TextStyleSlotsApply(_apiManager, action.currentTime, look);
+  [_stylePanel showKeyframes:KFSlotsKeyposes(_apiManager)
+                          at:CMTimeGetSeconds(action.currentTime)
+                       frame:KFSlotsFrame(_apiManager)];
   NSString *shown = look.JSONString;
   if ([shown isEqualToString:_lookJSON]) return;
   _lookJSON = shown;

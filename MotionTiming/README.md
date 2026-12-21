@@ -1,0 +1,20 @@
+# MotionTiming
+
+A C library for keyframe timing and Added Motion. It has no dependency on Foundation, FxPlug, or UI code.
+
+Each destination contains an arrival time, an incoming duration, an easing type, and a vector of values. The values move together. The evaluator holds the previous value until the transition begins, so a hold does not need an extra keyframe. Easing options are Smooth (smoothstep), Linear, Ease In (quadratic), Ease Out (quadratic), Spring, which overshoots the destination and rings back, and Bounce, which reaches it, falls back and settles without passing it. Spring and Bounce are Mirage's Elastic and Bounce curves at their default strength.
+
+A destination's Added Motion (Wave, Wiggle or Handheld) plays during the hold that follows it and hands over to the next transition through a Hermite blend, so the value keeps moving into the transition instead of stopping. Motion after the last destination needs a final destination at the end of the clip with the same values.
+
+The caller supplies times in seconds and can sample in any order. The same inputs always produce the same result. Saving values, handling undo, and converting host time are the caller's responsibility. See [MotionTiming.h](Sources/MotionTiming/include/MotionTiming.h) for input requirements and behavior at keyframe boundaries.
+
+## Build and test
+
+From the repository root:
+
+```sh
+swift build --package-path MotionTiming
+MotionTiming/Tests/run.sh
+```
+
+Tests run with AddressSanitizer and UndefinedBehaviorSanitizer. Plugins link the library as a static Swift package.

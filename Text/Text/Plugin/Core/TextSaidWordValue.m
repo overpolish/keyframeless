@@ -5,14 +5,13 @@
 
 #import "TextSaidWordValue.h"
 
-#import "TextStyleSlots.h"
-
 #import "TextParameters.h"
+#import "TextStyleSlots.h"
 
 NSSet<Class> *TextCustomParameterClasses(UInt32 parameterID) {
   if (parameterID == TextParameterSaidWord) return [NSSet setWithObject:TextSaidWordValue.class];
   if (parameterID >= TextParameterStyleSlotFirst && parameterID < TextParameterStyleSlotFirst + TextStyleSlotCount)
-    return [NSSet setWithObject:TextStyleSlotValue.class];
+    return [NSSet setWithObjects:KFPose.class, KFPoseTiming.class, nil];
   BOOL row = parameterID == TextParameterHeader || parameterID == TextParameterFontRow ||
              parameterID == TextParameterTemplateRow || parameterID == TextParameterTextRow ||
              parameterID == TextParameterStyleRow || parameterID == TextParameterAnimateRow;

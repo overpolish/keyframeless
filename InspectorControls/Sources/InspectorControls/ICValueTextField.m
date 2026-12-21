@@ -126,7 +126,18 @@
   [self trackScrubFromMouseDown:event];
 }
 
+// A scrub or a click is no reason to take the keyboard from the host; typing
+// is, so the field makes its window key as editing begins (ICFloatingPanel).
+- (BOOL)needsPanelToBecomeKey {
+  return NO;
+}
+
+- (void)takeKeyboard {
+  if (!self.window.isKeyWindow) [self.window makeKeyWindow];
+}
+
 - (void)beginClickEditing:(NSEvent *)event {
+  [self takeKeyboard];
   self.userClickPending = YES;
   self.inMouseDown = YES;
   [super mouseDown:event];
@@ -184,6 +195,7 @@
   if (!self.inMouseDown && !self.icNavigatingAway) [self.window makeFirstResponder:nil];
 }
 - (void)focusForKeyboardNavigation {
+  [self takeKeyboard];
   self.userClickPending = YES;
   if ([self.window makeFirstResponder:self]) [self selectText:nil];
 }

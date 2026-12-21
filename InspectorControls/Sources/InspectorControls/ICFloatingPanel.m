@@ -45,6 +45,9 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 @end
 
 @implementation ICPanelHeaderView
+- (BOOL)acceptsFirstMouse:(NSEvent *)__unused event {
+  return YES;
+}
 - (void)mouseDown:(NSEvent *)event {
   [self.panel beginDragAtScreenPoint:ICCursorScreenPoint(event)];
 }
@@ -86,7 +89,13 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
                                   backing:NSBackingStoreBuffered
                                     defer:YES]))
     return nil;
-  self.becomesKeyOnlyIfNeeded = NO;
+  // The panel takes the keyboard only to type into a field. Clicks, drags and
+  // the colour well leave it with the host, so its shortcuts and its own
+  // windows keep working from the first click; a panel that took the keyboard
+  // on every click left the host a click short each time the user went back
+  // to it, and the first click on many of the panel's controls went to making
+  // it key.
+  self.becomesKeyOnlyIfNeeded = YES;
   // In the plug-in's process activation changes constantly, and a panel that
   // hid on each deactivation would also lose its link to the inspector.
   self.hidesOnDeactivate = NO;
@@ -180,8 +189,8 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   _bodyView.frame = NSMakeRect(0, 0, width, MAX(0, top - ICPanelHeaderHeight));
 }
 
-// Shown with orderFront, so opening leaves the host the keyboard; a click
-// inside makes the panel key.
+// Shown with orderFront, so opening leaves the host the keyboard; typing into
+// a field makes the panel key (becomesKeyOnlyIfNeeded).
 - (BOOL)canBecomeKeyWindow {
   return YES;
 }

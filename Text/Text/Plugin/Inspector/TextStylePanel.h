@@ -11,6 +11,7 @@
 @import simd;
 
 #import "TextLook.h"
+#import "TextStyleSlots.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -21,7 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 // one of the inspector's own rows: a colour well, which opens the colour
 // panel, and hex field for a colour, a slider for a number, a switch, and X
 // and Y sliders for a point in ems, with Final Cut Pro's keyframe controls at
-// its right (ICKeyframeControls). With nothing offered it says so.
+// its right (ICKeyframeControls). On a keypose the diamond is amber, and its
+// menu offers Delete Keyframe. With nothing offered it says so.
 //
 // It asks to be as tall as its tallest layer's controls and the bar, so the
 // bar stays put from tab to tab, up to TextStylePanelMostHeight, past which
@@ -37,10 +39,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onEdit)(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value);
 // Called when the user presses one of a control's keyframe controls.
 @property(nonatomic, copy, nullable) void (^onKeyframe)(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part);
-// Shows each keyframed control's keyframes, by its key (TextStyleControlKey),
-// as times in seconds, against the playhead at `playhead`: whether it is on
-// one, within half of a `frame`, and which way there are more.
-- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead frame:(double)frame;
+// Shows each keyframed control's keyposes, by its key (TextStyleControlKey),
+// against the playhead at `playhead` in seconds: whether it is on one, within
+// half of a `frame`, and which way there are more.
+- (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame;
 // The height the panel asks for, and a call when it changes.
 @property(nonatomic, readonly) CGFloat preferredHeight;
 @property(nonatomic, copy, nullable) void (^onPreferredHeight)(CGFloat height);

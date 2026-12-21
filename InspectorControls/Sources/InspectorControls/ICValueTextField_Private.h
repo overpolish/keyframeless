@@ -25,4 +25,7 @@
 - (BOOL)eventIsOverValue:(NSEvent *)event;
 - (void)blurForOutsideClick:(NSEvent *)event;
 - (void)focusForKeyboardNavigation;
+// Makes the window key as editing begins: a field is the one part of a
+// floating panel that needs the keyboard.
+- (void)takeKeyboard;
 @end

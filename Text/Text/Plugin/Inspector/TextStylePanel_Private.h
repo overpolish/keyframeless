@@ -32,8 +32,8 @@ static const CGFloat TextStylePanelInset = 14;
 @property(nonatomic, readonly) NSMutableArray<NSView *> *rowViews;
 @property(nonatomic, readonly) NSMutableArray<TextStyleBinding *> *bindings;
 @property(nonatomic, readonly) NSMutableArray<TextStyleKeyframes *> *keyframes;
-// The animated controls' keyframe times and the playhead, as last shown.
-@property(nonatomic, copy) NSDictionary<NSString *, NSArray<NSNumber *> *> *keyframeTimes;
+// The animated controls' keyposes and the playhead, as last shown.
+@property(nonatomic, copy) NSDictionary<NSString *, NSArray<KFKeypose *> *> *keyframeLists;
 @property(nonatomic) double playhead, frameSeconds;
 @end
 

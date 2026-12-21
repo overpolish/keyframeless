@@ -18,6 +18,15 @@ typedef NS_ENUM(NSInteger, ICKeyframeState) {
   ICKeyframeStateOn,
 };
 
+// How a keyframe's value arrives, the left half of its glyph, or leaves, the
+// right half, as Final Cut Pro's Video Animation draws it: a point for a
+// steady move, round for a slow one, square for a hold.
+typedef NS_ENUM(NSInteger, ICKeyframeEdge) {
+  ICKeyframeEdgePoint,
+  ICKeyframeEdgeRound,
+  ICKeyframeEdgeSquare,
+};
+
 typedef NS_ENUM(NSInteger, ICKeyframePart) {
   ICKeyframePartPrevious,
   ICKeyframePartNext,
@@ -33,10 +42,15 @@ typedef NS_ENUM(NSInteger, ICKeyframePart) {
 @interface ICKeyframeControls : NSView
 @property(nonatomic) ICKeyframeState state;
 @property(nonatomic) BOOL hasPrevious, hasNext;
+// On a keyframe, the halves of the diamond: points, a diamond, by default.
+@property(nonatomic) ICKeyframeEdge arrival, departure;
 // Whether the pointer is over the parameter's row, which shows what the
 // diamond does.
 @property(nonatomic) BOOL revealed;
 @property(nonatomic, copy, nullable) void (^onPress)(ICKeyframePart part);
+// The menu a right click or Control-click on the diamond opens, or nil for
+// none.
+@property(nonatomic, copy, nullable) NSMenu *_Nullable (^diamondMenu)(void);
 // Whether `part` is drawn, and so answers a click.
 - (BOOL)showsPart:(ICKeyframePart)part;
 // A click on `part`, as the pointer makes one; nothing for a part not shown.

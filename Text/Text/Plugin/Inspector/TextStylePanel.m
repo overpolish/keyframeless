@@ -146,9 +146,9 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   [self reportHeight];
 }
 
-- (void)showKeyframeTimes:(NSDictionary<NSString *, NSArray<NSNumber *> *> *)times at:(double)playhead frame:(double)frame {
-  if ([times isEqualToDictionary:self.keyframeTimes ?: @{}] && playhead == self.playhead && frame == self.frameSeconds) return;
-  self.keyframeTimes = times;
+- (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame {
+  if ([keyframes isEqualToDictionary:self.keyframeLists ?: @{}] && playhead == self.playhead && frame == self.frameSeconds) return;
+  self.keyframeLists = keyframes;
   self.playhead = playhead;
   self.frameSeconds = frame;
   [self showKeyframeStates];

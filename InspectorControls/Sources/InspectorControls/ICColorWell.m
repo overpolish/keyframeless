@@ -51,6 +51,11 @@ static __weak id ICColorWellOwner;
   [shape stroke];
 }
 
+// The panel holding the swatch is seldom the key window (ICFloatingPanel).
+- (BOOL)acceptsFirstMouse:(NSEvent *)__unused event {
+  return YES;
+}
+
 - (void)mouseDown:(NSEvent *)event {
   if (!self.opensColorPanel) return;
   NSColorPanel *panel = NSColorPanel.sharedColorPanel;

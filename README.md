@@ -9,6 +9,8 @@ Motion graphics plugins for Final Cut Pro and Motion.
 - [InspectorControls](InspectorControls/README.md): AppKit rows and controls styled for the FCP and Motion inspectors, including the font picker.
 - [PluginHost](PluginHost/README.md): host actions, the refresh clock and parameter shapes for a plugin's own inspector views.
 - [ControlGeometry](ControlGeometry/README.md): host-independent geometry for those controls.
+- [MotionTiming](MotionTiming/README.md): keyframe timing and Added Motion in plain C: transitions into each destination, easings, and motion during holds.
+- [PoseLanes](PoseLanes/README.md): keyframed values kept in a plugin's own custom parameters, each keyframe holding the timing of the move into it, retimable in the host's timeline.
 - [RenderSupport](RenderSupport/README.md): per-GPU Metal resources, distance fields and copies into an output texture.
 - [ShaderSupport](ShaderSupport/README.md): Shadertoy-style GLSL with Mirage's control directives, transpiled to Metal through glslang and SPIRV-Cross.
 - [CodeEditor](CodeEditor/README.md): a GLSL code editor for a plugin's own windows.
@@ -16,6 +18,10 @@ Motion graphics plugins for Final Cut Pro and Motion.
 - [Distribution](Distribution/README.md): the Keyframeless installer.
 
 `Legacy/` holds the archived products and is not part of the build.
+
+## Supported hosts
+
+The plugins support Final Cut Pro 11 and later, and the Motion releases that ship alongside it, on macOS 15.6 or later. Motion templates are saved in a format Final Cut Pro 11 reads. Where a later Final Cut Pro adds behaviour a plugin uses, such as Final Cut Pro 13's keyframe Speed menu, the plugin does the same itself, so a project looks and plays the same in every supported version.
 
 ## Build and test
 

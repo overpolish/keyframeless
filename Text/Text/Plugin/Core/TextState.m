@@ -92,6 +92,8 @@ static TextWordTimes *TextWordTimesFrom(id<PROAPIAccessing> apiManager, CMTime t
   // A clip whose host cannot read Word by Word keeps the look's own choice.
   if ([get getBoolValue:&wordByWord fromParameter:TextParameterWordByWord atTime:time])
     parsedLook = [parsedLook lookRevealingWords:wordByWord];
+  // Listed first, as Text's own easing works from the slots' keyframes.
+  KFSlotsRecordKeyframes(apiManager);
   TextStyleSlotsApply(apiManager, time, parsedLook);
   return [[self alloc] initWithText:text ?: @""
                               style:style

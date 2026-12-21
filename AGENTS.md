@@ -4,6 +4,8 @@
 - `Text` is an FxPlug generator that draws its own text. It owns its parameter identifiers, layout, rendering of its content, what its on-screen control's boxes are and what dragging them writes, its inspector, and its preference storage.
 - `WrapperApplication` owns the application each plugin ships inside: the installation model, the uninstaller and its window. Plugins declare what they install in the `KFInstall` dictionary of their wrapper's Info.plist and nothing else.
 - `ControlGeometry` owns host-independent control geometry in plain C: canvas to Metal mapping, covering quads, margins kept constant on screen. No FxPlug, AppKit or Metal.
+- `MotionTiming` owns deterministic keyframe timing and Added Motion in plain C: transitions into each destination, easings, and motion during holds. Keep it free of Foundation, FxPlug, UI and host time; callers convert times and store values.
+- `PoseLanes` owns keyframed values in a plugin's custom parameters: `KFPose` and its timing, slot pools claimed at run time, transition start keyframes kept in step, sampling through MotionTiming, and following edits made in the host's timeline. It knows a plugin only through the slot table and control descriptions it registers.
 - `RenderSupport` owns Metal plumbing with no FxPlug types: per-GPU device, queue, library and pipelines (`RSMetal`), distance fields and copies (`RSPasses.h`).
 - `ShaderSupport` owns GLSL directives, transpiling through glslang and SPIRV-Cross, and shader pipelines. Keep it free of FxPlug and plugin knowledge; a host describes what it gives shaders with `SSHost`.
 - `CodeEditor` owns the GLSL code editor. Keep it free of FxPlug and any plugin's vocabulary; hosts supply names, completions and errors.
@@ -22,6 +24,8 @@
 - Do not push, rewrite pushed history, or discard uncommitted work unless asked.
 
 # Implementation and verification
+
+- Support Final Cut Pro 11 and later. When matching behaviour a later Final Cut Pro introduced, implement it in the plugin so it works the same in Final Cut Pro 11, and keep Motion templates readable by Final Cut Pro 11.
 
 - Before implementing a control, layout, or interaction, inspect the plugin and shared packages for an equivalent. Reuse working behavior and host-specific details instead of guessing from appearance.
 - Add meaningful automated tests alongside implementation. Cover shared-package behavior and plugin integration, including relevant persistence, undo, lifecycle, and failure cases. Prefer observable behavior over tests that mirror implementation details.
@@ -65,7 +69,7 @@
 - `Legacy/` contains archived projects, libraries, assets, services, tooling, and documentation. Its workspace and scripts apply to the archived projects only.
 - Plugins and shared packages must build and test without `Legacy/`. Do not add build or runtime dependencies on archived libraries.
 - Consult archived implementations for proven algorithms, interactions, and performance characteristics. When porting code, preserve its licensing and attribution and adapt it to the package that will use it.
-- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. InspectorControls came across whole and PluginHost in part; consult the rest for FxPlug host behaviour and workarounds the same way as `Legacy/`, and bring pieces across only when a plugin needs them.
+- The MagicMove beta and its packages (PluginHost, PoseLanes, MotionTiming, InspectorControls, PluginPreferences, RenderSupport, OSCControls, OSCViewer) live on the `magicmove-next` branch. InspectorControls and MotionTiming came across whole, PluginHost in part, and PoseLanes as a new package that keeps MagicMove's pose format; consult the rest for FxPlug host behaviour and workarounds the same way as `Legacy/`, and bring pieces across only when a plugin needs them.
 - Screenwide (`~/coding/screenwide`) is a design reference for text editing, captions, animation presets, and interface conventions. Do not copy, link, or port its code: Keyframeless implements its own.
 
 # Documentation and comments

@@ -4,6 +4,8 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 "$root/WrapperApplication/Tests/run.sh"
 "$root/ControlGeometry/Tests/run.sh"
+"$root/MotionTiming/Tests/run.sh"
+"$root/PoseLanes/Tests/run.sh"
 "$root/RenderSupport/Tests/run.sh"
 "$root/ShaderSupport/Tests/run.sh"
 "$root/CodeEditor/Tests/run.sh"

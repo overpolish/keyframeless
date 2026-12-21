@@ -34,6 +34,45 @@ static NSBezierPath *ICDiamond(NSPoint centre, CGFloat half) {
   return path;
 }
 
+// Final Cut Pro draws a round or square half a little wider than the
+// diamond's, 5 points to its 4.625 in Video Animation, and leaves a fine gap
+// between two halves that differ.
+static const CGFloat ICWideScale = 5 / 4.625, ICHalfGap = 0.3;
+
+static NSBezierPath *ICShape(ICKeyframeEdge edge, NSPoint centre, CGFloat half) {
+  CGFloat wide = half * ICWideScale;
+  NSRect box = NSMakeRect(centre.x - wide, centre.y - wide, 2 * wide, 2 * wide);
+  switch (edge) {
+  case ICKeyframeEdgeRound:
+    return [NSBezierPath bezierPathWithOvalInRect:box];
+  case ICKeyframeEdgeSquare:
+    return [NSBezierPath bezierPathWithRect:box];
+  case ICKeyframeEdgePoint:
+    break;
+  }
+  return ICDiamond(centre, half);
+}
+
+// Fills the keyframe glyph about `centre`, or strokes it `width` wide: its
+// left half `arrival`'s shape, its right half `departure`'s.
+static void ICKeyframe(NSPoint centre, CGFloat half, ICKeyframeEdge arrival, ICKeyframeEdge departure, CGFloat width) {
+  CGFloat reach = half * ICWideScale + width + 1;
+  for (NSInteger side = 0; side < 2; ++side) {
+    [NSGraphicsContext saveGraphicsState];
+    CGFloat gap = arrival == departure ? 0 : ICHalfGap;
+    NSRectClip(side ? NSMakeRect(centre.x + gap, centre.y - reach, reach, 2 * reach)
+                    : NSMakeRect(centre.x - reach, centre.y - reach, reach - gap, 2 * reach));
+    NSBezierPath *path = ICShape(side ? departure : arrival, centre, half);
+    if (width > 0) {
+      path.lineWidth = width;
+      [path stroke];
+    } else {
+      [path fill];
+    }
+    [NSGraphicsContext restoreGraphicsState];
+  }
+}
+
 // A plus, or a minus without its upright, inside the diamond.
 static void ICMarkSign(NSPoint centre, BOOL plus, NSColor *colour) {
   [colour setFill];
@@ -102,6 +141,16 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
   self.needsDisplay = YES;
 }
 
+- (void)setArrival:(ICKeyframeEdge)arrival {
+  _arrival = arrival;
+  self.needsDisplay = YES;
+}
+
+- (void)setDeparture:(ICKeyframeEdge)departure {
+  _departure = departure;
+  self.needsDisplay = YES;
+}
+
 - (void)setRevealed:(BOOL)revealed {
   _revealed = revealed;
   self.needsDisplay = YES;
@@ -154,7 +203,28 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
   [self hover:-1];
 }
 
+// A right click on the diamond, or a Control-click, opens the menu the owner
+// gives for its keyframe, as Final Cut Pro's Video Animation does for one.
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+  if (!self.diamondMenu || [self partAt:[self convertPoint:event.locationInWindow fromView:nil]] != ICKeyframePartDiamond) return nil;
+  return self.diamondMenu();
+}
+
+// Popped as a pop-up button pops its menu rather than as a context menu,
+// whose item images did not show in Final Cut Pro.
+- (BOOL)popUpMenuFor:(NSEvent *)event {
+  NSMenu *menu = [self menuForEvent:event];
+  if (!menu) return NO;
+  [menu popUpMenuPositioningItem:nil atLocation:[self convertPoint:event.locationInWindow fromView:nil] inView:self];
+  return YES;
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+  if (![self popUpMenuFor:event]) [super rightMouseDown:event];
+}
+
 - (void)mouseDown:(NSEvent *)event {
+  if (event.modifierFlags & NSEventModifierFlagControl && [self popUpMenuFor:event]) return;
   _pressed = [self partAt:[self convertPoint:event.locationInWindow fromView:nil]];
   self.needsDisplay = YES;
 }
@@ -193,15 +263,15 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
   if (_state == ICKeyframeStateOn) {
     if (pressed) {
       [ICRest() setStroke];
-      [outline stroke];
+      ICKeyframe(middle, ICDiamondHalf - ICOutline / 2, _arrival, _departure, ICOutline);
       ICMarkSign(middle, NO, ICRest());
     } else if (hovered) {
       [ICLit() setFill];
-      [filled fill];
+      ICKeyframe(middle, ICDiamondHalf, _arrival, _departure, 0);
       ICMarkSign(middle, NO, ICMark());
     } else {
       [ICAmber() setFill];
-      [filled fill];
+      ICKeyframe(middle, ICDiamondHalf, _arrival, _departure, 0);
     }
     return;
   }

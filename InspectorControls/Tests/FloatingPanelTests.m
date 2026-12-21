@@ -8,6 +8,8 @@
 
 #import "ICFloatingPanel.h"
 #import "ICPanelRow.h"
+#import "ICColorWell.h"
+#import "ICValueTextField_Private.h"
 
 static BOOL Near(CGFloat a, CGFloat b) {
   return fabs(a - b) < 0.5;
@@ -81,6 +83,29 @@ static void testKeysGoToTheHost(void) {
   assert(![row.panel handleKeyDown:Key(6, @"z", NSEventModifierFlagCommand, window.windowNumber)] && undos == 1);
   [row.panel makeFirstResponder:field];
   assert(![row.panel handleKeyDown:Key(49, @" ", 0, inPanel)] && toggles == 1);
+  [row togglePanel];
+  [window close];
+}
+
+// The panel leaves the host the keyboard for clicks and takes it only to type
+// into a field; its header and a colour well, views AppKit's controls are
+// not, act on the first click, as the panel is seldom the key window.
+static void testClicksLeaveTheHostTheKeyboard(void) {
+  NSWindow *window = Window();
+  ICPanelRow *row = [[ICPanelRow alloc] initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)];
+  row.frame = NSMakeRect(0, 100, 400, 24);
+  [window.contentView addSubview:row];
+  ICColorWell *well = [[ICColorWell alloc] initWithFrame:NSMakeRect(0, 0, 40, 20)];
+  ICValueTextField *field = [ICValueTextField valueField];
+  NSView *body = [[NSView alloc] init];
+  [body addSubview:well];
+  [body addSubview:field];
+  row.panel.bodyView = body;
+  [row togglePanel];
+  assert(row.panel.becomesKeyOnlyIfNeeded && !row.panel.isKeyWindow);
+  assert([row.panel.headerView acceptsFirstMouse:nil] && [well acceptsFirstMouse:nil] && !field.needsPanelToBecomeKey);
+  [field focusForKeyboardNavigation];
+  assert(row.panel.isKeyWindow);
   [row togglePanel];
   [window close];
 }
@@ -210,11 +235,12 @@ int main(void) {
     testPanelsOpenBesideTheirAnchor();
     testRowsTogglePanels();
     testKeysGoToTheHost();
+    testClicksLeaveTheHostTheKeyboard();
     testDraggingMovesAndRemembers();
     testRowsLayOutWhenSizedByConstraints();
     testPanelsSizeToTheirBody();
     testPanelsDrawTheirOwnShadow();
   }
-  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, dragging, sizing to the body and its own shadow passed");
+  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, clicks that leave the host the keyboard, dragging, sizing to the body and its own shadow passed");
   return 0;
 }

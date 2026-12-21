@@ -45,6 +45,7 @@ static NSError *TextPluginError(NSString *description) {
 
 - (instancetype)initWithAPIManager:(id<PROAPIAccessing>)apiManager {
   if ((self = [super init])) _apiManager = apiManager;
+  TextStyleSlotsRegister();
   return self;
 }
 
@@ -74,7 +75,7 @@ static BOOL TextAddStyleSlots(id<FxParameterCreationAPI_v5> creation) {
   for (UInt32 slot = TextParameterStyleSlotFirst; slot < TextParameterStyleSlotFirst + TextStyleSlotCount; ++slot)
     if (![creation addCustomParameterWithName:@""
                                   parameterID:slot
-                                 defaultValue:[TextStyleSlotValue emptyValue]
+                                 defaultValue:[KFPose emptyPose]
                                parameterFlags:kFxParameterFlag_CUSTOM_UI | kFxParameterFlag_USE_FULL_VIEW_WIDTH | kFxParameterFlag_HIDDEN])
       return NO;
   return YES;

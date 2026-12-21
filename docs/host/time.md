@@ -36,6 +36,6 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-19), from Text's log; with a 1-milli
 
 ## A keyframe added through the API arrives a moment later
 
-`FxKeyframeAPI_v3`'s `addKeyframe:toParameter:andChannel:` returns before the keyframe is there: a render that counts the parameter's keyframes just after can find none. Text's Style slots treat a slot as emptied only on a count begun more than a second after it was claimed (`Text/Text/Plugin/Core/TextStyleSlots.m`).
+`FxKeyframeAPI_v3`'s `addKeyframe:toParameter:andChannel:` returns before the keyframe is there: a render that counts the parameter's keyframes just after can find none. PoseLanes treats a slot as emptied only on a count begun more than a second after it last wrote the slot, and ignores counts begun sooner (`PoseLanes/Sources/PoseLanes/KFSlotRecord.m`).
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-19), from Text's log, where a slot found empty just after its claim was freed with its two keyframes before the guard.

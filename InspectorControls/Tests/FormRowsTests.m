@@ -100,6 +100,16 @@ static void testKeyframeControlsShowWhatTheyDo(void) {
   [controls pressPart:ICKeyframePartNext];
   [controls pressPart:ICKeyframePartPrevious];
   assert([pressed isEqualToArray:(@[ @(ICKeyframePartDiamond), @(ICKeyframePartPrevious) ])]);
+  // A right click on the diamond opens the owner's menu; elsewhere none.
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Speed"];
+  controls.diamondMenu = ^NSMenu * {
+    return menu;
+  };
+  NSEvent * (^rightClick)(CGFloat) = ^NSEvent *(CGFloat x) {
+    return [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:NSMakePoint(x, ICKeyframeControlsHeight / 2) modifierFlags:0
+                             timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+  };
+  assert([controls menuForEvent:rightClick(ICKeyframeControlsWidth - 9)] == menu && ![controls menuForEvent:rightClick(9)]);
 }
 
 // A value the items lack shows as an extra item, and picking reports it.

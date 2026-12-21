@@ -12,10 +12,12 @@ host="$plugin/../PluginHost/Sources/PluginHost"
 render="$plugin/../RenderSupport/Sources/RenderSupport"
 shaders="$plugin/../ShaderSupport/Sources/ShaderSupport"
 editor="$plugin/../CodeEditor/Sources/CodeEditor"
+pose_lanes="$plugin/../PoseLanes/Sources/PoseLanes"
+timing="$plugin/../MotionTiming/Sources/MotionTiming"
 third_party="$plugin/../ThirdParty"
 [ -f "$third_party/build/lib/libshadertranspiler.a" ] || "$third_party/build-transpiler.sh"
 # Plug-in sources import these packages as modules, so each gets a module map.
-for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render" ShaderSupport:"$shaders" CodeEditor:"$editor"; do
+for package in InspectorControls:"$inspector" PluginHost:"$host" RenderSupport:"$render" ShaderSupport:"$shaders" CodeEditor:"$editor" PoseLanes:"$pose_lanes" MotionTiming:"$timing"; do
   printf 'module %s { umbrella header "%s/include/%s.h" export * }\n' "${package%%:*}" "${package#*:}" "${package%%:*}" \
     > "$test_tmp/${package%%:*}.modulemap"
 done
@@ -23,7 +25,14 @@ modules="-I $inspector/include -fmodule-map-file=$test_tmp/InspectorControls.mod
   -I $host/include -fmodule-map-file=$test_tmp/PluginHost.modulemap
   -I $render/include -fmodule-map-file=$test_tmp/RenderSupport.modulemap
   -I $shaders/include -fmodule-map-file=$test_tmp/ShaderSupport.modulemap
-  -I $editor/include -fmodule-map-file=$test_tmp/CodeEditor.modulemap"
+  -I $editor/include -fmodule-map-file=$test_tmp/CodeEditor.modulemap
+  -I $pose_lanes/include -fmodule-map-file=$test_tmp/PoseLanes.modulemap
+  -I $timing/include -fmodule-map-file=$test_tmp/MotionTiming.modulemap"
+# PoseLanes keeps the Style slots' keyframes and samples them through
+# MotionTiming, whose one C file is built once.
+xcrun clang -std=c17 -I "$timing/include" -c "$timing/MotionTiming.c" -o "$test_tmp/MotionTiming.o"
+slot_sources="$pose_lanes/KFPose.m $pose_lanes/KFSlotPool.m $pose_lanes/KFSlotRecord.m $pose_lanes/KFSlotEdits.m
+  $pose_lanes/KFSlotReconcile.m $test_tmp/MotionTiming.o"
 # The transpiler's one C++ file is built once and linked with glslang and
 # SPIRV-Cross into every suite that renders or reads shader layers.
 xcrun clang++ -std=c++17 -fobjc-arc -I "$shaders/include" -I "$shaders" \
@@ -37,7 +46,7 @@ inspector_sources="$inspector/ICFontRow.m $inspector/ICFontCatalog.m $inspector/
   $inspector/ICInspectorRow.m $inspector/InspectorTokens.m $inspector/ICValueTextField.m $inspector/ICValueFieldEditor.m
   $inspector/ICValueTextField+Scrub.m $inspector/ICValueFieldNavigation.m $inspector/ICContextMenu.m
   $inspector/ICFadingScrollView.m $inspector/ICSearchField.m $inspector/ICCard.m $inspector/ICCardGrid.m
-  $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICColorWell.m $inspector/ICTabBar.m $inspector/ICKeyframeControls.m $inspector/ICPopUpRow.m
+  $inspector/ICEmptyState.m $inspector/ICTitleBar.m $inspector/ICFormRow.m $inspector/ICColorRow.m $inspector/ICColorWell.m $inspector/ICTabBar.m $inspector/ICKeyframeControls.m $inspector/ICSpeedIcon.m $inspector/ICPopUpRow.m
   $inspector/ICFloatingPanel.m $inspector/ICFloatingPanelPlacement.m $inspector/ICPanelShadowView.m $inspector/ICPanelRow.m $inspector/ICToggleRow.m $inspector/ICInspectorButton.m
   $inspector/ICPillStripRow.m
   $inspector/ICSwitchRow.m $inspector/ICListItemHeading.m $inspector/ICSliderRow.m $inspector/ICSliderView.m $inspector/ICMenuToggleView.m $inspector/ICTextArea.m"
@@ -62,7 +71,7 @@ if [ "${KF_TEST_SUITES:-}" = Benchmark ]; then
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
-    "$plugin/Tests/Benchmark.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" $layout_sources $render_sources $look_sources $shader_support \
+    "$plugin/Tests/Benchmark.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" $slot_sources $layout_sources $render_sources $look_sources $shader_support \
     -o "$test_tmp/Benchmark"
   # shellcheck disable=SC2086
   KF_TEMPLATES="$sources/Resources/Templates" KF_FONTS="$sources/Resources/Fonts" KF_SHADERS="$sources/Resources/Shaders" \
@@ -81,7 +90,7 @@ if [ "${KF_TEST_SUITES:-}" = ParameterExport ]; then
     -framework Metal -framework FxPlug -framework Accelerate -framework QuartzCore \
     "$plugin/Tests/ParameterExport.m" "$sources/Core/TextPlugin.m" "$sources/Core/TextRenderStats.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" \
     "$sources/Core/TextTemplateWrite.m" "$sources/Render/TextRenderer.m" $render_sources $layout_sources \
-    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStyleRow+Keyframes.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" "$sources/Inspector/TextSlotRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" \
+    $look_sources $shader_support $text_rows "$sources/Inspector/TextTemplateRow.m" "$sources/Inspector/TextTextRow.m" "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStyleRow+Keyframes.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" "$sources/Inspector/TextSlotRow.m" "$sources/Inspector/TextAnimateRow.m" "$sources/Inspector/TextSaidWordRow.m" "$sources/Core/TextSaidWordValue.m" $slot_sources \
     "$sources/Creator"/*.m "$host"/*.m $inspector_sources "$editor"/*.m -o "$test_tmp/ParameterExport"
   # shellcheck disable=SC2086
   DYLD_FRAMEWORK_PATH=/Library/Developer/Frameworks ${KF_TEST_WRAP:-} "$test_tmp/ParameterExport" "$1"
@@ -95,7 +104,7 @@ for suite in LayoutTests RasterTests LookTests MotionTests StyleTests MarkupTest
     $includes -I "$plugin/Tests" -F "$sdk" $modules \
     -framework Foundation -framework CoreText -framework CoreGraphics -framework CoreMedia -framework Metal \
     -framework Accelerate -framework AppKit \
-    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" "$sources/Creator/TextMotionCompletions.m" \
+    "$plugin/Tests/$suite.m" "$sources/Core/TextState.m" "$sources/Core/TextStyleSlots.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Creator/TextCreatorModel.m" "$sources/Creator/TextCreatorMotion.m" "$sources/Creator/TextMotionCompletions.m" \
     "$sources/Creator/TextStyleExchange.m" "$sources/Creator/TextAuthoringGuide.m" "$sources/Creator/TextShaderVocabulary.m" \
     "$editor/CECompletion.m" \
     $layout_sources $render_sources $look_sources $shader_support \
@@ -127,7 +136,7 @@ for suite in FontRowTests; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
     $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
     -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" $text_rows $look_sources $shader_support $layout_sources \
+    "$plugin/Tests/$suite.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources $text_rows $look_sources $shader_support $layout_sources \
     "$host"/*.m $inspector_sources -o "$test_tmp/$suite"
   KF_FONTS="$sources/Resources/Fonts" KF_TEMPLATES="$sources/Resources/Templates" KF_SHADERS="$sources/Resources/Shaders" \
     "$test_tmp/$suite"
@@ -136,7 +145,7 @@ done
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextTextRow.m" \
+  "$plugin/Tests/TextRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Inspector/TextTextRow.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources \
   -o "$test_tmp/TextRowTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"
@@ -144,26 +153,26 @@ KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/TextRowTests"
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextAnimateRow.m" \
+  "$plugin/Tests/AnimateRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Inspector/TextAnimateRow.m" \
   "$host"/*.m $inspector_sources -o "$test_tmp/AnimateRowTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/SaidWordRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Inspector/TextSaidWordRow.m" \
+  "$plugin/Tests/SaidWordRowTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Inspector/TextSaidWordRow.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/SaidWordRowTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/StylePanelTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Core/TextStyleSlots.m" \
+  "$plugin/Tests/StylePanelTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Core/TextStyleSlots.m" \
   "$sources/Inspector/TextStyleRow.m" "$sources/Inspector/TextStyleRow+Keyframes.m" "$sources/Inspector/TextStylePanel.m" "$sources/Inspector/TextStylePanel+Rows.m" "$sources/Inspector/TextStylePanel+Keyframes.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StylePanelTests"
 # shellcheck disable=SC2086
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined \
   $includes -I "$sources/Inspector" -I "$plugin/Tests" -F "$sdk" $modules \
   -framework AppKit -framework Foundation -framework CoreMedia -framework CoreText -framework QuartzCore \
-  "$plugin/Tests/StyleSlotTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" "$sources/Core/TextStyleSlotValue.m" "$sources/Core/TextStyleSlots.m" \
+  "$plugin/Tests/StyleSlotTests.m" "$plugin/Tests/InspectorHost.m" "$sources/Core/TextSaidWordValue.m" $slot_sources "$sources/Core/TextStyleSlots.m" \
   $look_sources $shader_support $layout_sources "$host"/*.m $inspector_sources -o "$test_tmp/StyleSlotTests"
 KF_SHADERS="$sources/Resources/Shaders" "$test_tmp/SaidWordRowTests"
 KF_SHADERS="$sources/Resources/Shaders" KF_TEMPLATES="$sources/Resources/Templates" "$test_tmp/StylePanelTests"
