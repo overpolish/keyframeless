@@ -31,18 +31,46 @@
   [self.clock refreshNow];
 }
 
-- (void)changeKeyposeOf:(SSParameter *)parameter
-                ofLayer:(NSUInteger)layerIndex
-                  named:(NSString *)undoName
-                 change:(KFPose *_Nullable (^)(KFPose *keypose))change {
+// A time in seconds as the host's action time is given, at least as fine as
+// 1/60000 s, so a keypose between the host's ticks keeps its place.
+static CMTime TextAt(double seconds, CMTime like) {
+  return CMTimeMakeWithSeconds(seconds, MAX(like.timescale, 60000));
+}
+
+- (void)keyposeEdit:(NSString *)undoName
+             ofLayer:(NSUInteger)layerIndex
+           parameter:(SSParameter *)parameter
+                  do:(BOOL (^)(id<PROAPIAccessing> manager, CMTime time, NSString *key))body {
   id<PROAPIAccessing> manager = self.apiManager;
   TextLook *shown = self.stylePanel.look;
   if (!manager || (layerIndex != TextStyleTextGroup && layerIndex >= shown.layers.count)) return;
   KFSlotControl *control = TextStyleSlotControl(shown, layerIndex, parameter);
   KFHostEdit(manager, self, [NSString stringWithFormat:@"%@ %@", undoName, control.name], ^BOOL(CMTime time) {
-    return KFSlotChangeKeypose(manager, time, control.key, change);
+    return body(manager, time, control.key);
   });
   [self.clock refreshNow];
+}
+
+- (void)changeKeyposeOf:(SSParameter *)parameter
+                ofLayer:(NSUInteger)layerIndex
+                     at:(double)seconds
+                  named:(NSString *)undoName
+                 change:(KFPose *_Nullable (^)(KFPose *keypose))change {
+  [self keyposeEdit:undoName ofLayer:layerIndex parameter:parameter do:^BOOL(id<PROAPIAccessing> manager, CMTime time, NSString *key) {
+    return KFSlotChangeKeypose(manager, TextAt(seconds, time), key, change);
+  }];
+}
+
+- (void)deleteKeyposeOf:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex at:(double)seconds {
+  [self keyposeEdit:@"Delete Keyframe" ofLayer:layerIndex parameter:parameter do:^BOOL(id<PROAPIAccessing> manager, CMTime time, NSString *key) {
+    return KFSlotDeleteKeypose(manager, TextAt(seconds, time), key);
+  }];
+}
+
+- (void)moveKeyposeOf:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex from:(double)from to:(double)to {
+  [self keyposeEdit:@"Move Keyframe" ofLayer:layerIndex parameter:parameter do:^BOOL(id<PROAPIAccessing> manager, CMTime time, NSString *key) {
+    return KFSlotMoveKeypose(manager, TextAt(from, time), TextAt(to, time), key);
+  }];
 }
 
 - (ICKeyframeControls *)controlsFor:(NSString *)key {
@@ -88,12 +116,17 @@ typedef struct {
   TextKeyframeStep step = [self stepToward:forward keyframeOf:key];
   id<PROAPIAccessing> manager = self.apiManager;
   if (isnan(step.target) || step.frame <= 0 || !manager) return;
-  double target = step.now + llround((step.target - step.now) / step.frame) * step.frame;
+  [self seekTo:step.now + llround((step.target - step.now) / step.frame) * step.frame];
+}
+
+- (void)seekTo:(double)seconds {
+  id<PROAPIAccessing> manager = self.apiManager;
+  if (!manager) return;
   KFInHostAction(manager, self, ^BOOL(CMTime time) {
     id<FxTimingAPI_v4> timing = [manager apiForProtocol:@protocol(FxTimingAPI_v4)];
     id<FxCommandAPI_v2> commands = [manager apiForProtocol:@protocol(FxCommandAPI_v2)];
-    CMTime media = CMTimeMakeWithSeconds(target, time.timescale > 0 ? time.timescale : 600), timeline = kCMTimeInvalid;
-    [timing timelineTime:&timeline fromInputTime:media];
+    CMTime timeline = kCMTimeInvalid;
+    [timing timelineTime:&timeline fromInputTime:TextAt(seconds, time)];
     if (!CMTIME_IS_NUMERIC(timeline)) return NO;
     [commands movePlayheadToTime:timeline error:NULL];
     return YES;

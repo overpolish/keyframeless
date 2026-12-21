@@ -60,6 +60,19 @@ double KFSlotsFrame(id<PROAPIAccessing> manager);
 // Lists each claimed slot's keyframes with their poses. For the renderer.
 void KFSlotsRecordKeyframes(id<PROAPIAccessing> manager);
 
+@class KFKeypose;
+
+// Keyposes sampled as a slot moves through them: into each by its timing
+// through MotionTiming, with each keypose's Added Motion during the hold after
+// it, the last's until `clipEnd`, holding before the first. Made once for
+// many samples, as a timing strip draws them. Keyposes whose values are not
+// `control.componentCount` numbers are passed over; nil with none left.
+@interface KFKeyposeSampler : NSObject
+- (nullable instancetype)initWithKeyposes:(NSArray<KFKeypose *> *)keyposes control:(KFSlotControl *)control clipEnd:(double)clipEnd;
+// `control.componentCount` numbers at `seconds`.
+- (BOOL)sampleAt:(double)seconds values:(double *)values;
+@end
+
 // `slot`'s value for `control` at `time`, `control.componentCount` numbers,
 // moving into each keypose by its timing through MotionTiming, with each
 // keypose's Added Motion during the hold after it, the last's until the
@@ -86,6 +99,14 @@ UInt32 KFSlotKey(id<PROAPIAccessing> manager, CMTime time, KFSlotControl *contro
 // Deletes control `key`'s keypose at `time`. Returns whether there was one.
 // Inside a host action.
 BOOL KFSlotDeleteKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key);
+
+// Moves the keypose of `key` at `from`, within half a frame, to `to`, keeping
+// its pose, so its transition keeps its length; it may pass other keyposes.
+// The host has no call that moves a title's keyframe, so the keypose is added
+// at `to` and then removed from `from`: two keyframe calls, two undo steps.
+// NO with no keypose at `from`, another at `to`, or the host refusing. Inside
+// a host action.
+BOOL KFSlotMoveKeypose(id<PROAPIAccessing> manager, CMTime from, CMTime to, NSString *key);
 
 // Rewrites the keypose of `key` at `time`, within half a frame, as `change`
 // returns it, at the keypose's own time: one keyframe write. NO with no

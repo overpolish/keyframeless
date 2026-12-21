@@ -142,8 +142,10 @@ static void testKeyframeControlsReportTheirControl(void) {
   assert([Names(onKeyframe) isEqualToArray:(@[ @"Delete Keyframe", @"", @"In", @"Out" ])] && onKeyframe.itemArray[2].enabled);
   __block NSString *chosen = nil;
   __block KFPose * (^change)(KFPose *) = nil;
-  panel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose * (^choice)(KFPose *)) {
+  __block double chosenAt = 0;
+  panel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, double seconds, NSString *undoName, KFPose * (^choice)(KFPose *)) {
     chosen = layerIndex == 0 && [parameter.name isEqualToString:@"uColor"] ? undoName : @"elsewhere";
+    chosenAt = seconds;
     change = choice;
   };
   NSMenu *in = onKeyframe.itemArray[2].submenu;
@@ -151,16 +153,37 @@ static void testKeyframeControlsReportTheirControl(void) {
   [in performActionForItemAtIndex:[in indexOfItem:slow]];
   assert(!chosen && slow.state == NSControlStateValueOn);
   [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-  assert([chosen isEqualToString:@"Set In"] && change(pose).timing.duration == 1);
+  assert([chosen isEqualToString:@"Set In"] && chosenAt == 2.996 && change(pose).timing.duration == 1);
   assert([onKeyframe.itemArray[0].attributedTitle containsAttachmentsInRange:NSMakeRange(0, 1)]);
-  __block NSUInteger deleted = NSNotFound;
-  panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *__unused parameter, ICKeyframePart part) {
-    deleted = part == ICKeyframePartDiamond ? layerIndex : NSNotFound;
+  __block double deletedAt = 0;
+  panel.onDeleteKeypose = ^(NSUInteger layerIndex, SSParameter *__unused parameter, double seconds) {
+    deletedAt = layerIndex == 0 ? seconds : -1;
   };
   [onKeyframe performActionForItemAtIndex:0];
-  assert(deleted == NSNotFound);
+  assert(deletedAt == 0);
   [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-  assert(deleted == 0);
+  assert(deletedAt == 2.996);
+  // The keyframed control has its timing strip under its rows, the clip
+  // across it, and the strip's presses reach the panel's owner.
+  NSArray<KFTimingStrip *> *strips = panel.timingStrips;
+  assert(strips.count == 3 && strips[0].hidden && strips[1].hidden && !strips[2].hidden);
+  NSView *shadowGroup = strips[2].superview;
+  assert(NSMinY(strips[2].frame) >= NSMaxY(controls[2].frame) && NSMaxY(strips[2].frame) < NSHeight(shadowGroup.frame));
+  [panel showClipFrom:0 to:10];
+  assert(strips[2].clipEnd == 10 && strips[2].keyposes.count == 2 && strips[2].playhead == 3);
+  __block NSString *heard = nil;
+  panel.onSeek = ^(double seconds) {
+    heard = [NSString stringWithFormat:@"seek %g", seconds];
+  };
+  panel.onMoveKeypose = ^(NSUInteger layerIndex, SSParameter *__unused parameter, double from, double to) {
+    heard = [NSString stringWithFormat:@"move %lu %g %g", (unsigned long)layerIndex, from, to];
+  };
+  strips[2].onSeek(4);
+  assert([heard isEqualToString:@"seek 4"]);
+  strips[2].onMove(1, 2);
+  assert([heard isEqualToString:@"move 0 1 2"]);
+  strips[2].onLength(2.996, 0.25);
+  assert([chosen isEqualToString:@"Set In"] && chosenAt == 2.996 && change(pose).timing.duration == 0.25);
   // Between keyposes, or before the first, there is no menu.
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:2 frame:1.0 / 60];
   assert(controls[2].state == ICKeyframeStateBetween && controls[2].hasPrevious && controls[2].hasNext);
@@ -194,18 +217,28 @@ static void testKeyframeButtonsClaimSlots(void) {
   [row.stylePanel.keyframeControls[1] pressPart:ICKeyframePartDiamond];
   keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 0.5);
-  // A choice from the keypose's menu rewrites it in one undo step named for
-  // it and the control, keeping its place.
+  // A choice from the keypose's menu rewrites the keypose it was opened for in
+  // one undo step named for it and the control, keeping its place.
   SSParameter *color = nil;
   for (TextExposedGroup *group in TextExposedGroups(row.stylePanel.look))
     for (SSParameter *parameter in group.parameters)
       if (group.layerIndex == 1 && [parameter.name isEqualToString:@"uColor"]) color = parameter;
-  row.stylePanel.onKeyposeChoice(1, color, @"Set In", ^KFPose *(KFPose *keypose) {
+  host.time = CMTimeMake(1, 1);
+  row.stylePanel.onKeyposeChoice(1, color, 3, @"Set In", ^KFPose *(KFPose *keypose) {
     return [keypose poseByReplacingTiming:[keypose.timing timingByReplacingDuration:1]];
   });
   keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert([host.undoName isEqualToString:@"Set In Outline Color"] && host.undoDepthAtWrite == 1);
   assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 1);
+  // A strip's move and a menu's delete act on the keypose at its own time,
+  // wherever the playhead is.
+  row.stylePanel.onMoveKeypose(1, color, 3, 4.5);
+  keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert([host.undoName isEqualToString:@"Move Keyframe Outline Color"] && keyframes.count == 2 && [keyframes[1][0] doubleValue] == 4.5);
+  assert(((KFPose *)keyframes[1][1]).timing.duration == 1);
+  row.stylePanel.onDeleteKeypose(1, color, 4.5);
+  keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert([host.undoName isEqualToString:@"Delete Keyframe Outline Color"] && keyframes.count == 1);
 }
 
 // Size shows the size given; until keyframed, an edit writes Text's Size

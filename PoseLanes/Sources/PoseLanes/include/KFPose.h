@@ -40,12 +40,15 @@ extern const double KFMotionShare;
 + (instancetype)keyposeWithValues:(NSArray<NSNumber *> *)values;
 @property(nonatomic, readonly, copy) NSArray<NSNumber *> *values;
 @property(nonatomic, readonly) MTEasing easing;
+// How strongly `easing` eases: Gentle, Normal or Strong (MotionTiming.h).
+@property(nonatomic, readonly) MTEasingStrength easingStrength;
 @property(nonatomic, readonly) MTAddedMotion addedMotion;
 @property(nonatomic, readonly) KFPoseTiming *timing;
 @property(nonatomic, readonly, getter=isEmpty) BOOL empty;
 - (KFPose *)poseByReplacingValues:(NSArray<NSNumber *> *)values;
 - (KFPose *)poseByReplacingTiming:(KFPoseTiming *)timing;
 - (KFPose *)poseByReplacingEasing:(MTEasing)easing;
+- (KFPose *)poseByReplacingEasingStrength:(MTEasingStrength)strength;
 - (KFPose *)poseByReplacingAddedMotion:(MTAddedMotion)addedMotion;
 @end
 

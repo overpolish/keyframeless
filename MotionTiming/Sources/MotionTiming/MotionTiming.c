@@ -73,20 +73,23 @@ static bool mt_motion_enabled(const MTDestination *d) {
     return d->addedMotion != MTAddedMotionNone && d->motionAmount > 0.0;
 }
 
-// Adapted from KKEasing's Elastic at its default intensity and frequency:
-// (1-t)^4.5 brings value and speed to rest at the arrival through 2.5 rings.
-static double mt_spring(double t) {
+// Adapted from KKEasing's Elastic: (1-t)^decay brings value and speed to rest
+// at the arrival through `rings` rings, 4.5 and 2.5 at its default intensity
+// and frequency.
+static double mt_spring(double t, MTEasingStrength strength) {
     if (t <= 0.0) return 0.0;
     if (t >= 1.0) return 1.0;
-    return 1.0 - pow(1.0 - t, 4.5) * cos(2.0 * M_PI * 2.5 * t);
+    double decay = strength == MTEasingStrengthGentle ? 6.0 : strength == MTEasingStrengthStrong ? 3.5 : 4.5;
+    double rings = strength == MTEasingStrengthGentle ? 1.5 : strength == MTEasingStrengthStrong ? 3.5 : 2.5;
+    return 1.0 - pow(1.0 - t, decay) * cos(2.0 * M_PI * rings * t);
 }
 
-// Adapted from KKEasing's Bounce at its default intensity and frequency: a
-// fall, then rebounds each keeping 0.525 of the speed, timed as a ball's air
-// time, the last settling on the destination with no speed.
-static double mt_bounce(double t) {
+// Adapted from KKEasing's Bounce: a fall, then rebounds each keeping
+// `restitution` of the speed, 0.525 at its default intensity, timed as a
+// ball's air time, the last settling on the destination with no speed.
+static double mt_bounce(double t, MTEasingStrength strength) {
     enum { bounces = 6 };
-    const double restitution = 0.525;
+    const double restitution = strength == MTEasingStrengthGentle ? 0.4 : strength == MTEasingStrengthStrong ? 0.65 : 0.525;
     if (t <= 0.0) return 0.0;
     if (t >= 1.0) return 1.0;
     double durations[bounces + 1] = {1.0}, total = 1.0;
@@ -104,14 +107,36 @@ static double mt_bounce(double t) {
     return 1.0;
 }
 
-static double mt_base_progress(double t, MTEasing easing) {
+// KKEasing's Back at a lighter swing than its default 1.70158: about 5% back
+// before the start or past the end.
+static const double mtBackSwing = 1.2;
+
+static double mt_slow_start(double t, MTEasingStrength strength) {
+    if (strength == MTEasingStrengthGentle) return pow(t, 1.5);
+    // (s + 1)t - s written as t + s(t - 1), which is exactly 1 at t = 1, so the
+    // move ends on its destination and a mirrored one starts on its origin.
+    if (strength == MTEasingStrengthStrong) return t * t * (t + mtBackSwing * (t - 1.0));
+    return t * t;
+}
+
+static double mt_smooth(double t, MTEasingStrength strength) {
+    double smooth = t * t * (3.0 - 2.0 * t);
+    if (strength == MTEasingStrengthGentle) return 0.5 * (t + smooth);
+    if (strength != MTEasingStrengthStrong) return smooth;
+    double swing = mtBackSwing * 1.525, u = 2.0 * t;
+    if (u < 1.0) return u * u * ((swing + 1.0) * u - swing) / 2.0;
+    u -= 2.0;
+    return (u * u * ((swing + 1.0) * u + swing) + 2.0) / 2.0;
+}
+
+static double mt_base_progress(double t, MTEasing easing, MTEasingStrength strength) {
     switch (easing) {
         case MTEasingLinear: return t;
-        case MTEasingEaseIn: return t * t;
-        case MTEasingEaseOut: return t * (2.0 - t);
-        case MTEasingSpring: return mt_spring(t);
-        case MTEasingBounce: return mt_bounce(t);
-        default: return t * t * (3.0 - 2.0 * t);
+        case MTEasingSlowStart: return mt_slow_start(t, strength);
+        case MTEasingSlowEnd: return 1.0 - mt_slow_start(1.0 - t, strength);
+        case MTEasingSpring: return mt_spring(t, strength);
+        case MTEasingBounce: return mt_bounce(t, strength);
+        default: return mt_smooth(t, strength);
     }
 }
 
@@ -125,7 +150,7 @@ static double mt_raw_component(const MTDestination *d, size_t count, size_t c, d
     double duration = fmin(b->duration, span);
     double start = b->arrival - duration;
     double hold = span-duration;
-    double progress = duration > 0.0 ? mt_base_progress(fmax(0.0, fmin(1.0, (seconds - start) / duration)), b->easing) : 0.0;
+    double progress = duration > 0.0 ? mt_base_progress(fmax(0.0, fmin(1.0, (seconds - start) / duration)), b->easing, b->easingStrength) : 0.0;
     double value = (1.0 - progress) * a->values[c] + progress * b->values[c];
     if (mt_motion_enabled(a) && hold>0.0 && seconds<start) {
         double into = fmax(0.0, seconds - a->arrival);
@@ -175,7 +200,8 @@ bool MTSample(const MTDestination *d, size_t count, size_t components,
               double seconds, double *output) {
     if (!d || !count || !components || !output || !isfinite(seconds)) return false;
     for (size_t i = 0; i < count; ++i) {
-        if (!d[i].values || d[i].easing < MTEasingSmooth || d[i].easing > MTEasingBounce || d[i].addedMotion < MTAddedMotionNone || d[i].addedMotion > MTAddedMotionHandheld || !isfinite(d[i].arrival) || d[i].arrival < 0 ||
+        if (!d[i].values || d[i].easing < MTEasingSmooth || d[i].easing > MTEasingBounce ||
+            d[i].easingStrength < MTEasingStrengthNormal || d[i].easingStrength > MTEasingStrengthStrong || d[i].addedMotion < MTAddedMotionNone || d[i].addedMotion > MTAddedMotionHandheld || !isfinite(d[i].arrival) || d[i].arrival < 0 ||
             !isfinite(d[i].duration) || d[i].duration < 0 ||
             (i && d[i].arrival <= d[i-1].arrival)) return false;
         for (size_t c = 0; c < components; ++c)

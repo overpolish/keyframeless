@@ -24,8 +24,6 @@ typedef NS_ENUM(NSInteger, ICSpeedIcon) {
   ICSpeedIconEaseBoth,
   // Staying at the keyframe's value.
   ICSpeedIconHold,
-  // Starting slowly and arriving fast.
-  ICSpeedIconSlowStart,
   // Holding, then moving into the keyframe's value over the icon's last
   // third, last half or most of it, or jumping to it at once.
   ICSpeedIconQuick,

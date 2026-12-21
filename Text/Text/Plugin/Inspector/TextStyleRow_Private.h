@@ -28,12 +28,19 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)nameOf:(SSParameter *)parameter layer:(NSUInteger)layerIndex;
 // The diamond: deletes the keyframe at the playhead, or keys the control there.
 - (void)keyframe:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex;
-// Changes the control's keypose on the playhead, one undo step named
-// `undoName` and the control's name.
+// Changes the control's keypose at `seconds`, one undo step named `undoName`
+// and the control's name.
 - (void)changeKeyposeOf:(SSParameter *)parameter
                 ofLayer:(NSUInteger)layerIndex
+                     at:(double)seconds
                   named:(NSString *)undoName
                  change:(KFPose *_Nullable (^)(KFPose *keypose))change;
+// Deletes the control's keypose at `seconds`.
+- (void)deleteKeyposeOf:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex at:(double)seconds;
+// Moves the control's keypose at `from` to `to`.
+- (void)moveKeyposeOf:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex from:(double)from to:(double)to;
+// Puts the host's playhead at `seconds` on the clip's media clock.
+- (void)seekTo:(double)seconds;
 // An arrow: the playhead to the control's nearest keyframe that way.
 - (void)step:(BOOL)forward toKeyframeOf:(NSString *)key;
 // Frees the claimed slots the renderer found emptied.

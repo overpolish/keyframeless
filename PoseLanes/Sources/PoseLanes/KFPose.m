@@ -72,15 +72,20 @@ const double KFMotionShare = 0.05;
 
 @end
 
-static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", *const KFMotionKey = @"addedMotion",
-                      *const KFTimingKey = @"timing";
+static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", *const KFStrengthKey = @"easingStrength",
+                      *const KFMotionKey = @"addedMotion", *const KFTimingKey = @"timing";
 
 @implementation KFPose
 
-+ (instancetype)poseWithValues:(NSArray<NSNumber *> *)values easing:(MTEasing)easing motion:(MTAddedMotion)motion timing:(KFPoseTiming *)timing {
++ (instancetype)poseWithValues:(NSArray<NSNumber *> *)values
+                        easing:(MTEasing)easing
+                      strength:(MTEasingStrength)strength
+                        motion:(MTAddedMotion)motion
+                        timing:(KFPoseTiming *)timing {
   KFPose *pose = [[self alloc] init];
   pose->_values = [values copy];
   pose->_easing = easing;
+  pose->_easingStrength = strength;
   pose->_addedMotion = motion;
   pose->_timing = timing;
   return pose;
@@ -91,7 +96,7 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
 }
 
 + (instancetype)keyposeWithValues:(NSArray<NSNumber *> *)values {
-  return [self poseWithValues:values easing:MTEasingSmooth motion:MTAddedMotionNone timing:[KFPoseTiming defaultTiming]];
+  return [self poseWithValues:values easing:MTEasingSmooth strength:MTEasingStrengthNormal motion:MTAddedMotionNone timing:[KFPoseTiming defaultTiming]];
 }
 
 - (BOOL)isEmpty {
@@ -99,19 +104,23 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
 }
 
 - (KFPose *)poseByReplacingValues:(NSArray<NSNumber *> *)values {
-  return [KFPose poseWithValues:values easing:_easing motion:_addedMotion timing:_timing];
+  return [KFPose poseWithValues:values easing:_easing strength:_easingStrength motion:_addedMotion timing:_timing];
 }
 
 - (KFPose *)poseByReplacingTiming:(KFPoseTiming *)timing {
-  return [KFPose poseWithValues:_values easing:_easing motion:_addedMotion timing:timing];
+  return [KFPose poseWithValues:_values easing:_easing strength:_easingStrength motion:_addedMotion timing:timing];
 }
 
 - (KFPose *)poseByReplacingEasing:(MTEasing)easing {
-  return [KFPose poseWithValues:_values easing:easing motion:_addedMotion timing:_timing];
+  return [KFPose poseWithValues:_values easing:easing strength:_easingStrength motion:_addedMotion timing:_timing];
+}
+
+- (KFPose *)poseByReplacingEasingStrength:(MTEasingStrength)strength {
+  return [KFPose poseWithValues:_values easing:_easing strength:strength motion:_addedMotion timing:_timing];
 }
 
 - (KFPose *)poseByReplacingAddedMotion:(MTAddedMotion)addedMotion {
-  return [KFPose poseWithValues:_values easing:_easing motion:addedMotion timing:_timing];
+  return [KFPose poseWithValues:_values easing:_easing strength:_easingStrength motion:addedMotion timing:_timing];
 }
 
 + (BOOL)supportsSecureCoding {
@@ -121,6 +130,7 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
 - (void)encodeWithCoder:(NSCoder *)coder {
   [coder encodeObject:_values forKey:KFValuesKey];
   [coder encodeInteger:_easing forKey:KFEasingKey];
+  [coder encodeInteger:_easingStrength forKey:KFStrengthKey];
   [coder encodeInteger:_addedMotion forKey:KFMotionKey];
   [coder encodeObject:_timing forKey:KFTimingKey];
 }
@@ -132,10 +142,13 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
   NSArray *values = [coder decodeObjectOfClasses:[NSSet setWithObjects:NSArray.class, NSNumber.class, nil] forKey:KFValuesKey];
   KFPoseTiming *timing = [coder decodeObjectOfClass:KFPoseTiming.class forKey:KFTimingKey];
   NSInteger easing = [coder decodeIntegerForKey:KFEasingKey], motion = [coder decodeIntegerForKey:KFMotionKey];
+  // Absent from keyposes saved before strengths, where it reads as 0, Normal.
+  NSInteger strength = [coder decodeIntegerForKey:KFStrengthKey];
   BOOL numbers = [values isKindOfClass:NSArray.class];
   for (id value in numbers ? values : @[]) numbers = numbers && [value isKindOfClass:NSNumber.class];
   _values = numbers ? [values copy] : @[];
   _easing = easing >= MTEasingSmooth && easing <= MTEasingBounce ? (MTEasing)easing : MTEasingSmooth;
+  _easingStrength = strength >= MTEasingStrengthNormal && strength <= MTEasingStrengthStrong ? (MTEasingStrength)strength : MTEasingStrengthNormal;
   _addedMotion = motion >= MTAddedMotionNone && motion <= MTAddedMotionHandheld ? (MTAddedMotion)motion : MTAddedMotionNone;
   _timing = [timing isKindOfClass:KFPoseTiming.class] ? timing : [KFPoseTiming defaultTiming];
   return self;
@@ -148,7 +161,8 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
 - (BOOL)isEqual:(id)other {
   if (![other isKindOfClass:KFPose.class]) return NO;
   KFPose *pose = other;
-  return [pose.values isEqualToArray:_values] && pose.easing == _easing && pose.addedMotion == _addedMotion &&
+  return [pose.values isEqualToArray:_values] && pose.easing == _easing && pose.easingStrength == _easingStrength &&
+         pose.addedMotion == _addedMotion &&
          [pose.timing isEqual:_timing];
 }
 

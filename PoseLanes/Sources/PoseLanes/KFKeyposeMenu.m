@@ -111,15 +111,58 @@ static NSMenuItem *KFSubmenuItem(NSString *title, NSMenu *submenu, BOOL enabled)
   return item;
 }
 
+// Whether the keypose has a move into it, not a cut.
+static BOOL (^const KFMoves)(KFPose *) = ^BOOL(KFPose *pose) {
+  return pose.timing.duration > 0;
+};
+
+// Gentle, Normal, and the third strength, an overshoot for the eases and
+// stronger rings and rebounds for Spring and Bounce, named for what it does
+// as the curve changes.
+static NSMenu *KFStrengthMenu(KFKeyposeMenuModel *model) {
+  NSMenu *menu = [[NSMenu alloc] init];
+  const MTEasingStrength strengths[] = {MTEasingStrengthGentle, MTEasingStrengthNormal, MTEasingStrengthStrong};
+  NSArray<NSString *> *titles = @[ @"Gentle", @"Normal", @"Overshoot" ];
+  for (NSUInteger i = 0; i < 3; ++i) {
+    MTEasingStrength strength = strengths[i];
+    NSMenuItem *item = KFChoice(model, titles[i], nil, @"Set In", ^BOOL(KFPose *pose) {
+      return pose.easingStrength == strength;
+    }, nil, KFFixed(^KFPose *(KFPose *pose) {
+      return [pose poseByReplacingEasingStrength:strength];
+    }));
+    if (strength == MTEasingStrengthStrong) {
+      __weak NSMenuItem *weakItem = item;
+      void (^rename)(KFPose *) = ^(KFPose *pose) {
+        NSMenuItem *shown = weakItem;
+        shown.title = pose.easing == MTEasingSpring || pose.easing == MTEasingBounce ? @"Strong" : @"Overshoot";
+        shown.view.accessibilityLabel = shown.title;
+        shown.view.needsDisplay = YES;
+      };
+      rename(model.pose);
+      [model.refreshers addObject:rename];
+    }
+    [menu addItem:item];
+  }
+  return menu;
+}
+
 static NSMenu *KFInMenu(KFKeyposeMenuModel *model) {
   NSMenu *menu = [[NSMenu alloc] init];
   static const struct {
     const char *title;
     MTEasing easing;
     ICSpeedIcon icon;
-  } curves[] = {{"Smooth", MTEasingSmooth, ICSpeedIconEaseBoth},     {"Linear", MTEasingLinear, ICSpeedIconLinear},
-                {"Slow Start", MTEasingEaseIn, ICSpeedIconSlowStart}, {"Slow End", MTEasingEaseOut, ICSpeedIconEaseIn},
-                {"Spring", MTEasingSpring, ICSpeedIconSpring},       {"Bounce", MTEasingBounce, ICSpeedIconBounce}};
+  } curves[] = {{"Ease Both", MTEasingSmooth, ICSpeedIconEaseBoth},  {"Ease In", MTEasingSlowEnd, ICSpeedIconEaseIn},
+                {"Ease Out", MTEasingSlowStart, ICSpeedIconEaseOut}, {"Linear", MTEasingLinear, ICSpeedIconLinear},
+                {"Spring", MTEasingSpring, ICSpeedIconSpring},      {"Bounce", MTEasingBounce, ICSpeedIconBounce}};
+  // Cut is the first type: no move at all, the value changing at the keypose,
+  // so it has no length or strength to set. A curve chosen on a cut brings
+  // the move back at the medium length.
+  [menu addItem:KFChoice(model, @"Cut", ICSpeedIconImage(ICSpeedIconCut), @"Set In", ^BOOL(KFPose *pose) {
+          return pose.timing.duration <= 0;
+        }, nil, KFFixed(^KFPose *(KFPose *pose) {
+          return [pose poseByReplacingTiming:[pose.timing timingByReplacingDuration:0]];
+        }))];
   for (size_t i = 0; i < sizeof curves / sizeof curves[0]; ++i) {
     MTEasing easing = curves[i].easing;
     // A curve chosen on a cut needs a length to curve over.
@@ -137,16 +180,16 @@ static NSMenu *KFInMenu(KFKeyposeMenuModel *model) {
     ICSpeedIcon icon;
   } lengths[] = {{"Quick", KFTransitionQuick, ICSpeedIconQuick},
                  {"Medium", KFTransitionMedium, ICSpeedIconMedium},
-                 {"Slow", KFTransitionSlow, ICSpeedIconSlow},
-                 {"Cut", 0, ICSpeedIconCut}};
-  BOOL preset = NO;
+                 {"Slow", KFTransitionSlow, ICSpeedIconSlow}};
+  // A cut has no length to show.
+  BOOL preset = model.pose.timing.duration <= 0;
   double duration = model.pose.timing.duration;
   for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; ++i) {
     double seconds = lengths[i].seconds;
     preset = preset || KFSame(duration, seconds);
     [menu addItem:KFChoice(model, @(lengths[i].title), ICSpeedIconImage(lengths[i].icon), @"Set In", ^BOOL(KFPose *pose) {
             return KFSame(pose.timing.duration, seconds);
-          }, nil, KFFixed(^KFPose *(KFPose *pose) {
+          }, KFMoves, KFFixed(^KFPose *(KFPose *pose) {
             return [pose poseByReplacingTiming:[pose.timing timingByReplacingDuration:seconds]];
           }))];
   }
@@ -164,6 +207,15 @@ static NSMenu *KFInMenu(KFKeyposeMenuModel *model) {
     ((ICMenuToggleView *)custom.view).detail = KFSeconds(duration);
     [menu addItem:custom];
   }
+  [menu addItem:NSMenuItem.separatorItem];
+  NSMenuItem *strength = KFSubmenuItem(@"Strength", KFStrengthMenu(model), YES);
+  __weak NSMenuItem *weakStrength = strength;
+  void (^refresh)(KFPose *) = ^(KFPose *pose) {
+    weakStrength.enabled = KFMoves(pose) && pose.easing != MTEasingLinear;
+  };
+  refresh(model.pose);
+  [model.refreshers addObject:refresh];
+  [menu addItem:strength];
   return menu;
 }
 
@@ -233,19 +285,4 @@ NSMenu *KFKeyposeMenu(KFPose *keypose, BOOL first, BOOL isSwitch, KFKeyposeMenuC
   [menu addItem:KFSubmenuItem(@"In", KFInMenu(model), !first && !isSwitch)];
   if (!isSwitch) [menu addItem:KFSubmenuItem(@"Out", KFOutMenu(model), YES)];
   return menu;
-}
-
-void KFKeyposeEdges(KFPose *keypose, BOOL first, BOOL isSwitch, ICKeyframeEdge *arrival, ICKeyframeEdge *departure) {
-  ICKeyframeEdge in = ICKeyframeEdgeRound;
-  if (first) in = ICKeyframeEdgePoint;
-  else if (isSwitch || keypose.timing.duration <= 0) in = ICKeyframeEdgeSquare;
-  else if (keypose.easing == MTEasingLinear) in = ICKeyframeEdgePoint;
-  else if (keypose.easing == MTEasingSpring) in = ICKeyframeEdgeSpring;
-  else if (keypose.easing == MTEasingBounce) in = ICKeyframeEdgeBounce;
-  ICKeyframeEdge out = ICKeyframeEdgeSquare;
-  if (!isSwitch && keypose.addedMotion == MTAddedMotionWave) out = ICKeyframeEdgeWave;
-  else if (!isSwitch && keypose.addedMotion == MTAddedMotionWiggle) out = ICKeyframeEdgeWiggle;
-  else if (!isSwitch && keypose.addedMotion == MTAddedMotionHandheld) out = ICKeyframeEdgeHandheld;
-  *arrival = in;
-  *departure = out;
 }

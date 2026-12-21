@@ -7,25 +7,14 @@
 
 #import "TextExposure.h"
 
-static const CGFloat TextStylePanelMargin = 8, TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
-
-// The column a control's keyframe controls sit in at the right.
-static const CGFloat TextStyleKeyframeColumn = ICKeyframeControlsWidth + 6;
-
-// An inspector row leaves room on the left for the host's link badges and on
-// the right for its keyframe controls, which the panel draws in a column of
-// its own, so each row is widened past both: its label starts at the panel's
-// margin and its values end at the keyframe column.
-static NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
-  CGFloat x = TextStylePanelInset - ICInspectorLabelInset;
-  return NSMakeRect(x, y, width - TextStylePanelInset - TextStyleKeyframeColumn - x - ICInspectorValueEdge(0), ICInspectorRowHeight);
-}
-
-// One layer's rows, drawn from the top.
-@interface TextStyleGroupView : NSView
-@end
+static const CGFloat TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
 
 @implementation TextStyleGroupView
+- (instancetype)initWithFrame:(NSRect)frame {
+  if ((self = [super initWithFrame:frame])) _entries = [NSMutableArray array];
+  return self;
+}
+
 - (BOOL)isFlipped {
   return YES;
 }
@@ -99,24 +88,17 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   for (TextExposedGroup *group in groups) {
     TextStyleGroupView *view = [self groupViewWithWidth:width];
     [_titles addObject:group.title];
-    CGFloat y = TextStylePanelMargin;
+    view.top = TextStylePanelMargin;
     if (groups.count == 1) {
       NSTextField *heading = ICHeadingLabel(group.title);
-      heading.frame = NSMakeRect(TextStylePanelInset, y, width - 2 * TextStylePanelInset, TextStyleHeadingHeight);
+      heading.frame = NSMakeRect(TextStylePanelInset, view.top, width - 2 * TextStylePanelInset, TextStyleHeadingHeight);
       [view addSubview:heading];
       _placeholder = heading;
-      y += TextStyleHeadingHeight;
+      view.top += TextStyleHeadingHeight;
     }
-    for (SSParameter *parameter in group.parameters) {
-      CGFloat top = y;
-      for (NSView *row in [self rowsFor:parameter layer:group.layerIndex]) {
-        row.frame = TextStyleRowFrame(width, y);
-        [view addSubview:row];
-        y += ICInspectorRowHeight;
-      }
-      [self addKeyframeControlsFor:parameter layer:group.layerIndex inView:view width:width top:top bottom:y];
-    }
-    view.frame = NSMakeRect(0, 0, width, y + TextStylePanelMargin);
+    for (SSParameter *parameter in group.parameters)
+      [self addControl:parameter layer:group.layerIndex rows:[self rowsFor:parameter layer:group.layerIndex] inView:view];
+    [self stackGroup:view];
   }
   if (groups.count > 1) {
     _tabBar = [[ICTabBar alloc] initWithFrame:NSZeroRect];
@@ -148,6 +130,17 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   self.textSize = size;
   for (TextStyleBinding *binding in self.bindings)
     if (binding.layerIndex == TextStyleTextGroup) [self showValueOf:binding];
+}
+
+- (void)showClipFrom:(double)start to:(double)end {
+  if (start == self.clipStart && end == self.clipEnd) return;
+  self.clipStart = start;
+  self.clipEnd = end;
+  [self showKeyframeStates];
+}
+
+- (NSArray<KFTimingStrip *> *)timingStrips {
+  return [_keyframes valueForKey:@"strip"];
 }
 
 - (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame {

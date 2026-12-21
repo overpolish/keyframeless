@@ -28,6 +28,7 @@
 #import "ICColorWell.h"
 #import "ICTabBar.h"
 #import "ICKeyframeControls.h"
+#import "ICKeyframeShapes.h"
 #import "ICSpeedIcon.h"
 #import "ICPopUpRow.h"
 #import "ICSwitchRow.h"

@@ -15,7 +15,7 @@ printf 'module PoseLanes { umbrella header "%s/include/PoseLanes.h" export * }\n
 xcrun clang -std=c17 -Wall -Wextra -Werror -fsanitize=address,undefined -I "$timing/include" \
   -c "$timing/MotionTiming.c" -o "$test_tmp/MotionTiming.o"
 # Each suite with what it needs besides the package: the slots a host double.
-for suite in SlotTests:SlotHost.m MenuTests:; do
+for suite in SlotTests:SlotHost.m MenuTests: StripTests:; do
   name=${suite%%:*}
   extra=${suite#*:}
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror -Wsign-compare -fsanitize=address,undefined \

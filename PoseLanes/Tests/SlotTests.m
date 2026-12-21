@@ -194,6 +194,42 @@ static void testMotionFollowsTheKeyposeTiming(void) {
   assert(strong > 19.6 && strong <= 20 + 1e-6);
 }
 
+// A keypose's easing strength reaches the samples: a strong Ease In passes
+// the value it arrives at, then settles on it.
+static void testStrengthReachesTheSamples(void) {
+  SlotHost *host = Host();
+  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
+  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
+  KFSlotKey(host, At(3), width, @[ @100 ]);
+  KFSlotChangeKeypose(host, At(3), @"0:uWidth", ^(KFPose *keypose) {
+    return [[keypose poseByReplacingEasing:MTEasingSlowEnd] poseByReplacingEasingStrength:MTEasingStrengthStrong];
+  });
+  double peak = 0;
+  for (double t = 2.5; t <= 3; t += 0.005) peak = fmax(peak, Sample(host, slot, width, t));
+  assert(peak > 102 && Sample(host, slot, width, 3) == 100);
+}
+
+// A keypose moves with its pose, its transition keeping its length, and may
+// pass its neighbours; nothing moves onto another keypose or from where none
+// is.
+static void testMovingKeyposes(void) {
+  SlotHost *host = Host();
+  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
+  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
+  KFSlotKey(host, At(3), width, @[ @100 ]);
+  KFSlotKey(host, At(5), width, @[ @50 ]);
+  KFSlotChangeKeypose(host, At(3), @"0:uWidth", ^(KFPose *keypose) {
+    return [keypose poseByReplacingTiming:[keypose.timing timingByReplacingDuration:1]];
+  });
+  assert(KFSlotMoveKeypose(host, At(3), At(4), @"0:uWidth") && Times(host, slot, @[ @1, @4, @5 ]));
+  assert(Pose(host, slot, 1).timing.duration == 1 && [Pose(host, slot, 1).values isEqualToArray:@[ @100 ]]);
+  assert(Sample(host, slot, width, 2.9) == 0 && fabs(Sample(host, slot, width, 3.5) - 50) < 1e-6);
+  assert(KFSlotMoveKeypose(host, At(4.01), At(6), @"0:uWidth") && Times(host, slot, @[ @1, @5, @6 ]));
+  assert([Pose(host, slot, 2).values isEqualToArray:@[ @100 ]] && Sample(host, slot, width, 6) == 100);
+  assert(!KFSlotMoveKeypose(host, At(6), At(5), @"0:uWidth") && !KFSlotMoveKeypose(host, At(2), At(2.5), @"0:uWidth"));
+  assert(Times(host, slot, @[ @1, @5, @6 ]));
+}
+
 // Deleting removes the keypose at the playhead, within half a frame, and
 // nothing between keyposes.
 static void testDeletingKeyposes(void) {
@@ -239,9 +275,11 @@ int main(void) {
     testChangingKeyposes();
     testLastKeyposeMovesUntilTheClipEnds();
     testMotionFollowsTheKeyposeTiming();
+    testMovingKeyposes();
+    testStrengthReachesTheSamples();
     testDeletingKeyposes();
     testFreeingAndFollowing();
   }
-  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, keyposes changed, the last moving until the clip ends, motion sized by the range and seeded, deletes, slots freed and followed passed");
+  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, keyposes changed, the last moving until the clip ends, motion sized by the range and seeded, keyposes moved, strengths sampled, deletes, slots freed and followed passed");
   return 0;
 }

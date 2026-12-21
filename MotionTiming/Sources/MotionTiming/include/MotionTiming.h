@@ -8,17 +8,29 @@
 extern "C" {
 #endif
 
-// Spring and Bounce arrive past or short of the destination and settle on it
-// by the arrival: Spring overshoots and rings, Bounce falls and rebounds
-// without passing it.
+// How a value moves into its destination. Slow Start and Slow End begin and
+// end the move slowly, as Final Cut Pro's Ease Out from the keyframe before
+// and Ease In into this one do; Smooth does both. Spring and Bounce arrive
+// past or short of the destination and settle on it by the arrival: Spring
+// overshoots and rings, Bounce falls and rebounds without passing it.
 typedef enum {
     MTEasingSmooth = 0,
     MTEasingLinear,
-    MTEasingEaseIn,
-    MTEasingEaseOut,
+    MTEasingSlowStart,
+    MTEasingSlowEnd,
     MTEasingSpring,
     MTEasingBounce
 } MTEasing;
+// How strongly a curve eases. Gentle leans towards a steady move and Normal
+// is each curve as it is; Strong takes Slow Start, Slow End and Smooth past
+// their ends, winding back before the start and overshooting the
+// destination slightly, and gives Spring more rings and Bounce higher
+// rebounds.
+typedef enum {
+    MTEasingStrengthNormal = 0,
+    MTEasingStrengthGentle,
+    MTEasingStrengthStrong
+} MTEasingStrength;
 typedef enum {
     MTAddedMotionNone = 0,
     MTAddedMotionWave,
@@ -45,6 +57,7 @@ typedef struct {
     double motionAmount;
     double motionSpeed;
     uint32_t motionSeed;
+    MTEasingStrength easingStrength; // How strongly `easing` eases; Normal when zeroed.
 } MTDestination;
 
 /// Holds the preceding destination until arrival-duration, then smoothly

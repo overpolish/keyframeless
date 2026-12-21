@@ -68,12 +68,6 @@ static void ICDrawSpeed(ICSpeedIcon icon) {
     [line stroke];
     ICDot(2, 9.9);
     return;
-  case ICSpeedIconSlowStart:
-    [line moveToPoint:ICAt(1, 17.4)];
-    [line curveToPoint:ICAt(18, 2.4) controlPoint1:ICAt(9, 17.4) controlPoint2:ICAt(14, 11)];
-    [line stroke];
-    ICDot(18, 2.4);
-    return;
   case ICSpeedIconQuick:
   case ICSpeedIconMedium:
   case ICSpeedIconSlow: {

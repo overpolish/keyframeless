@@ -17,7 +17,8 @@ extern const double KFTransitionQuick, KFTransitionMedium, KFTransitionSlow;
 // (docs/host/inspector.md).
 typedef void (^KFKeyposeMenuChoice)(NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
 
-// A keypose's menu: In, the transition's curve and length, greyed out on a
+// A keypose's menu: In, the type of move, Cut, which changes the value at the
+// keypose, or a curve, and its length, greyed out on a
 // lane's first keypose, which nothing moves into, and on a switch's; and Out,
 // the Added Motion during the hold after it with its amount and speed and
 // Randomize, which gives it other phases, left out for a switch. Each choice

@@ -144,37 +144,42 @@ static double KFSlotClipEnd(id<PROAPIAccessing> manager) {
 // from the first keypose's. MotionTiming plays a keypose's Added Motion
 // during the hold before the next arrival, so the last keypose's ends at an
 // arrival of its own values at the clip's last frame.
-BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *control, CMTime time, double *values) {
+@implementation KFKeyposeSampler {
+  NSUInteger _components, _count;
+  double _origin;
+  NSMutableData *_numbers, *_destinations, *_ranges;
+}
+
+- (nullable instancetype)initWithKeyposes:(NSArray<KFKeypose *> *)keyposes control:(KFSlotControl *)control clipEnd:(double)clipEnd {
   NSUInteger components = control.componentCount;
-  NSArray<KFSlotEntry *> *entries = KFSlotListed(manager, slot);
-  if (!entries) return components && KFSlotHeldValues(KFSlotRead(manager, slot, time), control, values);
-  NSMutableArray<KFSlotEntry *> *keyposes = [NSMutableArray array];
-  for (KFSlotEntry *entry in entries)
-    if (entry.pose.values.count == components && (!keyposes.count || entry.seconds > keyposes.lastObject.seconds))
-      [keyposes addObject:entry];
-  if (!keyposes.count || !components || !CMTIME_IS_NUMERIC(time)) return NO;
-  KFSlotEntry *last = keyposes.lastObject;
-  double end = !control.isSwitch && last.pose.addedMotion != MTAddedMotionNone ? KFSlotClipEnd(manager) : NAN;
-  NSUInteger count = keyposes.count + (end > last.seconds ? 1 : 0);
-  NSMutableData *numbers = [NSMutableData dataWithLength:keyposes.count * components * sizeof(double)];
-  NSMutableData *destinations = [NSMutableData dataWithLength:count * sizeof(MTDestination)];
-  NSMutableData *ranges = [NSMutableData dataWithLength:2 * components * sizeof(double)];
-  double *value = numbers.mutableBytes, *lower = ranges.mutableBytes, *upper = lower + components;
+  NSMutableArray<KFKeypose *> *usable = [NSMutableArray array];
+  for (KFKeypose *keypose in keyposes)
+    if (keypose.pose.values.count == components && (!usable.count || keypose.time > usable.lastObject.time)) [usable addObject:keypose];
+  if (!usable.count || !components || !(self = [super init])) return nil;
+  KFKeypose *last = usable.lastObject;
+  BOOL moving = !control.isSwitch && last.pose.addedMotion != MTAddedMotionNone && clipEnd > last.time;
+  _components = components;
+  _count = usable.count + (moving ? 1 : 0);
+  _origin = usable.firstObject.time;
+  _numbers = [NSMutableData dataWithLength:usable.count * components * sizeof(double)];
+  _destinations = [NSMutableData dataWithLength:_count * sizeof(MTDestination)];
+  _ranges = [NSMutableData dataWithLength:2 * components * sizeof(double)];
+  double *value = _numbers.mutableBytes, *lower = _ranges.mutableBytes, *upper = lower + components;
   BOOL ranged = control.lower.count == components && control.upper.count == components;
   for (NSUInteger c = 0; ranged && c < components; ++c) {
     lower[c] = control.lower[c].doubleValue;
     upper[c] = control.upper[c].doubleValue;
   }
-  MTDestination *destination = destinations.mutableBytes;
-  double origin = keyposes.firstObject.seconds;
-  for (NSUInteger i = 0; i < keyposes.count; ++i) {
-    KFPose *pose = keyposes[i].pose;
+  MTDestination *destination = _destinations.mutableBytes;
+  for (NSUInteger i = 0; i < usable.count; ++i) {
+    KFPose *pose = usable[i].pose;
     for (NSUInteger c = 0; c < components; ++c) value[i * components + c] = pose.values[c].doubleValue;
     destination[i] = (MTDestination){
-        .arrival = keyposes[i].seconds - origin,
+        .arrival = usable[i].time - _origin,
         .duration = control.isSwitch ? 0 : pose.timing.duration,
         .values = value + i * components,
         .easing = control.isSwitch ? MTEasingLinear : pose.easing,
+        .easingStrength = control.isSwitch ? MTEasingStrengthNormal : pose.easingStrength,
         .addedMotion = control.isSwitch ? MTAddedMotionNone : pose.addedMotion,
         .modulationMins = ranged ? lower : NULL,
         .modulationMaxs = ranged ? upper : NULL,
@@ -184,12 +189,31 @@ BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *contr
         .motionSeed = pose.timing.seed,
     };
   }
-  if (count > keyposes.count)
-    destination[keyposes.count] = (MTDestination){
-        .arrival = end - origin,
-        .values = destination[keyposes.count - 1].values,
+  if (moving)
+    destination[usable.count] = (MTDestination){
+        .arrival = clipEnd - _origin,
+        .values = destination[usable.count - 1].values,
         .easing = MTEasingLinear,
         .addedMotion = MTAddedMotionNone,
     };
-  return MTSample(destination, count, components, CMTimeGetSeconds(time) - origin, values);
+  return self;
+}
+
+- (BOOL)sampleAt:(double)seconds values:(double *)values {
+  return MTSample(_destinations.bytes, _count, _components, seconds - _origin, values);
+}
+
+@end
+
+BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *control, CMTime time, double *values) {
+  NSArray<KFSlotEntry *> *entries = KFSlotListed(manager, slot);
+  if (!entries) return control.componentCount && KFSlotHeldValues(KFSlotRead(manager, slot, time), control, values);
+  if (!CMTIME_IS_NUMERIC(time)) return NO;
+  NSMutableArray<KFKeypose *> *keyposes = [NSMutableArray arrayWithCapacity:entries.count];
+  for (KFSlotEntry *entry in entries)
+    if (entry.pose) [keyposes addObject:[KFKeypose keyposeAt:entry.seconds pose:entry.pose]];
+  KFPose *last = entries.lastObject.pose;
+  double end = !control.isSwitch && last.addedMotion != MTAddedMotionNone ? KFSlotClipEnd(manager) : NAN;
+  KFKeyposeSampler *sampler = [[KFKeyposeSampler alloc] initWithKeyposes:keyposes control:control clipEnd:end];
+  return [sampler sampleAt:CMTimeGetSeconds(time) values:values];
 }

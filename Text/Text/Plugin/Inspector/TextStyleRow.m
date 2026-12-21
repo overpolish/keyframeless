@@ -72,8 +72,18 @@ static NSValue *TextRememberedPanelPlace(void) {
     if (part == ICKeyframePartDiamond) [row keyframe:parameter ofLayer:layerIndex];
     else [row step:part == ICKeyframePartNext toKeyframeOf:TextStyleControlKey(layerIndex, parameter.name)];
   };
-  _stylePanel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose *_Nullable (^change)(KFPose *)) {
-    [weakSelf changeKeyposeOf:parameter ofLayer:layerIndex named:undoName change:change];
+  _stylePanel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, double seconds, NSString *undoName,
+                                   KFPose *_Nullable (^change)(KFPose *)) {
+    [weakSelf changeKeyposeOf:parameter ofLayer:layerIndex at:seconds named:undoName change:change];
+  };
+  _stylePanel.onDeleteKeypose = ^(NSUInteger layerIndex, SSParameter *parameter, double seconds) {
+    [weakSelf deleteKeyposeOf:parameter ofLayer:layerIndex at:seconds];
+  };
+  _stylePanel.onMoveKeypose = ^(NSUInteger layerIndex, SSParameter *parameter, double from, double to) {
+    [weakSelf moveKeyposeOf:parameter ofLayer:layerIndex from:from to:to];
+  };
+  _stylePanel.onSeek = ^(double seconds) {
+    [weakSelf seekTo:seconds];
   };
   _stylePanel.onPreferredHeight = ^(CGFloat height) {
     [weakSelf.panel setBodyHeight:height];
@@ -172,6 +182,12 @@ static NSValue *TextRememberedPanelPlace(void) {
     [_stylePanel showTextSize:TextStyleSlotsSize(_apiManager, action.currentTime, size)];
   TextLook *look = [TextLook lookWithJSONString:json];
   TextStyleSlotsApply(_apiManager, action.currentTime, look);
+  id<FxTimingAPI_v4> timing = [_apiManager apiForProtocol:@protocol(FxTimingAPI_v4)];
+  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid;
+  [timing startTimeForEffect:&start];
+  [timing durationTimeForEffect:&duration];
+  if (CMTIME_IS_NUMERIC(start) && CMTIME_IS_NUMERIC(duration))
+    [_stylePanel showClipFrom:CMTimeGetSeconds(start) to:CMTimeGetSeconds(start) + CMTimeGetSeconds(duration)];
   [_stylePanel showKeyframes:KFSlotsKeyposes(_apiManager)
                           at:CMTimeGetSeconds(action.currentTime)
                        frame:KFSlotsFrame(_apiManager)];

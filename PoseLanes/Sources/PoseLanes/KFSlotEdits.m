@@ -89,3 +89,30 @@ BOOL KFSlotChangeKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key
   KFSlotNoteWritten(manager, slot, entries);
   return YES;
 }
+
+BOOL KFSlotMoveKeypose(id<PROAPIAccessing> manager, CMTime from, CMTime to, NSString *key) {
+  UInt32 slot = KFSlotHolding(manager, key);
+  NSArray<KFSlotEntry *> *listed = slot ? KFSlotListed(manager, slot) : nil;
+  NSUInteger index = listed ? KFSlotEntryAt(manager, listed, from) : NSNotFound;
+  KFPose *pose = index != NSNotFound ? listed[index].pose : nil;
+  if (!pose || pose.empty || KFSlotEntryAt(manager, listed, to) != NSNotFound) return NO;
+  // Added first, so the slot never stands without keyframes, which would free
+  // it (KFSlotLostKeyframes).
+  id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+  if (![set setCustomParameterValue:pose toParameter:slot atTime:to]) return NO;
+  NSMutableArray<KFSlotEntry *> *entries = [listed mutableCopy];
+  KFSlotEntry *moved = [KFSlotEntry entryAt:to pose:pose];
+  NSUInteger at = 0;
+  while (at < entries.count && entries[at].seconds < moved.seconds) ++at;
+  [entries insertObject:moved atIndex:at];
+  NSUInteger old = [entries indexOfObject:listed[index]];
+  id<FxKeyframeAPI_v3> keyframes = [manager apiForProtocol:@protocol(FxKeyframeAPI_v3)];
+  // Refused, the host keeps both keyframes, and so does the record.
+  if ([keyframes removeKeyframeAtIndex:old fromParameter:slot andChannel:0]) {
+    KFSlotNoteWritten(manager, slot, entries);
+    return NO;
+  }
+  [entries removeObjectAtIndex:old];
+  KFSlotNoteWritten(manager, slot, entries);
+  return YES;
+}

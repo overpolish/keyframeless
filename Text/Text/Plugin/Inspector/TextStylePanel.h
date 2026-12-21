@@ -24,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 // and Y sliders for a point in ems, with Final Cut Pro's keyframe controls at
 // its right (ICKeyframeControls). On a keypose the diamond is amber, and its
 // menu offers Delete Keyframe and the keypose's In and Out (KFKeyposeMenu.h).
+// A keyframed control has its timing strip under its rows (KFTimingStrip.h).
 //
 // It asks to be as tall as its tallest layer's controls and the bar, so the
 // bar stays put from tab to tab, up to TextStylePanelMostHeight, past which
@@ -39,11 +40,17 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onEdit)(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value);
 // Called when the user presses one of a control's keyframe controls.
 @property(nonatomic, copy, nullable) void (^onKeyframe)(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part);
-// Called with a choice of In or Out for the control's keypose on the playhead
-// from the diamond's menu, which stays open for more: its undo step's name
-// and the change.
+// Called with a change to the control's keypose at `seconds`: a choice of In
+// or Out from its menu, which stays open for more, or a length set on its
+// timing strip; its undo step's name and the change.
 @property(nonatomic, copy, nullable) void (^onKeyposeChoice)
-    (NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
+    (NSUInteger layerIndex, SSParameter *parameter, double seconds, NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
+// Called to delete the control's keypose at `seconds`, from its menu.
+@property(nonatomic, copy, nullable) void (^onDeleteKeypose)(NSUInteger layerIndex, SSParameter *parameter, double seconds);
+// Called to move the control's keypose at `from` to `to`, from its strip.
+@property(nonatomic, copy, nullable) void (^onMoveKeypose)(NSUInteger layerIndex, SSParameter *parameter, double from, double to);
+// Called to put the playhead at `seconds`, from a strip.
+@property(nonatomic, copy, nullable) void (^onSeek)(double seconds);
 // The value `parameter` shows: for the Text group's Size, the size last
 // shown (showTextSize:), else the look's.
 - (simd_float4)valueOfParameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex;
@@ -53,6 +60,8 @@ NS_ASSUME_NONNULL_BEGIN
 // against the playhead at `playhead` in seconds: whether it is on one, within
 // half of a `frame`, and which way there are more.
 - (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame;
+// The clip's span on the clock keyframes sit on, which the strips show.
+- (void)showClipFrom:(double)start to:(double)end;
 // The height the panel asks for, and a call when it changes.
 @property(nonatomic, readonly) CGFloat preferredHeight;
 @property(nonatomic, copy, nullable) void (^onPreferredHeight)(CGFloat height);
@@ -66,6 +75,8 @@ NS_ASSUME_NONNULL_BEGIN
 // layers), and the heading or empty state above the rows.
 @property(nonatomic, readonly) NSArray<NSView *> *rows;
 @property(nonatomic, readonly) NSArray<ICKeyframeControls *> *keyframeControls;
+// Each control's timing strip, shown under its rows while it is keyframed.
+@property(nonatomic, readonly) NSArray<KFTimingStrip *> *timingStrips;
 @property(nonatomic, readonly, nullable) ICTabBar *tabBar;
 @property(nonatomic, readonly, nullable) NSView *placeholder;
 @end

@@ -88,6 +88,10 @@ An undo reverses one step at a time, so a plug-in that changes keyframes in answ
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-20), by the maintainer: deleting a Style slot's first keypose, which removes it and its start, took two or three undos, the first named Undo Parameter Changed, and the lane deleted the start again as the undo restored it. FxPlug read from the FxPlug framework and Ozone of FCP 13.0. Unverified: the order the host applies removals and an action's value writes in when one action has both.
 
+So a title's keyframe cannot be moved in one step. PoseLanes moves a keypose (`KFSlotMoveKeypose`) by writing its pose at the new time, which adds a keyframe there inside the action's undo group, and then removing the old one, which lands as an undo step of its own: two undos put it back. It adds before it removes, so a lane with one keypose never stands without keyframes.
+
+Unverified: a move from Text's timing strip in FCP 13.0, and that two undos restore it.
+
 ## The ease curves
 
 The three eases are one function, `PCMath::easeInOut` in ProCore, with different fractions of the segment's time `u`: the value speeds up evenly over the first `a`, moves steadily, and slows evenly over the last `b`. With `s = a + b`, both scaled down so `s` is at most 1:

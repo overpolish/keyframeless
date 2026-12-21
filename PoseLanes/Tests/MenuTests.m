@@ -65,12 +65,14 @@ static void testMenuOffersWhatApplies(void) {
   NSMenu *menu = Menu(keypose, NO, NO);
   assert(menu.numberOfItems == 2 && Item(menu, @"In").enabled && Item(menu, @"Out").enabled);
   NSMenu *in = Item(menu, @"In").submenu, *out = Item(menu, @"Out").submenu;
-  assert([Checked(in) isEqualToArray:(@[ @"Smooth", @"Medium" ])] && [in indexOfItemWithTitle:@"Custom"] < 0);
+  assert([Checked(in) isEqualToArray:(@[ @"Ease Both", @"Medium" ])] && [in indexOfItemWithTitle:@"Custom"] < 0);
+  // Cut is the first type of move, and the lengths follow.
+  assert([[in.itemArray valueForKey:@"title"] isEqualToArray:(@[ @"Cut", @"Ease Both", @"Ease In", @"Ease Out", @"Linear", @"Spring", @"Bounce", @"", @"Quick", @"Medium", @"Slow", @"", @"Strength" ])]);
   assert([Checked(out) isEqualToArray:@[ @"None" ]] && !Item(out, @"Amount").enabled && !Item(out, @"Speed").enabled);
   // Every curve, length and motion leads with its icon, Custom included;
   // amount and speed steps are words alone.
   for (NSMenuItem *item in [in.itemArray arrayByAddingObjectsFromArray:[out.itemArray subarrayWithRange:NSMakeRange(0, 4)]])
-    assert(item.separatorItem || HasIcon(item));
+    assert(item.separatorItem || item.submenu || HasIcon(item));
   assert(!HasIcon(Item(Item(out, @"Amount").submenu, @"Strong")));
   assert(!Item(Menu(keypose, YES, NO), @"In").enabled);
   NSMenu *toggle = Menu(keypose, NO, YES);
@@ -99,11 +101,14 @@ static void testChoicesChangeTheKeypose(void) {
   assert(slow.timing.duration == 1 && slow.easing == MTEasingSmooth && slow.addedMotion == MTAddedMotionWave);
   assert(Choose(in, @"Quick", keypose, @"Set In").timing.duration == 0.25);
   assert(Choose(in, @"Cut", keypose, @"Set In").timing.duration == 0);
-  KFPose *slowStart = Choose(in, @"Slow Start", keypose, @"Set In");
-  assert(slowStart.easing == MTEasingEaseIn && slowStart.timing.duration == 0.5);
-  assert(Choose(in, @"Slow End", WithDuration(keypose, 1), @"Set In").timing.duration == 1);
+  // Ease Out leaves the keypose before slowly; Ease In slows into this one.
+  KFPose *easeOut = Choose(in, @"Ease Out", keypose, @"Set In");
+  assert(easeOut.easing == MTEasingSlowStart && easeOut.timing.duration == 0.5);
+  KFPose *easeIn = Choose(in, @"Ease In", WithDuration(keypose, 1), @"Set In");
+  assert(easeIn.easing == MTEasingSlowEnd && easeIn.timing.duration == 1);
   KFPose *bounce = Choose(in, @"Bounce", WithDuration(keypose, 0), @"Set In");
   assert(bounce.easing == MTEasingBounce && bounce.timing.duration == 0.5);
+
   KFPose *handheld = Choose(out, @"Handheld", keypose, @"Set Out");
   assert(handheld.addedMotion == MTAddedMotionHandheld && handheld.timing.duration == 0.5);
   KFPose *strong = Choose(Item(out, @"Amount").submenu, @"Strong", keypose, @"Set Out");
@@ -128,6 +133,13 @@ static void testMenuStaysOpenAndFollows(void) {
   Choose(in, @"Slow", keypose, @"Set In");
   Choose(in, @"Linear", keypose, @"Set In");
   assert([Checked(in) isEqualToArray:(@[ @"Linear", @"Slow" ])]);
+  // Linear has no strength; a cut has neither length nor strength, and a
+  // curve chosen on one brings the move back at the medium length.
+  assert(!Item(in, @"Strength").enabled);
+  Choose(in, @"Cut", keypose, @"Set In");
+  assert([Checked(in) isEqualToArray:@[ @"Cut" ]] && !Item(in, @"Quick").enabled && !Item(in, @"Strength").enabled);
+  KFPose *spring = Choose(in, @"Spring", keypose, @"Set In");
+  assert(spring.easing == MTEasingSpring && spring.timing.duration == 0.5 && Item(in, @"Medium").enabled && Item(in, @"Strength").enabled);
   assert(!Item(out, @"Randomize").enabled && !Item(out, @"Amount").enabled);
   Choose(out, @"Wave", keypose, @"Set Out");
   assert([Checked(out) isEqualToArray:@[ @"Wave" ]] && Item(out, @"Amount").enabled && Item(out, @"Randomize").enabled);
@@ -153,7 +165,7 @@ static void testEdgesShowTheTiming(void) {
   const struct {
     MTEasing easing;
     ICKeyframeEdge edge;
-  } curves[] = {{MTEasingLinear, ICKeyframeEdgePoint}, {MTEasingEaseIn, ICKeyframeEdgeRound}, {MTEasingEaseOut, ICKeyframeEdgeRound},
+  } curves[] = {{MTEasingLinear, ICKeyframeEdgePoint}, {MTEasingSlowStart, ICKeyframeEdgeRound}, {MTEasingSlowEnd, ICKeyframeEdgeRound},
                 {MTEasingSpring, ICKeyframeEdgeSpring}, {MTEasingBounce, ICKeyframeEdgeBounce}};
   for (size_t i = 0; i < sizeof curves / sizeof curves[0]; ++i) {
     KFKeyposeEdges([keypose poseByReplacingEasing:curves[i].easing], NO, NO, &arrival, &departure);
@@ -173,14 +185,38 @@ static void testEdgesShowTheTiming(void) {
   assert(arrival == ICKeyframeEdgeSquare && departure == ICKeyframeEdgeSquare);
 }
 
+// Strength sets how strongly the curve eases: Gentle, Normal, and a third
+// named Overshoot for the eases and Strong for Spring and Bounce, renamed as
+// the curve changes with the menu open.
+static void testStrengthFollowsTheCurve(void) {
+  KFPose *keypose = [KFPose keyposeWithValues:@[ @1 ]];
+  NSMenu *in = Item(Menu(keypose, NO, NO), @"In").submenu;
+  NSMenu *strengths = Item(in, @"Strength").submenu;
+  assert([[strengths.itemArray valueForKey:@"title"] isEqualToArray:(@[ @"Gentle", @"Normal", @"Overshoot" ])]);
+  assert([Checked(strengths) isEqualToArray:@[ @"Normal" ]] && Item(in, @"Strength").enabled);
+  KFPose *overshoot = Choose(strengths, @"Overshoot", keypose, @"Set In");
+  assert(overshoot.easingStrength == MTEasingStrengthStrong && overshoot.easing == MTEasingSmooth && overshoot.timing.duration == 0.5);
+  assert(Choose(strengths, @"Gentle", keypose, @"Set In").easingStrength == MTEasingStrengthGentle);
+  Choose(in, @"Bounce", keypose, @"Set In");
+  assert([strengths.itemArray[2].title isEqualToString:@"Strong"] && [Checked(strengths) isEqualToArray:@[ @"Gentle" ]]);
+  Choose(in, @"Ease In", keypose, @"Set In");
+  assert([strengths.itemArray[2].title isEqualToString:@"Overshoot"]);
+  // A strength is kept with the keypose and restored from it.
+  KFPose *strong = [keypose poseByReplacingEasingStrength:MTEasingStrengthStrong];
+  NSData *data = [NSKeyedArchiver archivedDataWithRootObject:strong requiringSecureCoding:YES error:nil];
+  KFPose *read = [NSKeyedUnarchiver unarchivedObjectOfClass:KFPose.class fromData:data error:nil];
+  assert(read.easingStrength == MTEasingStrengthStrong && [read isEqual:strong] && ![read isEqual:keypose]);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
     testMenuOffersWhatApplies();
     testChoicesChangeTheKeypose();
     testMenuStaysOpenAndFollows();
+    testStrengthFollowsTheCurve();
     testEdgesShowTheTiming();
   }
-  puts("MenuTests: In and Out offered where they apply with the keypose's settings checked, choices changing the keypose, the menu staying open and following them, diamond halves passed");
+  puts("MenuTests: In and Out offered where they apply with the keypose's settings checked, choices changing the keypose, the menu staying open and following them, strengths, diamond halves passed");
   return 0;
 }

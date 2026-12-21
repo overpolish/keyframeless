@@ -105,7 +105,7 @@ static void testInvalidInputsLeaveOutputUntouched(void) {
 
 static void testEasingTypes(void) {
     double a[] = {0,100}, b[] = {100,200}, out[2];
-    MTDestination d[] = {{0,0,a,MTEasingEaseOut}, {4,2,b,MTEasingSmooth}};
+    MTDestination d[] = {{0,0,a,MTEasingSlowEnd}, {4,2,b,MTEasingSmooth}};
     double expected[] = {15.625,25,6.25,43.75};
     for (int e=0; e<=3; ++e) {
         d[1].easing = (MTEasing)e;
@@ -147,9 +147,83 @@ static void testSpringAndBounce(void) {
     assert(MTSample(d, 2, 1, 4 - 1e-4, out) && fabs(out[0] - 100) < 1e-3);
 }
 
+// The furthest a move of 0 to 100 over seconds 2 to 4 reaches below 0 and
+// above 100, sampled finely.
+static void reach(MTEasing easing, MTEasingStrength strength, double *below, double *above) {
+    double a[] = {0}, b[] = {100}, out[1];
+    MTDestination d[] = {{.arrival = 0, .values = a}, {.arrival = 4, .duration = 2, .values = b, .easing = easing, .easingStrength = strength}};
+    *below = 0; *above = 100;
+    for (int i = 0; i <= 2000; ++i) {
+        assert(MTSample(d, 2, 1, 2 + i * 0.001, out));
+        *below = fmin(*below, out[0]);
+        *above = fmax(*above, out[0]);
+    }
+    assert(MTSample(d, 2, 1, 2, out) && out[0] == 0);
+    assert(MTSample(d, 2, 1, 4, out) && fabs(out[0] - 100) < 1e-9);
+}
+
+// Gentle eases less than Normal, nearer a steady move; Strong winds back
+// before Slow Start, overshoots after Slow End and does both for Smooth, and
+// rings and rebounds Spring and Bounce more, while Normal keeps each curve as
+// it was.
+static void testEasingStrengths(void) {
+    double a[] = {0}, b[] = {100}, out[1];
+    MTEasing eases[] = {MTEasingSmooth, MTEasingSlowStart, MTEasingSlowEnd};
+    for (int e = 0; e < 3; ++e) {
+        double gentle[1], normal[1];
+        MTDestination d[] = {{.arrival = 0, .values = a}, {.arrival = 4, .duration = 2, .values = b, .easing = eases[e]}};
+        assert(MTSample(d, 2, 1, 2.6, normal));
+        d[1].easingStrength = MTEasingStrengthGentle;
+        assert(MTSample(d, 2, 1, 2.6, gentle));
+        assert(fabs(gentle[0] - 30) < fabs(normal[0] - 30));
+        double below, above;
+        reach(eases[e], MTEasingStrengthNormal, &below, &above);
+        assert(below >= -1e-9 && above <= 100 + 1e-9);
+        reach(eases[e], MTEasingStrengthStrong, &below, &above);
+        assert((eases[e] == MTEasingSlowEnd || below < -2) && (eases[e] == MTEasingSlowStart || above > 102));
+        assert(below > -8 && above < 108);
+    }
+    double gentle, normal, strong, below;
+    reach(MTEasingSpring, MTEasingStrengthGentle, &below, &gentle);
+    reach(MTEasingSpring, MTEasingStrengthNormal, &below, &normal);
+    reach(MTEasingSpring, MTEasingStrengthStrong, &below, &strong);
+    assert(gentle < normal && normal < strong);
+    // More strength rings more: the move crosses its destination more often.
+    int crossings[3] = {0};
+    for (int s = 0; s < 3; ++s) {
+        MTDestination d[] = {{.arrival = 0, .values = a}, {.arrival = 4, .duration = 2, .values = b, .easing = MTEasingSpring, .easingStrength = (MTEasingStrength)s}};
+        double previous = 0;
+        // Sampled off the grid the crossings fall on, so none lands exactly
+        // on the destination.
+        for (int i = 1; i < 2000; ++i) {
+            assert(MTSample(d, 2, 1, 2 + (i + 0.37) * 0.001, out));
+            if ((out[0] - 100) * (previous - 100) < 0) ++crossings[s];
+            previous = out[0];
+        }
+    }
+    assert(crossings[MTEasingStrengthGentle] < crossings[MTEasingStrengthNormal] && crossings[MTEasingStrengthNormal] < crossings[MTEasingStrengthStrong]);
+    // Bounce: the deepest fall back after first reaching the destination.
+    double falls[3];
+    for (int s = 0; s < 3; ++s) {
+        MTDestination d[] = {{.arrival = 0, .values = a}, {.arrival = 4, .duration = 2, .values = b, .easing = MTEasingBounce, .easingStrength = (MTEasingStrength)s}};
+        bool reached = false;
+        falls[s] = 100;
+        for (int i = 0; i <= 2000; ++i) {
+            assert(MTSample(d, 2, 1, 2 + i * 0.001, out));
+            if (out[0] > 99.9) reached = true;
+            else if (reached) falls[s] = fmin(falls[s], out[0]);
+        }
+    }
+    assert(falls[MTEasingStrengthStrong] < falls[MTEasingStrengthNormal] && falls[MTEasingStrengthNormal] < falls[MTEasingStrengthGentle]);
+    MTDestination bad[] = {{.arrival = 0, .values = a}, {.arrival = 4, .duration = 2, .values = b, .easingStrength = (MTEasingStrength)7}};
+    out[0] = 5;
+    assert(!MTSample(bad, 2, 1, 3, out) && out[0] == 5);
+}
+
 int main(void) {
     testEasingTypes();
     testSpringAndBounce();
+    testEasingStrengths();
     testEndpointsAndHolds(); testIncomingDurationAndSmoothstep();
     testZeroDurationAndGapClamping(); testMultiComponentAndStatelessSampling();
     testDeterministicGeneratedInvariants(); testInvalidInputsLeaveOutputUntouched();
