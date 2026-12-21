@@ -127,6 +127,41 @@ static void testTimelineEditsKeepTransitions(void) {
   assert(Sample(host, slot, width, 7.4) == 0 && fabs(Sample(host, slot, width, 7.75) - 50) < 1e-6 && Times(host, slot, @[ @2, @8 ]));
 }
 
+// A keypose's timing changes at its own time, within half a frame, in one
+// write that keeps every keyframe in place; there is nothing to change
+// between keyposes or when the change leaves it as it was.
+static void testChangingKeyposes(void) {
+  SlotHost *host = Host();
+  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
+  UInt32 slot = KFSlotKey(host, At(1), width, @[ @0 ]);
+  KFSlotKey(host, At(3), width, @[ @100 ]);
+  KFPose * (^linear)(KFPose *) = ^(KFPose *keypose) {
+    return [keypose poseByReplacingEasing:MTEasingLinear];
+  };
+  assert(!KFSlotChangeKeypose(host, At(2), @"0:uWidth", linear));
+  assert(KFSlotChangeKeypose(host, At(3.01), @"0:uWidth", linear) && Times(host, slot, @[ @1, @3 ]));
+  assert(Pose(host, slot, 1).easing == MTEasingLinear && [Pose(host, slot, 1).values isEqualToArray:@[ @100 ]]);
+  assert(fabs(Sample(host, slot, width, 2.625) - 25) < 1e-6);
+  assert(!KFSlotChangeKeypose(host, At(3), @"0:uWidth", linear));
+}
+
+// The last keypose's Added Motion plays during the hold until the clip's last
+// frame, where it settles; with none the value holds.
+static void testLastKeyposeMovesUntilTheClipEnds(void) {
+  SlotHost *host = Host();
+  host.clipStart = 100;
+  KFSlotControl *width = Control(@"0:uWidth", 1, NO);
+  UInt32 slot = KFSlotKey(host, At(101), width, @[ @0 ]);
+  KFSlotKey(host, At(103), width, @[ @100 ]);
+  assert(Sample(host, slot, width, 106) == 100);
+  KFSlotChangeKeypose(host, At(103), @"0:uWidth", ^(KFPose *keypose) {
+    return [keypose poseByReplacingAddedMotion:MTAddedMotionWave];
+  });
+  double moving = 0;
+  for (double t = 104; t < 109; t += 0.1) moving = fmax(moving, fabs(Sample(host, slot, width, t) - 100));
+  assert(moving > 1 && fabs(Sample(host, slot, width, 110 - 1.0 / 30) - 100) < 1e-6);
+}
+
 // Deleting removes the keypose at the playhead, within half a frame, and
 // nothing between keyposes.
 static void testDeletingKeyposes(void) {
@@ -169,9 +204,11 @@ int main(void) {
     testKeyingKeysKeyposes();
     testSamplesEaseIntoKeyposes();
     testTimelineEditsKeepTransitions();
+    testChangingKeyposes();
+    testLastKeyposeMovesUntilTheClipEnds();
     testDeletingKeyposes();
     testFreeingAndFollowing();
   }
-  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, deletes, slots freed and followed passed");
+  puts("SlotTests: poses saved, keyposes keyed, samples eased through MotionTiming, transitions kept through timeline edits, keyposes changed, the last moving until the clip ends, deletes, slots freed and followed passed");
   return 0;
 }

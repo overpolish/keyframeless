@@ -19,12 +19,19 @@ typedef NS_ENUM(NSInteger, ICKeyframeState) {
 };
 
 // How a keyframe's value arrives, the left half of its glyph, or leaves, the
-// right half, as Final Cut Pro's Video Animation draws it: a point for a
-// steady move, round for a slow one, square for a hold.
+// right half. Final Cut Pro's Video Animation draws a point for a steady move,
+// round for a slow one and square for a hold; a spring's half bulges, a
+// bounce's steps, and motion during a hold waves, wiggles evenly, or wanders
+// as a handheld camera does.
 typedef NS_ENUM(NSInteger, ICKeyframeEdge) {
   ICKeyframeEdgePoint,
   ICKeyframeEdgeRound,
   ICKeyframeEdgeSquare,
+  ICKeyframeEdgeSpring,
+  ICKeyframeEdgeBounce,
+  ICKeyframeEdgeWave,
+  ICKeyframeEdgeWiggle,
+  ICKeyframeEdgeHandheld,
 };
 
 typedef NS_ENUM(NSInteger, ICKeyframePart) {

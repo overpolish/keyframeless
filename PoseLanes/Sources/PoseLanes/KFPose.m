@@ -23,6 +23,14 @@ static NSString *const KFDurationKey = @"duration", *const KFAmountKey = @"amoun
   return [[KFPoseTiming alloc] initWithDuration:duration amount:_amount speed:_speed seed:_seed];
 }
 
+- (KFPoseTiming *)timingByReplacingAmount:(double)amount {
+  return [[KFPoseTiming alloc] initWithDuration:_duration amount:amount speed:_speed seed:_seed];
+}
+
+- (KFPoseTiming *)timingByReplacingSpeed:(double)speed {
+  return [[KFPoseTiming alloc] initWithDuration:_duration amount:_amount speed:speed seed:_seed];
+}
+
 + (BOOL)supportsSecureCoding {
   return YES;
 }
@@ -90,6 +98,14 @@ static NSString *const KFValuesKey = @"values", *const KFEasingKey = @"easing", 
 
 - (KFPose *)poseByReplacingTiming:(KFPoseTiming *)timing {
   return [KFPose poseWithValues:_values easing:_easing motion:_addedMotion timing:timing];
+}
+
+- (KFPose *)poseByReplacingEasing:(MTEasing)easing {
+  return [KFPose poseWithValues:_values easing:easing motion:_addedMotion timing:_timing];
+}
+
+- (KFPose *)poseByReplacingAddedMotion:(MTAddedMotion)addedMotion {
+  return [KFPose poseWithValues:_values easing:_easing motion:addedMotion timing:_timing];
 }
 
 + (BOOL)supportsSecureCoding {

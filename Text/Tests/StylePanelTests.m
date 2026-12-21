@@ -3,6 +3,7 @@
 // values updated in place; an edit written to the clip's look in one undo
 // step.
 #import "InspectorHost.h"
+#import "TextExposure.h"
 #import "TextLookJSON.h"
 #import "TextParameters.h"
 #import "TextStylePanel.h"
@@ -116,10 +117,28 @@ static void testKeyframeControlsReportTheirControl(void) {
   [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
   assert(controls[0].state == ICKeyframeStateNone && controls[1].state == ICKeyframeStateOn);
   assert(controls[1].hasPrevious && !controls[1].hasNext);
+  // A keypose after the first shows its Smooth arrival round and its hold
+  // square; the first, which nothing moves into, a point.
+  assert(controls[1].arrival == ICKeyframeEdgeRound && controls[1].departure == ICKeyframeEdgeSquare);
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:1 frame:1.0 / 60];
+  assert(controls[1].arrival == ICKeyframeEdgePoint && controls[1].departure == ICKeyframeEdgeSquare);
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
   // On a keypose the diamond's menu offers Delete Keyframe, led by its icon,
-  // which deletes once the menu has closed.
+  // which deletes once the menu has closed, and the keypose's In and Out,
+  // whose choices also wait for the menu to close.
   NSMenu *onKeyframe = controls[1].diamondMenu();
-  assert([Names(onKeyframe) isEqualToArray:@[ @"Delete Keyframe" ]]);
+  assert([Names(onKeyframe) isEqualToArray:(@[ @"Delete Keyframe", @"", @"In", @"Out" ])] && onKeyframe.itemArray[2].enabled);
+  __block NSString *chosen = nil;
+  __block KFPose * (^change)(KFPose *) = nil;
+  panel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose * (^choice)(KFPose *)) {
+    chosen = layerIndex == 0 && [parameter.name isEqualToString:@"uColor"] ? undoName : @"elsewhere";
+    change = choice;
+  };
+  NSMenu *in = onKeyframe.itemArray[2].submenu;
+  [in performActionForItemAtIndex:[in indexOfItemWithTitle:@"Slow"]];
+  assert(!chosen);
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  assert([chosen isEqualToString:@"Set In"] && change(pose).timing.duration == 1);
   assert([onKeyframe.itemArray[0].attributedTitle containsAttachmentsInRange:NSMakeRange(0, 1)]);
   __block NSUInteger deleted = NSNotFound;
   panel.onKeyframe = ^(NSUInteger layerIndex, SSParameter *__unused parameter, ICKeyframePart part) {
@@ -161,6 +180,18 @@ static void testKeyframeButtonsClaimSlots(void) {
   [row.stylePanel.keyframeControls[0] pressPart:ICKeyframePartDiamond];
   keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
   assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 0.5);
+  // A choice from the keypose's menu rewrites it in one undo step named for
+  // it and the control, keeping its place.
+  SSParameter *color = nil;
+  for (TextExposedGroup *group in TextExposedGroups(row.stylePanel.look))
+    for (SSParameter *parameter in group.parameters)
+      if (group.layerIndex == 1 && [parameter.name isEqualToString:@"uColor"]) color = parameter;
+  row.stylePanel.onKeyposeChoice(1, color, @"Set In", ^KFPose *(KFPose *keypose) {
+    return [keypose poseByReplacingTiming:[keypose.timing timingByReplacingDuration:1]];
+  });
+  keyframes = host.keyframes[@(TextParameterStyleSlotFirst)];
+  assert([host.undoName isEqualToString:@"Set In Outline Color"] && host.undoDepthAtWrite == 1);
+  assert(keyframes.count == 2 && [keyframes[1][0] doubleValue] == 3 && ((KFPose *)keyframes[1][1]).timing.duration == 1);
 }
 
 int main(void) {

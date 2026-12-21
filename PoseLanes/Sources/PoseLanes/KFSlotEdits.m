@@ -73,3 +73,19 @@ BOOL KFSlotDeleteKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key
   KFSlotNoteWritten(manager, slot, entries);
   return YES;
 }
+
+BOOL KFSlotChangeKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key, KFPose *_Nullable (^change)(KFPose *keypose)) {
+  UInt32 slot = KFSlotHolding(manager, key);
+  NSArray<KFSlotEntry *> *listed = slot ? KFSlotListed(manager, slot) : nil;
+  NSUInteger index = listed ? KFSlotEntryAt(manager, listed, time) : NSNotFound;
+  KFPose *existing = index != NSNotFound ? listed[index].pose : nil;
+  if (!existing || existing.empty) return NO;
+  KFPose *pose = change(existing);
+  if (!pose || [pose isEqual:existing]) return NO;
+  id<FxParameterSettingAPI_v5> set = [manager apiForProtocol:@protocol(FxParameterSettingAPI_v5)];
+  if (![set setCustomParameterValue:pose toParameter:slot atTime:listed[index].time]) return NO;
+  NSMutableArray<KFSlotEntry *> *entries = [listed mutableCopy];
+  entries[index] = [KFSlotEntry entryAt:listed[index].time pose:pose];
+  KFSlotNoteWritten(manager, slot, entries);
+  return YES;
+}

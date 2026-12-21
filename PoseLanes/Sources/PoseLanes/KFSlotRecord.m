@@ -129,8 +129,21 @@ static BOOL KFSlotHeldValues(KFPose *pose, KFSlotControl *control, double *value
   return YES;
 }
 
+// The clip's last frame on the media clock keyframes sit on, a frame before
+// its end (docs/host/time.md), or NAN while the host has no clip placed.
+static double KFSlotClipEnd(id<PROAPIAccessing> manager) {
+  id<FxTimingAPI_v4> timing = [manager apiForProtocol:@protocol(FxTimingAPI_v4)];
+  CMTime start = kCMTimeInvalid, duration = kCMTimeInvalid;
+  [timing startTimeForEffect:&start];
+  [timing durationTimeForEffect:&duration];
+  if (!CMTIME_IS_NUMERIC(start) || !CMTIME_IS_NUMERIC(duration)) return NAN;
+  return CMTimeGetSeconds(start) + CMTimeGetSeconds(duration) - KFSlotsFrame(manager);
+}
+
 // MotionTiming takes times from zero, so arrivals and the sample are taken
-// from the first keypose's.
+// from the first keypose's. MotionTiming plays a keypose's Added Motion
+// during the hold before the next arrival, so the last keypose's ends at an
+// arrival of its own values at the clip's last frame.
 BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *control, CMTime time, double *values) {
   NSUInteger components = control.componentCount;
   NSArray<KFSlotEntry *> *entries = KFSlotListed(manager, slot);
@@ -140,8 +153,11 @@ BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *contr
     if (entry.pose.values.count == components && (!keyposes.count || entry.seconds > keyposes.lastObject.seconds))
       [keyposes addObject:entry];
   if (!keyposes.count || !components || !CMTIME_IS_NUMERIC(time)) return NO;
+  KFSlotEntry *last = keyposes.lastObject;
+  double end = !control.isSwitch && last.pose.addedMotion != MTAddedMotionNone ? KFSlotClipEnd(manager) : NAN;
+  NSUInteger count = keyposes.count + (end > last.seconds ? 1 : 0);
   NSMutableData *numbers = [NSMutableData dataWithLength:keyposes.count * components * sizeof(double)];
-  NSMutableData *destinations = [NSMutableData dataWithLength:keyposes.count * sizeof(MTDestination)];
+  NSMutableData *destinations = [NSMutableData dataWithLength:count * sizeof(MTDestination)];
   NSMutableData *ranges = [NSMutableData dataWithLength:2 * components * sizeof(double)];
   double *value = numbers.mutableBytes, *lower = ranges.mutableBytes, *upper = lower + components;
   BOOL ranged = control.lower.count == components && control.upper.count == components;
@@ -168,5 +184,12 @@ BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *contr
         .motionSpeed = pose.timing.speed,
     };
   }
-  return MTSample(destination, keyposes.count, components, CMTimeGetSeconds(time) - origin, values);
+  if (count > keyposes.count)
+    destination[keyposes.count] = (MTDestination){
+        .arrival = end - origin,
+        .values = destination[keyposes.count - 1].values,
+        .easing = MTEasingLinear,
+        .addedMotion = MTAddedMotionNone,
+    };
+  return MTSample(destination, count, components, CMTimeGetSeconds(time) - origin, values);
 }

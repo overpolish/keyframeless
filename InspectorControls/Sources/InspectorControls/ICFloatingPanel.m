@@ -83,6 +83,10 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   id _dragLocalMonitor, _dragGlobalMonitor, _keyMonitor;
 }
 
+// Final Cut Pro draws some inspector rules in an overlay above its inspector
+// window, which would show through a panel at the inspector's level.
+static const NSWindowLevel ICFloatingPanelLevel = NSPopUpMenuWindowLevel - 1;
+
 - (instancetype)initWithSize:(NSSize)size {
   if (!(self = [super initWithContentRect:ICPanelWindowFrame(NSMakeRect(0, 0, size.width, size.height))
                                 styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
@@ -100,6 +104,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   // hid on each deactivation would also lose its link to the inspector.
   self.hidesOnDeactivate = NO;
   self.releasedWhenClosed = NO;
+  self.level = ICFloatingPanelLevel;
   // The window server's shadow for this panel squares off at its bottom
   // corners in Final Cut Pro once the host is in front, whatever the panel
   // draws there and however often the shadow is rebuilt
@@ -210,6 +215,16 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   [self layOutContent];
 }
 
+// AppKit gives a child window its parent's level when it is attached, and
+// again when the parent is ordered, which Final Cut Pro does to the
+// inspector's windows as the user works; it also sets a window to the normal
+// level after a modal session. At the inspector's level the panel still
+// shows, but the window server addresses clicks to it without a location, so
+// they reach none of its controls. It never goes below its own level.
+- (void)setLevel:(NSWindowLevel)level {
+  [super setLevel:MAX(level, ICFloatingPanelLevel)];
+}
+
 - (BOOL)isShowing {
   return self.visible && self.parentWindow != nil;
 }
@@ -218,9 +233,6 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   NSMutableArray<NSValue *> *visible = [NSMutableArray array];
   for (NSScreen *screen in NSScreen.screens) [visible addObject:[NSValue valueWithRect:screen.visibleFrame]];
   [self setFrame:ICPanelWindowFrame(ICFloatingPanelFrame(self.panelFrame.size, anchor, rememberedTopLeft, visible)) display:NO];
-  // Final Cut Pro draws some inspector rules in an overlay above its inspector
-  // window, which would show through a panel at the inspector's level.
-  self.level = NSPopUpMenuWindowLevel - 1;
   if (self.parentWindow != parent) {
     [self.parentWindow removeChildWindow:self];
     [parent addChildWindow:self ordered:NSWindowAbove];

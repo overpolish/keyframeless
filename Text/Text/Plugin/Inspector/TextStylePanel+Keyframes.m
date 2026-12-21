@@ -21,6 +21,7 @@
   entry.layerIndex = layerIndex;
   entry.parameter = parameter;
   entry.key = TextStyleControlKey(layerIndex, parameter.name);
+  entry.switchControl = TextStyleSlotControl(self.look, layerIndex, parameter).isSwitch;
   entry.controls = [[ICKeyframeControls alloc]
       initWithFrame:NSMakeRect(width - TextStylePanelInset - ICKeyframeControlsWidth,
                                top + (ICInspectorRowHeight - ICKeyframeControlsHeight) / 2, ICKeyframeControlsWidth,
@@ -57,21 +58,32 @@
   return NSNotFound;
 }
 
-// The diamond's menu on a keypose: Delete Keyframe.
+// The diamond's menu on a keypose: Delete Keyframe, then the keypose's In and
+// Out (KFKeyposeMenu). A menu's action can come while the menu is still
+// tracking, where a host action must not start (docs/host/inspector.md), so
+// the work waits for the run loop.
 - (nullable NSMenu *)keyframeMenuFor:(TextStyleKeyframes *)entry {
-  if (entry.controls.state != ICKeyframeStateOn) return nil;
-  NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Keyframe"];
-  NSMenuItem *delete = [menu addItemWithTitle:@"Delete Keyframe" action:@selector(deleteKeyframe:) keyEquivalent:@""];
+  NSUInteger on = [self keyposeOn:entry];
+  if (entry.controls.state != ICKeyframeStateOn || on == NSNotFound) return nil;
+  __weak TextStylePanel *weakSelf = self;
+  NSUInteger layerIndex = entry.layerIndex;
+  SSParameter *parameter = entry.parameter;
+  NSMenu *menu = KFKeyposeMenu(self.keyframeLists[entry.key][on].pose, on == 0, entry.isSwitch, ^(NSString *undoName, KFPose *_Nullable (^change)(KFPose *)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      TextStylePanel *panel = weakSelf;
+      if (panel.onKeyposeChoice) panel.onKeyposeChoice(layerIndex, parameter, undoName, change);
+    });
+  });
+  NSMenuItem *delete = [[NSMenuItem alloc] initWithTitle:@"Delete Keyframe" action:@selector(deleteKeyframe:) keyEquivalent:@""];
   delete.target = self;
   NSImage *trash = [NSImage imageWithSystemSymbolName:@"trash" accessibilityDescription:nil];
   if (trash) delete.attributedTitle = ICMenuIconTitle(trash, delete.title);
   delete.representedObject = entry;
+  [menu insertItem:delete atIndex:0];
+  [menu insertItem:NSMenuItem.separatorItem atIndex:1];
   return menu;
 }
 
-// A menu's action can come while the menu is still tracking, where a host
-// action must not start (docs/host/inspector.md), so the work waits for the
-// run loop.
 - (void)deleteKeyframe:(NSMenuItem *)item {
   TextStyleKeyframes *entry = item.representedObject;
   void (^onKeyframe)(NSUInteger, SSParameter *, ICKeyframePart) = self.onKeyframe;
@@ -105,6 +117,10 @@
       after = after || keyframe.time > now + half;
     }
     entry.controls.state = !keyframes.count ? ICKeyframeStateNone : on != NSNotFound ? ICKeyframeStateOn : ICKeyframeStateBetween;
+    ICKeyframeEdge arrival = ICKeyframeEdgePoint, departure = ICKeyframeEdgePoint;
+    if (on != NSNotFound) KFKeyposeEdges(keyframes[on].pose, on == 0, entry.isSwitch, &arrival, &departure);
+    entry.controls.arrival = arrival;
+    entry.controls.departure = departure;
     entry.controls.hasPrevious = before;
     entry.controls.hasNext = after;
   }

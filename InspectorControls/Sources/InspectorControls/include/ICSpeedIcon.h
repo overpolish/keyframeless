@@ -10,7 +10,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The icons of Final Cut Pro's keyframe Speed menu, drawn to its measures:
-// the move around a keyframe, a dot, as a curve.
+// the move around a keyframe, a dot, as a curve; and, in the same style,
+// moves Final Cut Pro has no icon for, arriving at the dot, and motion during
+// a hold, leaving it.
 typedef NS_ENUM(NSInteger, ICSpeedIcon) {
   // A sharp turn at the keyframe.
   ICSpeedIconLinear,
@@ -22,6 +24,22 @@ typedef NS_ENUM(NSInteger, ICSpeedIcon) {
   ICSpeedIconEaseBoth,
   // Staying at the keyframe's value.
   ICSpeedIconHold,
+  // Starting slowly and arriving fast.
+  ICSpeedIconSlowStart,
+  // Holding, then moving into the keyframe's value over the icon's last
+  // third, last half or most of it, or jumping to it at once.
+  ICSpeedIconQuick,
+  ICSpeedIconMedium,
+  ICSpeedIconSlow,
+  ICSpeedIconCut,
+  // Overshooting the keyframe's value and ringing into it.
+  ICSpeedIconSpring,
+  // Reaching the keyframe's value and rebounding from it, smaller each time.
+  ICSpeedIconBounce,
+  // Holding with a smooth wave, an even wiggle, or a handheld wander.
+  ICSpeedIconWave,
+  ICSpeedIconWiggle,
+  ICSpeedIconHandheld,
 };
 
 // A 20-point template image of `icon`, which a menu tints as it does its text.

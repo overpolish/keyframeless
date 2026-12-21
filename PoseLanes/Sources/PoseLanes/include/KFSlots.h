@@ -61,9 +61,10 @@ double KFSlotsFrame(id<PROAPIAccessing> manager);
 void KFSlotsRecordKeyframes(id<PROAPIAccessing> manager);
 
 // `slot`'s value for `control` at `time`, `control.componentCount` numbers,
-// moving into each keypose by its timing through MotionTiming. Before the
-// renderer has listed the slot, the value the host holds. Returns NO when the
-// slot holds nothing for the control.
+// moving into each keypose by its timing through MotionTiming, with each
+// keypose's Added Motion during the hold after it, the last's until the
+// clip's last frame. Before the renderer has listed the slot, the value the
+// host holds. Returns NO when the slot holds nothing for the control.
 BOOL KFSlotSample(id<PROAPIAccessing> manager, UInt32 slot, KFSlotControl *control, CMTime time, double *values);
 
 // A keypose as the inspector shows it: its time in seconds and its pose.
@@ -85,6 +86,11 @@ UInt32 KFSlotKey(id<PROAPIAccessing> manager, CMTime time, KFSlotControl *contro
 // Deletes control `key`'s keypose at `time`. Returns whether there was one.
 // Inside a host action.
 BOOL KFSlotDeleteKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key);
+
+// Rewrites the keypose of `key` at `time`, within half a frame, as `change`
+// returns it, at the keypose's own time: one keyframe write. NO with no
+// keypose there or no change. Inside a host action.
+BOOL KFSlotChangeKeypose(id<PROAPIAccessing> manager, CMTime time, NSString *key, KFPose *_Nullable (^change)(KFPose *keypose));
 
 // Whether the renderer found claimed `slot` without keyframes, in a count
 // begun more than a second after the lane last wrote it, as the host adds a

@@ -31,6 +31,20 @@
   [self.clock refreshNow];
 }
 
+- (void)changeKeyposeOf:(SSParameter *)parameter
+                ofLayer:(NSUInteger)layerIndex
+                  named:(NSString *)undoName
+                 change:(KFPose *_Nullable (^)(KFPose *keypose))change {
+  id<PROAPIAccessing> manager = self.apiManager;
+  TextLook *shown = self.stylePanel.look;
+  if (!manager || layerIndex >= shown.layers.count) return;
+  KFSlotControl *control = TextStyleSlotControl(shown, layerIndex, parameter);
+  KFHostEdit(manager, self, [NSString stringWithFormat:@"%@ %@", undoName, control.name], ^BOOL(CMTime time) {
+    return KFSlotChangeKeypose(manager, time, control.key, change);
+  });
+  [self.clock refreshNow];
+}
+
 - (ICKeyframeControls *)controlsFor:(NSString *)key {
   NSArray<ICKeyframeControls *> *all = self.stylePanel.keyframeControls;
   NSUInteger index = 0;

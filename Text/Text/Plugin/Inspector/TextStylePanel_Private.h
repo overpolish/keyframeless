@@ -25,6 +25,7 @@ static const CGFloat TextStylePanelInset = 14;
 @property(nonatomic) NSUInteger layerIndex;
 @property(nonatomic) SSParameter *parameter;
 @property(nonatomic, copy) NSString *key;
+@property(nonatomic, getter=isSwitch) BOOL switchControl;
 @property(nonatomic) ICKeyframeControls *controls;
 @end
 

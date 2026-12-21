@@ -72,6 +72,9 @@ static NSValue *TextRememberedPanelPlace(void) {
     if (part == ICKeyframePartDiamond) [row keyframe:parameter ofLayer:layerIndex];
     else [row step:part == ICKeyframePartNext toKeyframeOf:TextStyleControlKey(layerIndex, parameter.name)];
   };
+  _stylePanel.onKeyposeChoice = ^(NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose *_Nullable (^change)(KFPose *)) {
+    [weakSelf changeKeyposeOf:parameter ofLayer:layerIndex named:undoName change:change];
+  };
   _stylePanel.onPreferredHeight = ^(CGFloat height) {
     [weakSelf.panel setBodyHeight:height];
   };

@@ -142,6 +142,27 @@ static void testRowsTogglePanels(void) {
   [window close];
 }
 
+// The panel stays above the inspector's level however AppKit treats it as a
+// child window: attached, its parent ordered again, or set to the normal
+// level as at the end of a modal session. Below it, clicks lose their place.
+static void testPanelsStayAboveTheInspector(void) {
+  NSWindow *window = Window();
+  [window orderFront:nil];
+  ICPanelRow *row = [[ICPanelRow alloc] initWithLabel:@"Style" symbolName:@"paintpalette" panelSize:NSMakeSize(320, 420)];
+  row.frame = NSMakeRect(0, 100, 400, 24);
+  [window.contentView addSubview:row];
+  [row togglePanel];
+  NSWindowLevel above = NSPopUpMenuWindowLevel - 1;
+  assert(row.panel.isShowing && row.panel.level == above);
+  [window orderOut:nil];
+  [window orderFront:nil];
+  assert(row.panel.level == above);
+  row.panel.level = NSNormalWindowLevel;
+  assert(row.panel.level == above);
+  [row togglePanel];
+  [window close];
+}
+
 // A drag puts the panel where the cursor is, less where it was grabbed, and
 // reports its top-left corner once it settles; it opens there next time.
 static void testDraggingMovesAndRemembers(void) {
@@ -234,6 +255,7 @@ int main(void) {
     [NSApplication sharedApplication];
     testPanelsOpenBesideTheirAnchor();
     testRowsTogglePanels();
+    testPanelsStayAboveTheInspector();
     testKeysGoToTheHost();
     testClicksLeaveTheHostTheKeyboard();
     testDraggingMovesAndRemembers();
@@ -241,6 +263,6 @@ int main(void) {
     testPanelsSizeToTheirBody();
     testPanelsDrawTheirOwnShadow();
   }
-  puts("FloatingPanelTests: placement, toggling, closing, keys to the host, clicks that leave the host the keyboard, dragging, sizing to the body and its own shadow passed");
+  puts("FloatingPanelTests: placement, toggling, staying above the inspector, closing, keys to the host, clicks that leave the host the keyboard, dragging, sizing to the body and its own shadow passed");
   return 0;
 }

@@ -13,6 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)defaultTiming;
 - (instancetype)initWithDuration:(double)duration amount:(double)amount speed:(double)speed seed:(uint32_t)seed;
 - (KFPoseTiming *)timingByReplacingDuration:(double)duration;
+- (KFPoseTiming *)timingByReplacingAmount:(double)amount;
+- (KFPoseTiming *)timingByReplacingSpeed:(double)speed;
 @property(nonatomic, readonly) double duration;
 @property(nonatomic, readonly) double amount;
 @property(nonatomic, readonly) double speed;
@@ -36,6 +38,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, getter=isEmpty) BOOL empty;
 - (KFPose *)poseByReplacingValues:(NSArray<NSNumber *> *)values;
 - (KFPose *)poseByReplacingTiming:(KFPoseTiming *)timing;
+- (KFPose *)poseByReplacingEasing:(MTEasing)easing;
+- (KFPose *)poseByReplacingAddedMotion:(MTAddedMotion)addedMotion;
 @end
 
 NS_ASSUME_NONNULL_END

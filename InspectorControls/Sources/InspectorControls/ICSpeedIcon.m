@@ -19,6 +19,18 @@ static void ICDot(CGFloat x, CGFloat y) {
   [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(centre.x - ICIconDot, centre.y - ICIconDot, 2 * ICIconDot, 2 * ICIconDot)] fill];
 }
 
+// A line through `value` sampled across x from `from` to `to`, its value 0 at
+// y `low` and 1 at y `high`.
+static void ICPlot(NSBezierPath *line, CGFloat from, CGFloat to, CGFloat low, CGFloat high, double (^value)(double t)) {
+  enum { steps = 48 };
+  for (NSUInteger i = 0; i <= steps; ++i) {
+    double t = (double)i / steps;
+    NSPoint point = ICAt(from + (to - from) * t, low + (high - low) * value(t));
+    if (i) [line lineToPoint:point];
+    else [line moveToPoint:point];
+  }
+}
+
 static void ICDrawSpeed(ICSpeedIcon icon) {
   NSBezierPath *line = [NSBezierPath bezierPath];
   line.lineWidth = ICIconLine;
@@ -53,6 +65,67 @@ static void ICDrawSpeed(ICSpeedIcon icon) {
   case ICSpeedIconHold:
     [line moveToPoint:ICAt(2, 9.9)];
     [line lineToPoint:ICAt(19, 9.9)];
+    [line stroke];
+    ICDot(2, 9.9);
+    return;
+  case ICSpeedIconSlowStart:
+    [line moveToPoint:ICAt(1, 17.4)];
+    [line curveToPoint:ICAt(18, 2.4) controlPoint1:ICAt(9, 17.4) controlPoint2:ICAt(14, 11)];
+    [line stroke];
+    ICDot(18, 2.4);
+    return;
+  case ICSpeedIconQuick:
+  case ICSpeedIconMedium:
+  case ICSpeedIconSlow: {
+    CGFloat start = icon == ICSpeedIconQuick ? 12 : icon == ICSpeedIconMedium ? 8 : 3;
+    [line moveToPoint:ICAt(1, 17.4)];
+    [line lineToPoint:ICAt(start, 17.4)];
+    [line curveToPoint:ICAt(18, 2.4) controlPoint1:ICAt(start + (18 - start) * 0.5, 17.4) controlPoint2:ICAt(start + (18 - start) * 0.5, 2.4)];
+    [line stroke];
+    ICDot(18, 2.4);
+    return;
+  }
+  case ICSpeedIconCut:
+    [line moveToPoint:ICAt(1, 17.4)];
+    [line lineToPoint:ICAt(18, 17.4)];
+    [line lineToPoint:ICAt(18, 2.4)];
+    [line stroke];
+    ICDot(18, 2.4);
+    return;
+  case ICSpeedIconSpring:
+    ICPlot(line, 1, 18, 18.5, 6, ^double(double t) {
+      return 1 - exp(-4.5 * t) * cos(3 * M_PI * t) * (1 - t * t);
+    });
+    [line stroke];
+    ICDot(18, 6);
+    return;
+  case ICSpeedIconBounce:
+    ICPlot(line, 1, 18, 18.5, 3.5, ^double(double t) {
+      // Falls to the value, then two rebounds, each a third as high.
+      if (t < 0.5) return pow(t / 0.5, 2);
+      double u = t < 0.8 ? (t - 0.5) / 0.3 : (t - 0.8) / 0.2, height = t < 0.8 ? 0.3 : 0.1;
+      return 1 - height * 4 * u * (1 - u);
+    });
+    [line stroke];
+    ICDot(18, 3.5);
+    return;
+  case ICSpeedIconWave:
+    ICPlot(line, 2, 19, 9.9, 5.9, ^double(double t) {
+      return sin(4 * M_PI * t) * sin(M_PI * t);
+    });
+    [line stroke];
+    ICDot(2, 9.9);
+    return;
+  case ICSpeedIconWiggle:
+    [line moveToPoint:ICAt(2, 9.9)];
+    for (NSInteger i = 1; i <= 8; ++i) [line lineToPoint:ICAt(2 + 17 * i / 8.0, i == 8 ? 9.9 : i % 2 ? 6.9 : 12.9)];
+    [line stroke];
+    ICDot(2, 9.9);
+    return;
+  case ICSpeedIconHandheld:
+    ICPlot(line, 2, 19, 9.9, 5.9, ^double(double t) {
+      return (0.6 * sin(5 * M_PI * t + 0.4) + 0.4 * sin(11 * M_PI * t + 1.3)) * sin(M_PI * t);
+    });
     [line stroke];
     ICDot(2, 9.9);
     return;

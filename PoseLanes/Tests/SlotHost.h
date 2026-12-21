@@ -15,6 +15,9 @@
 // Each keyframe a mutable pair: its time in seconds and its value.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableArray<NSMutableArray *> *> *keyframes;
 @property(nonatomic) BOOL refuseWrites;
+// The clip on the media clock keyframes sit on, from 0 for 10 seconds unless
+// set.
+@property(nonatomic) double clipStart, clipDuration;
 // Moves the keyframe at `from` seconds to `to`, as a drag in the timeline does.
 - (void)move:(UInt32)parameter from:(double)from to:(double)to;
 // Keyframe times of `parameter`, in order.

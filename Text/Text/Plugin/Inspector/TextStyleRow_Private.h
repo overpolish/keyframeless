@@ -5,6 +5,7 @@
 
 #pragma once
 
+@import PoseLanes;
 @import ShaderSupport;
 
 #import "TextStyleRow.h"
@@ -27,6 +28,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)nameOf:(SSParameter *)parameter layer:(NSUInteger)layerIndex;
 // The diamond: deletes the keyframe at the playhead, or keys the control there.
 - (void)keyframe:(SSParameter *)parameter ofLayer:(NSUInteger)layerIndex;
+// Changes the control's keypose on the playhead, one undo step named
+// `undoName` and the control's name.
+- (void)changeKeyposeOf:(SSParameter *)parameter
+                ofLayer:(NSUInteger)layerIndex
+                  named:(NSString *)undoName
+                 change:(KFPose *_Nullable (^)(KFPose *keypose))change;
 // An arrow: the playhead to the control's nearest keyframe that way.
 - (void)step:(BOOL)forward toKeyframeOf:(NSString *)key;
 // Frees the claimed slots the renderer found emptied.

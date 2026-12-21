@@ -128,4 +128,12 @@
   *frameDuration = CMTimeMake(1, 30);
 }
 
+- (void)startTimeForEffect:(CMTime *)startTime {
+  *startTime = CMTimeMakeWithSeconds(self.clipStart, 600);
+}
+
+- (void)durationTimeForEffect:(CMTime *)duration {
+  *duration = CMTimeMakeWithSeconds(self.clipDuration > 0 ? self.clipDuration : 10, 600);
+}
+
 @end

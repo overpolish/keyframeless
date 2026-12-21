@@ -39,6 +39,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onEdit)(NSUInteger layerIndex, SSParameter *parameter, simd_float4 value);
 // Called when the user presses one of a control's keyframe controls.
 @property(nonatomic, copy, nullable) void (^onKeyframe)(NSUInteger layerIndex, SSParameter *parameter, ICKeyframePart part);
+// Called after the diamond's menu closes with a choice of In or Out for the
+// control's keypose on the playhead: its undo step's name and the change.
+@property(nonatomic, copy, nullable) void (^onKeyposeChoice)
+    (NSUInteger layerIndex, SSParameter *parameter, NSString *undoName, KFPose *_Nullable (^change)(KFPose *keypose));
 // Shows each keyframed control's keyposes, by its key (TextStyleControlKey),
 // against the playhead at `playhead` in seconds: whether it is on one, within
 // half of a `frame`, and which way there are more.

@@ -5,6 +5,8 @@
 
 #import "ICKeyframeControls.h"
 
+#import "ICKeyframeShapes.h"
+
 // Measured from Final Cut Pro's inspector at eight times: each glyph sits in
 // an 18-point square, the diamond 11.2 points across with a fine outline,
 // the arrows a chevron 2.6 points thick beside a thin arrow.
@@ -23,55 +25,6 @@ static NSColor *ICLit(void) { return ICGrey(0.69); }
 static NSColor *ICPressed(void) { return ICGrey(0.41); }
 static NSColor *ICMark(void) { return ICGrey(0.19); }
 static NSColor *ICAmber(void) { return [NSColor colorWithSRGBRed:0.973 green:0.753 blue:0 alpha:1]; }
-
-static NSBezierPath *ICDiamond(NSPoint centre, CGFloat half) {
-  NSBezierPath *path = [NSBezierPath bezierPath];
-  [path moveToPoint:NSMakePoint(centre.x, centre.y - half)];
-  [path lineToPoint:NSMakePoint(centre.x + half, centre.y)];
-  [path lineToPoint:NSMakePoint(centre.x, centre.y + half)];
-  [path lineToPoint:NSMakePoint(centre.x - half, centre.y)];
-  [path closePath];
-  return path;
-}
-
-// Final Cut Pro draws a round or square half a little wider than the
-// diamond's, 5 points to its 4.625 in Video Animation, and leaves a fine gap
-// between two halves that differ.
-static const CGFloat ICWideScale = 5 / 4.625, ICHalfGap = 0.3;
-
-static NSBezierPath *ICShape(ICKeyframeEdge edge, NSPoint centre, CGFloat half) {
-  CGFloat wide = half * ICWideScale;
-  NSRect box = NSMakeRect(centre.x - wide, centre.y - wide, 2 * wide, 2 * wide);
-  switch (edge) {
-  case ICKeyframeEdgeRound:
-    return [NSBezierPath bezierPathWithOvalInRect:box];
-  case ICKeyframeEdgeSquare:
-    return [NSBezierPath bezierPathWithRect:box];
-  case ICKeyframeEdgePoint:
-    break;
-  }
-  return ICDiamond(centre, half);
-}
-
-// Fills the keyframe glyph about `centre`, or strokes it `width` wide: its
-// left half `arrival`'s shape, its right half `departure`'s.
-static void ICKeyframe(NSPoint centre, CGFloat half, ICKeyframeEdge arrival, ICKeyframeEdge departure, CGFloat width) {
-  CGFloat reach = half * ICWideScale + width + 1;
-  for (NSInteger side = 0; side < 2; ++side) {
-    [NSGraphicsContext saveGraphicsState];
-    CGFloat gap = arrival == departure ? 0 : ICHalfGap;
-    NSRectClip(side ? NSMakeRect(centre.x + gap, centre.y - reach, reach, 2 * reach)
-                    : NSMakeRect(centre.x - reach, centre.y - reach, reach - gap, 2 * reach));
-    NSBezierPath *path = ICShape(side ? departure : arrival, centre, half);
-    if (width > 0) {
-      path.lineWidth = width;
-      [path stroke];
-    } else {
-      [path fill];
-    }
-    [NSGraphicsContext restoreGraphicsState];
-  }
-}
 
 // A plus, or a minus without its upright, inside the diamond.
 static void ICMarkSign(NSPoint centre, BOOL plus, NSColor *colour) {
@@ -257,21 +210,21 @@ static void ICArrow(CGFloat x, BOOL next, NSColor *colour) {
 // minus to delete one.
 - (void)drawDiamondAt:(NSPoint)middle {
   BOOL hovered = _hovered == ICKeyframePartDiamond || _revealed, pressed = _pressed == ICKeyframePartDiamond;
-  NSBezierPath *outline = ICDiamond(middle, ICDiamondHalf - ICOutline / 2);
+  NSBezierPath *outline = ICKeyframeDiamond(middle, ICDiamondHalf - ICOutline / 2);
   outline.lineWidth = ICOutline;
-  NSBezierPath *filled = ICDiamond(middle, ICDiamondHalf);
+  NSBezierPath *filled = ICKeyframeDiamond(middle, ICDiamondHalf);
   if (_state == ICKeyframeStateOn) {
     if (pressed) {
       [ICRest() setStroke];
-      ICKeyframe(middle, ICDiamondHalf - ICOutline / 2, _arrival, _departure, ICOutline);
+      ICKeyframeDrawGlyph(middle, ICDiamondHalf - ICOutline / 2, _arrival, _departure, ICOutline);
       ICMarkSign(middle, NO, ICRest());
     } else if (hovered) {
       [ICLit() setFill];
-      ICKeyframe(middle, ICDiamondHalf, _arrival, _departure, 0);
+      ICKeyframeDrawGlyph(middle, ICDiamondHalf, _arrival, _departure, 0);
       ICMarkSign(middle, NO, ICMark());
     } else {
       [ICAmber() setFill];
-      ICKeyframe(middle, ICDiamondHalf, _arrival, _departure, 0);
+      ICKeyframeDrawGlyph(middle, ICDiamondHalf, _arrival, _departure, 0);
     }
     return;
   }
