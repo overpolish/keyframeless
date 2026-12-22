@@ -85,8 +85,8 @@ static NSValue *TextRememberedPanelPlace(void) {
   _stylePanel.onSeek = ^(double seconds) {
     [weakSelf seekTo:seconds];
   };
-  _stylePanel.onPreferredHeight = ^(CGFloat height) {
-    [weakSelf.panel setBodyHeight:height];
+  _stylePanel.onPreferredSize = ^(NSSize size, BOOL animated) {
+    [weakSelf.panel setBodySize:size animated:animated];
   };
   _stylePanel.onSelectGroup = ^(NSString *title) {
     TextStyleRow *row = weakSelf;

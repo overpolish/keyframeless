@@ -26,6 +26,7 @@
 #import "ICFormRow.h"
 #import "ICColorRow.h"
 #import "ICColorWell.h"
+#import "ICHostCursor.h"
 #import "ICTabBar.h"
 #import "ICKeyframeControls.h"
 #import "ICKeyframeShapes.h"

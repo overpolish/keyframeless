@@ -211,6 +211,34 @@ static void testTransitionsAreGoldAndHoldsAccent(void) {
   assert(hold.blueComponent > hold.redComponent + 0.2 && transition.redComponent > transition.blueComponent + 0.2);
 }
 
+static NSData *Render(KFTimingStrip *strip) {
+  NSBitmapImageRep *rep = [strip bitmapImageRepForCachingDisplayInRect:strip.bounds];
+  [strip cacheDisplayInRect:strip.bounds toBitmapImageRep:rep];
+  return [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)];
+}
+
+// The pointer over a ramp start lights it and shows the cursor for dragging
+// an edge; over a keypose, which a press would take first, or nothing, it
+// lights none, and leaving the strip puts it out.
+static void testRampStartsLightUnderThePointer(void) {
+  KFTimingStrip *strip = Strip();
+  NSData *plain = Render(strip);
+  assert([strip cursorAtPoint:NSMakePoint(107, 9)] == ICResizeLeftRightCursor());
+  assert([strip cursorAtPoint:NSMakePoint(46, 9)] == nil && [strip cursorAtPoint:NSMakePoint(300, 9)] == nil);
+  [strip mouseMoved:Mouse(NSEventTypeMouseMoved, 107, 0)];
+  assert(strip.hoverRamp == 1 && ![Render(strip) isEqualToData:plain]);
+  [strip mouseMoved:Mouse(NSEventTypeMouseMoved, 46, 0)];
+  assert(strip.hoverRamp == -1 && [Render(strip) isEqualToData:plain]);
+  [strip mouseMoved:Mouse(NSEventTypeMouseMoved, 206, 0)];
+  assert(strip.hoverRamp == 2);
+  [strip mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited location:NSMakePoint(500, 9) modifierFlags:0 timestamp:0
+                                        windowNumber:window.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:NULL]];
+  assert(strip.hoverRamp == -1 && [Render(strip) isEqualToData:plain]);
+  // After a press releases over a ramp start it stays lit.
+  Drag(strip, 107, @[ @120, @107 ], 0);
+  assert(strip.hoverRamp == 1);
+}
+
 int main(void) {
   @autoreleasepool {
     [NSApplication sharedApplication];
@@ -220,7 +248,8 @@ int main(void) {
     testLineIsWholeAndPlayheadGrey();
     testLinesFillTheStrip();
     testTransitionsAreGoldAndHoldsAccent();
+    testRampStartsLightUnderThePointer();
   }
-  puts("StripTests: the clip placed across the strip, presses seeking, scrubbing, moving keyposes and setting lengths on frames or snapped, keypose menus, the lane one whole line with a grey playhead, lines filling the strip, transitions gold and holds in the accent passed");
+  puts("StripTests: the clip placed across the strip, presses seeking, scrubbing, moving keyposes and setting lengths on frames or snapped, keypose menus, the lane one whole line with a grey playhead, lines filling the strip, transitions gold and holds in the accent, ramp starts lit with a drag cursor under the pointer passed");
   return 0;
 }

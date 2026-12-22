@@ -18,10 +18,11 @@ static const CGFloat TextStyleKeyframeColumn = ICKeyframeControlsWidth + 6;
 
 // An inspector row leaves room on the left for the host's link badges and on
 // the right for its keyframe controls, which the panel draws in a column of
-// its own, so each row is widened past both: its label starts at the panel's
-// margin and its values end at the keyframe column.
-static inline NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
-  CGFloat x = TextStylePanelInset - ICInspectorLabelInset;
+// its own, so each row is widened past both: its label starts `inset` in, the
+// panel's margin or beside a column of tabs the tabs' inset, and its values
+// end at the keyframe column.
+static inline NSRect TextStyleRowFrame(CGFloat width, CGFloat inset, CGFloat y) {
+  CGFloat x = inset - ICInspectorLabelInset;
   return NSMakeRect(x, y, width - TextStylePanelInset - TextStyleKeyframeColumn - x - ICInspectorValueEdge(0), ICInspectorRowHeight);
 }
 
@@ -46,9 +47,10 @@ static inline NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
 @property(nonatomic, nullable) NSTrackingArea *trackingArea;
 @end
 
-// One group's rows, drawn from the top: its controls in order, from `top`.
+// One group's rows, drawn from the top: its controls in order, from `top`,
+// their labels and strips `inset` in from the left.
 @interface TextStyleGroupView : NSView
-@property(nonatomic) CGFloat top;
+@property(nonatomic) CGFloat top, inset;
 @property(nonatomic, readonly) NSMutableArray<TextStyleKeyframes *> *entries;
 @end
 
@@ -60,8 +62,8 @@ static inline NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
 @property(nonatomic, copy) NSDictionary<NSString *, NSArray<KFKeypose *> *> *keyframeLists;
 @property(nonatomic) double textSize;
 @property(nonatomic) double playhead, frameSeconds, clipStart, clipEnd;
-// Reports the height the panel asks for, as its contents change.
-- (void)reportHeight;
+// Reports the size the panel asks for, as its contents change.
+- (void)reportSizeAnimated:(BOOL)animated;
 @end
 
 // Each control's rows and the values they show (TextStylePanel+Rows.m).
@@ -80,8 +82,9 @@ static inline NSRect TextStyleRowFrame(CGFloat width, CGFloat y) {
 // at the right of its rows, over the rows, which reach past them, and its
 // timing strip, shown while it is keyframed.
 - (void)addControl:(SSParameter *)parameter layer:(NSUInteger)layerIndex rows:(NSArray<NSView *> *)rows inView:(TextStyleGroupView *)view;
-// Lays `view`'s controls out from its top, each strip shown under its rows.
-- (void)stackGroup:(TextStyleGroupView *)view;
+// Lays `view`'s controls out from its top, each strip shown under its rows,
+// easing them there when `animated`.
+- (void)stackGroup:(TextStyleGroupView *)view animated:(BOOL)animated;
 - (void)showKeyframeStates;
 // The index of the control's keypose on the playhead, or NSNotFound.
 - (NSUInteger)keyposeOn:(TextStyleKeyframes *)entry;

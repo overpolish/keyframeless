@@ -15,6 +15,8 @@ NSString *const ICTabBarFallbackSymbol = @"slider.horizontal.3";
 // corners following a panel's 12 pt ones from that far in.
 static const CGFloat ICTabBarInset = 4, ICTabBarFillRadius = 8;
 static const NSTimeInterval ICTabBarSlide = 0.22;
+// A vertical bar's symbol sits this far inside its fill.
+static const CGFloat ICTabBarSymbolInset = 6;
 // Every tab's symbol is drawn in a box this size, so titles under symbols of
 // different heights share a baseline.
 static const NSSize ICTabBarSymbolBox = {24, 20};
@@ -94,8 +96,6 @@ static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
     NSString *symbol = i < symbols.count ? symbols[i] : ICTabBarFallbackSymbol;
     NSButton *tab = [NSButton buttonWithTitle:title image:ICTabBarSymbol(symbol, title) target:self action:@selector(picked:)];
     tab.bordered = NO;
-    tab.imagePosition = NSImageAbove;
-    tab.font = ICInspectorTokens.captionFont;
     tab.tag = (NSInteger)i;
     [self addSubview:tab];
     [_tabs addObject:tab];
@@ -103,6 +103,19 @@ static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
   _selectedIndex = 0;
   [self showSelection];
   self.needsLayout = YES;
+}
+
+- (void)setVertical:(BOOL)vertical {
+  _vertical = vertical;
+  [self showSelection];
+}
+
+- (CGFloat)verticalHeight {
+  return _tabs.count * ICTabBarRowHeight + ICTabBarSideInset;
+}
+
+- (NSFont *)tabFont {
+  return _vertical ? ICInspectorTokens.labelFont : ICInspectorTokens.captionFont;
 }
 
 - (void)setSelectedIndex:(NSUInteger)selectedIndex {
@@ -117,9 +130,13 @@ static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
   _fill.layer.backgroundColor = ICInspectorTokens.accentMatchingHost.CGColor;
   [_tabs enumerateObjectsUsingBlock:^(NSButton *tab, NSUInteger i, BOOL *__unused stop) {
     NSColor *tint = i == self->_selectedIndex ? NSColor.whiteColor : ICInspectorTokens.labelColor;
+    tab.imagePosition = self->_vertical ? NSImageLeading : NSImageAbove;
+    tab.alignment = self->_vertical ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+    tab.imageHugsTitle = self->_vertical;
+    tab.font = self.tabFont;
     tab.contentTintColor = tint;
     tab.attributedTitle = [[NSAttributedString alloc] initWithString:tab.title
-                                                          attributes:@{NSFontAttributeName : ICInspectorTokens.captionFont,
+                                                          attributes:@{NSFontAttributeName : self.tabFont,
                                                                        NSForegroundColorAttributeName : tint}];
   }];
   self.needsLayout = YES;
@@ -139,6 +156,19 @@ static NSImage *ICTabBarSymbol(NSString *name, NSString *title) {
 - (void)layout {
   [super layout];
   NSRect bounds = self.bounds;
+  if (_vertical) {
+    // Rows from the top, each from the side inset to the bar's edge.
+    __block NSRect selected = NSZeroRect;
+    [_tabs enumerateObjectsUsingBlock:^(NSButton *tab, NSUInteger i, BOOL *__unused stop) {
+      NSRect row = NSMakeRect(ICTabBarSideInset, NSMaxY(bounds) - (i + 1) * ICTabBarRowHeight, NSWidth(bounds) - ICTabBarSideInset, ICTabBarRowHeight);
+      CGFloat height = MIN(tab.fittingSize.height, ICTabBarRowHeight);
+      tab.frame = NSMakeRect(NSMinX(row) + ICTabBarSymbolInset, NSMinY(row) + round((ICTabBarRowHeight - height) / 2),
+                             NSWidth(row) - 2 * ICTabBarSymbolInset, height);
+      if (i == self->_selectedIndex) selected = row;
+    }];
+    [self placeFill:selected];
+    return;
+  }
   CGFloat width = _tabs.count ? NSWidth(bounds) / _tabs.count : 0;
   [_tabs enumerateObjectsUsingBlock:^(NSButton *tab, NSUInteger i, BOOL *__unused stop) {
     CGFloat height = MIN(tab.fittingSize.height, NSHeight(bounds));

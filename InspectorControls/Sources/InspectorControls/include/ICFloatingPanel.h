@@ -19,6 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
 //
 // Adapted from the archived KeyframelessKit's KKFloatingPanel, which Mirage's
 // editors used in Final Cut Pro (docs/host/inspector.md).
+// How long an animated resize takes, in seconds.
+static const NSTimeInterval ICFloatingPanelResize = 0.2;
+
 @interface ICFloatingPanel : NSPanel
 // `size` is the whole panel's, header included. The window is larger, with
 // room around the panel for the shadow it draws itself.
@@ -29,9 +32,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *panelTitle;
 // The host's content, laid out under the header and filling the rest.
 @property(nonatomic, strong, nullable) NSView *bodyView;
-// Resizes the panel to show `height` of body under its header, keeping its
-// top-left corner where it is, as a panel sized to its content does.
-- (void)setBodyHeight:(CGFloat)height;
+// Resizes the panel to show a body of `size` under its header, keeping its
+// top-left corner where it is, as a panel sized to its content does; while
+// it shows, `animated` eases it there over ICFloatingPanelResize unless the
+// user has asked for reduced motion.
+- (void)setBodySize:(NSSize)size animated:(BOOL)animated;
 // The strip the panel is dragged by.
 @property(nonatomic, readonly) NSView *headerView;
 @property(nonatomic, readonly) NSButton *closeButton;
@@ -42,11 +47,6 @@ NS_ASSUME_NONNULL_BEGIN
 // Hides the panel and reports onClose; nothing when it is not showing.
 - (void)closePanel;
 @property(nonatomic, readonly, getter=isShowing) BOOL showing;
-// A drag of the header moves the panel to the cursor, less where it was
-// grabbed; onMoved gets the top-left corner where it settled.
-- (void)beginDragAtScreenPoint:(NSPoint)point;
-- (void)dragToScreenPoint:(NSPoint)point;
-- (void)endDrag;
 @property(nonatomic, copy, nullable) void (^onMoved)(NSPoint topLeft);
 @property(nonatomic, copy, nullable) void (^onClose)(void);
 // A key pressed in the panel: Escape closes it, Command-Z and
@@ -56,6 +56,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) void (^onUndo)(void);
 @property(nonatomic, copy, nullable) void (^onRedo)(void);
 @property(nonatomic, copy, nullable) void (^onTogglePlayback)(void);
+@end
+
+// A drag of the header moves the panel to the cursor, less where it was
+// grabbed; onMoved gets the top-left corner where it settled.
+@interface ICFloatingPanel (Drag)
+- (void)beginDragAtScreenPoint:(NSPoint)point;
+- (void)dragToScreenPoint:(NSPoint)point;
+- (void)endDrag;
 @end
 
 // Where a panel of `size` shows: with its top-left corner at

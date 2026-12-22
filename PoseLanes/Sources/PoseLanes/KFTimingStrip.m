@@ -21,6 +21,7 @@ static NSColor *KFStripAmber(void) {
     _keyposes = @[];
     _snapTimes = @[];
     _dragIndex = -1;
+    _hoverRamp = -1;
   }
   return self;
 }
@@ -82,6 +83,10 @@ static NSColor *KFStripAmber(void) {
     }
   }
   return found;
+}
+
+- (NSCursor *)cursorAtPoint:(NSPoint)point {
+  return [self keyposeAtPoint:point] < 0 && [self rampStartAtPoint:point] >= 0 ? ICResizeLeftRightCursor() : nil;
 }
 
 - (NSInteger)rampStartAtPoint:(NSPoint)point {
@@ -207,8 +212,16 @@ static NSColor *KFStripColour(KFStripGap gap, NSColor *_Nullable own) {
     double rampStart = MAX(keyposes[i].time - keyposes[i].pose.timing.duration, keyposes[i - 1].time);
     if (rampStart >= keyposes[i].time) continue;
     BOOL held = self.dragged && self.draggingRamp && fabs(keyposes[i].time - self.keyposes[(NSUInteger)self.dragIndex].time) < 1e-9;
-    [[ICInspectorTokens.labelColor colorWithAlphaComponent:held ? 1 : 0.6] setFill];
-    NSRectFill(NSMakeRect(round([self xForTime:rampStart]) - 0.5, 0, 1, 5));
+    BOOL hovered = self.dragIndex < 0 && self.hoverRamp >= 0 && (NSUInteger)self.hoverRamp < self.keyposes.count &&
+                   fabs(keyposes[i].time - self.keyposes[(NSUInteger)self.hoverRamp].time) < 1e-9;
+    CGFloat x = round([self xForTime:rampStart]) - 0.5;
+    // A handle the pointer is over or holds shows as a line across the strip.
+    if (held || hovered) {
+      [[ICInspectorTokens.labelColor colorWithAlphaComponent:0.35] setFill];
+      NSRectFill(NSMakeRect(x, 0, 1, NSHeight(self.bounds)));
+    }
+    [[ICInspectorTokens.labelColor colorWithAlphaComponent:held || hovered ? 1 : 0.6] setFill];
+    NSRectFill(NSMakeRect(x, 0, 1, 5));
   }
   CGFloat playhead = round([self xForTime:self.playhead]) + 0.5;
   [[ICInspectorTokens.labelColor colorWithAlphaComponent:0.85] setFill];

@@ -17,7 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The Style panel's contents: the text's Size, then what the clip's template
 // offers to adjust (TextExposure.h), one group's controls at a time, chosen
-// from a bar of tabs along the bottom, each the group's symbol over its
+// from a column of tabs down its left, each the group's symbol beside its
 // title; a template offering nothing shows Size under a heading instead. Each control is
 // one of the inspector's own rows: a colour well, which opens the colour
 // panel, and hex field for a colour, a slider for a number, a switch, and X
@@ -26,9 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 // menu offers Delete Keyframe and the keypose's In and Out (KFKeyposeMenu.h).
 // A keyframed control has its timing strip under its rows (KFTimingStrip.h).
 //
-// It asks to be as tall as its tallest layer's controls and the bar, so the
-// bar stays put from tab to tab, up to TextStylePanelMostHeight, past which
-// the controls scroll.
+// The tabs run down a column at its left, so they stay put while it asks to
+// be as tall as the tab shown, eased there as tabs change and strips come
+// and go, up to TextStylePanelMostHeight, past which the controls scroll.
 @interface TextStylePanel : NSView
 - (instancetype)initWithFrame:(NSRect)frame;
 // Shows `look`'s offered controls: rebuilt when the controls offered change,
@@ -62,9 +62,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showKeyframes:(NSDictionary<NSString *, NSArray<KFKeypose *> *> *)keyframes at:(double)playhead frame:(double)frame;
 // The clip's span on the clock keyframes sit on, which the strips show.
 - (void)showClipFrom:(double)start to:(double)end;
-// The height the panel asks for, and a call when it changes.
-@property(nonatomic, readonly) CGFloat preferredHeight;
-@property(nonatomic, copy, nullable) void (^onPreferredHeight)(CGFloat height);
+// The size the panel asks for: the tab shown, beside the tab column, and a
+// call when it changes, animated when it should ease there.
+@property(nonatomic, readonly) NSSize preferredSize;
+@property(nonatomic, copy, nullable) void (^onPreferredSize)(NSSize size, BOOL animated);
 // The layer whose controls show, by its title: set to bring a tab back, nil
 // or an unknown title for the first; reported through onSelectGroup when the
 // user picks a tab.

@@ -5,6 +5,8 @@
 
 #import "TextStylePanel_Private.h"
 
+#import <QuartzCore/QuartzCore.h>
+
 @implementation TextStyleKeyframes
 @end
 
@@ -37,7 +39,7 @@ static const CGFloat TextStyleStripGap = 2, TextStyleStripSpace = KFTimingStripH
   // Added after the rows, which reach past the panel's right edge to leave out
   // the inspector's gutters, so the controls take their own clicks.
   [view addSubview:entry.controls];
-  entry.strip = [[KFTimingStrip alloc] initWithFrame:NSMakeRect(0, 0, 100, KFTimingStripHeight)];
+  entry.strip = [[KFTimingStrip alloc] initWithFrame:NSZeroRect];
   entry.strip.hidden = YES;
   entry.strip.control = TextStyleSlotControl(self.look, layerIndex, parameter);
   // A colour's red, green and blue draw in their own colours, its alpha not
@@ -71,18 +73,35 @@ static const CGFloat TextStyleStripGap = 2, TextStyleStripSpace = KFTimingStripH
   [self.keyframes addObject:entry];
 }
 
-- (void)stackGroup:(TextStyleGroupView *)view {
+- (void)stackGroup:(TextStyleGroupView *)view animated:(BOOL)animated {
+  animated = animated && view.window && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+  [NSAnimationContext beginGrouping];
+  NSAnimationContext.currentContext.duration = animated ? ICFloatingPanelResize : 0;
+  NSAnimationContext.currentContext.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+  void (^place)(NSView *, NSRect) = ^(NSView *placed, NSRect frame) {
+    if (animated) placed.animator.frame = frame;
+    else placed.frame = frame;
+  };
   CGFloat width = NSWidth(view.frame), y = view.top;
   for (TextStyleKeyframes *entry in view.entries) {
     CGFloat top = y;
     for (NSView *row in entry.rows) {
-      row.frame = TextStyleRowFrame(width, y);
+      place(row, TextStyleRowFrame(width, view.inset, y));
       y += ICInspectorRowHeight;
     }
-    entry.controls.frame = NSMakeRect(width - TextStylePanelInset - ICKeyframeControlsWidth, top + (ICInspectorRowHeight - ICKeyframeControlsHeight) / 2,
-                                      ICKeyframeControlsWidth, ICKeyframeControlsHeight);
+    place(entry.controls, NSMakeRect(width - TextStylePanelInset - ICKeyframeControlsWidth, top + (ICInspectorRowHeight - ICKeyframeControlsHeight) / 2,
+                                     ICKeyframeControlsWidth, ICKeyframeControlsHeight));
     if (!entry.strip.hidden) {
-      entry.strip.frame = NSMakeRect(TextStylePanelInset, y + TextStyleStripGap, width - 2 * TextStylePanelInset, KFTimingStripHeight);
+      // A strip appearing takes its place at once and fades in there.
+      BOOL appearing = NSIsEmptyRect(entry.strip.frame) || entry.strip.alphaValue == 0;
+      NSRect frame = NSMakeRect(view.inset, y + TextStyleStripGap, width - view.inset - TextStylePanelInset, KFTimingStripHeight);
+      if (appearing && animated) {
+        entry.strip.frame = frame;
+        entry.strip.animator.alphaValue = 1;
+      } else {
+        place(entry.strip, frame);
+        entry.strip.alphaValue = 1;
+      }
       y += TextStyleStripSpace;
     }
     // The diamond shows what a click does while the pointer is over the rows.
@@ -93,6 +112,7 @@ static const CGFloat TextStyleStripGap = 2, TextStyleStripSpace = KFTimingStripH
                                                      userInfo:@{@"keyframes" : @([self.keyframes indexOfObject:entry])}];
     [view addTrackingArea:entry.trackingArea];
   }
+  [NSAnimationContext endGrouping];
   view.frame = NSMakeRect(NSMinX(view.frame), NSMinY(view.frame), width, y + TextStylePanelMargin);
 }
 
@@ -197,14 +217,16 @@ static const CGFloat TextStyleStripGap = 2, TextStyleStripSpace = KFTimingStripH
     strip.needsDisplay = YES;
     if (strip.hidden != !keyframes.count) {
       strip.hidden = !keyframes.count;
+      // A strip about to appear starts clear, to fade in once placed.
+      if (!strip.hidden) strip.alphaValue = 0;
       [restack addObject:(TextStyleGroupView *)strip.superview];
     }
   }
   NSArray<NSNumber *> *snapTimes = self.snapTimes;
   for (TextStyleKeyframes *entry in self.keyframes) entry.strip.snapTimes = snapTimes;
   if (!restack.count) return;
-  for (TextStyleGroupView *view in restack) [self stackGroup:view];
-  [self reportHeight];
+  for (TextStyleGroupView *view in restack) [self stackGroup:view animated:YES];
+  [self reportSizeAnimated:YES];
 }
 
 @end

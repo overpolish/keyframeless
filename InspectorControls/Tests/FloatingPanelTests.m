@@ -220,17 +220,23 @@ static void testRowsLayOutWhenSizedByConstraints(void) {
 }
 
 // Sized to a body, the panel keeps its top-left corner where it is and gives
-// the body the height asked for.
+// the body the size asked for, at once or, while it shows, eased there.
 static void testPanelsSizeToTheirBody(void) {
   ICFloatingPanel *panel = [[ICFloatingPanel alloc] initWithSize:NSMakeSize(300, 400)];
   NSView *body = [[NSView alloc] initWithFrame:NSZeroRect];
   panel.bodyView = body;
   [panel setFrameOrigin:NSMakePoint(100, 300)];
-  CGFloat top = NSMaxY(panel.panelFrame);
-  [panel setBodyHeight:120];
+  CGFloat top = NSMaxY(panel.panelFrame), left = NSMinX(panel.panelFrame);
+  [panel setBodySize:NSMakeSize(300, 120) animated:NO];
   assert(fabs(NSMaxY(panel.panelFrame) - top) < 0.5 && fabs(NSHeight(body.frame) - 120) < 0.5 && NSWidth(panel.panelFrame) == 300);
-  [panel setBodyHeight:260];
+  [panel setBodySize:NSMakeSize(360, 260) animated:NO];
   assert(fabs(NSMaxY(panel.panelFrame) - top) < 0.5 && fabs(NSHeight(body.frame) - 260) < 0.5);
+  assert(fabs(NSWidth(body.frame) - 360) < 0.5 && fabs(NSMinX(panel.panelFrame) - left) < 0.5);
+  [panel orderFront:nil];
+  [panel setBodySize:NSMakeSize(300, 180) animated:YES];
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:ICFloatingPanelResize + 0.3]];
+  assert(fabs(NSMaxY(panel.panelFrame) - top) < 0.5 && fabs(NSHeight(body.frame) - 180) < 0.5 && fabs(NSWidth(body.frame) - 300) < 0.5);
+  [panel orderOut:nil];
 }
 
 // The panel draws its own shadow in room around it, with the window server's

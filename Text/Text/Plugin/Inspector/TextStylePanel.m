@@ -8,6 +8,8 @@
 #import "TextExposure.h"
 
 static const CGFloat TextStyleHeadingHeight = 24, TextStyleEmptyHeight = 120;
+// The controls' width, the same with the tab column beside them or without.
+static const CGFloat TextStyleContentWidth = 320;
 
 @implementation TextStyleGroupView
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -84,11 +86,18 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   [_tabBar removeFromSuperview];
   _tabBar = nil;
   _placeholder = nil;
-  CGFloat width = NSWidth(self.bounds);
+  CGFloat width = TextStyleContentWidth;
   for (TextExposedGroup *group in groups) {
     TextStyleGroupView *view = [self groupViewWithWidth:width];
     [_titles addObject:group.title];
-    view.top = TextStylePanelMargin;
+    // Beside a column of tabs the rows start as close to it as its tabs start
+    // to the panel's edge, the first centred on the first tab, which sits
+    // right under the header.
+    BOOL tabbed = groups.count > 1;
+    view.inset = tabbed ? ICTabBarSideInset : TextStylePanelInset;
+    // An inspector row's label sits a point above its middle, so the row starts
+    // a point lower for the two titles to share a line.
+    view.top = tabbed ? (ICTabBarRowHeight - ICInspectorRowHeight) / 2 + 1 : TextStylePanelMargin;
     if (groups.count == 1) {
       NSTextField *heading = ICHeadingLabel(group.title);
       heading.frame = NSMakeRect(TextStylePanelInset, view.top, width - 2 * TextStylePanelInset, TextStyleHeadingHeight);
@@ -98,10 +107,11 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
     }
     for (SSParameter *parameter in group.parameters)
       [self addControl:parameter layer:group.layerIndex rows:[self rowsFor:parameter layer:group.layerIndex] inView:view];
-    [self stackGroup:view];
+    [self stackGroup:view animated:NO];
   }
   if (groups.count > 1) {
     _tabBar = [[ICTabBar alloc] initWithFrame:NSZeroRect];
+    _tabBar.vertical = YES;
     NSMutableArray<NSString *> *symbols = [NSMutableArray array];
     for (TextExposedGroup *group in groups) [symbols addObject:group.symbol ?: ICTabBarFallbackSymbol];
     [_tabBar setTitles:_titles symbols:symbols];
@@ -117,7 +127,6 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   }
   [self showKeyframeStates];
   [self showSelectedGroup];
-  [self reportHeight];
 }
 
 - (simd_float4)valueOfParameter:(SSParameter *)parameter layer:(NSUInteger)layerIndex {
@@ -169,16 +178,21 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
   _scroll.documentView = index < _groupViews.count ? _groupViews[index] : nil;
   [_scroll.contentView scrollToPoint:NSZeroPoint];
   [self layOut];
+  [self reportSizeAnimated:YES];
 }
 
-- (CGFloat)preferredHeight {
-  CGFloat tallest = 0;
-  for (NSView *view in _groupViews) tallest = MAX(tallest, NSHeight(view.frame));
-  return MIN(tallest + (_tabBar ? ICTabBarHeight : 0), TextStylePanelMostHeight);
+// The tab shown: its controls, never shorter than the tab column beside
+// them, and the column's width, so the panel follows each tab's height while
+// the tabs stay where they are.
+- (NSSize)preferredSize {
+  NSUInteger index = _tabBar ? _tabBar.selectedIndex : 0;
+  CGFloat content = index < _groupViews.count ? NSHeight(_groupViews[index].frame) : TextStyleEmptyHeight;
+  CGFloat height = MAX(content, _tabBar ? _tabBar.verticalHeight : 0);
+  return NSMakeSize(TextStyleContentWidth + (_tabBar ? ICTabBarSidebarWidth : 0), MIN(height, TextStylePanelMostHeight));
 }
 
-- (void)reportHeight {
-  if (self.onPreferredHeight) self.onPreferredHeight(self.preferredHeight);
+- (void)reportSizeAnimated:(BOOL)animated {
+  if (self.onPreferredSize) self.onPreferredSize(self.preferredSize, animated);
 }
 
 - (void)setFrame:(NSRect)frame {
@@ -188,9 +202,9 @@ static NSString *TextStyleShape(NSArray<TextExposedGroup *> *groups) {
 
 - (void)layOut {
   NSRect bounds = self.bounds;
-  CGFloat bar = _tabBar ? ICTabBarHeight : 0;
-  _tabBar.frame = NSMakeRect(0, 0, NSWidth(bounds), bar);
-  _scroll.frame = NSMakeRect(0, bar, NSWidth(bounds), MAX(0, NSHeight(bounds) - bar));
+  CGFloat column = _tabBar ? ICTabBarSidebarWidth : 0;
+  _tabBar.frame = NSMakeRect(0, 0, column, NSHeight(bounds));
+  _scroll.frame = NSMakeRect(column, 0, MAX(0, NSWidth(bounds) - column), NSHeight(bounds));
 }
 
 @end

@@ -4,7 +4,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 test_tmp=$(mktemp -d -t inspector-controls-tests)
 trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 
-for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICFloatingPanelPlacement ICPanelShadowView ICPanelRow ICToggleRow ICInspectorButton ICPillStripRow ICColorWell ICTabBar ICKeyframeControls ICKeyframeShapes ICSpeedIcon; do
+for source in ICContextMenu ICDefaultMenu InspectorTokens ICValueTextField ICValueFieldEditor ICValueTextField+Scrub ICValueFieldNavigation ICInspectorRow ICSliderView ICSliderRow ICMenuToggleView ICPopUpButton ICInspectorHeader ICFontCatalog ICFontRow ICChoiceRow ICFadingScrollView ICSearchField ICCard ICCardGrid ICEmptyState ICTitleBar ICFormRow ICColorRow ICPopUpRow ICSwitchRow ICListItemHeading ICTextArea ICFloatingPanel ICFloatingPanel+Drag ICFloatingPanelPlacement ICPanelShadowView ICPanelRow ICToggleRow ICInspectorButton ICPillStripRow ICColorWell ICTabBar ICKeyframeControls ICKeyframeShapes ICSpeedIcon ICHostCursor; do
   xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
     -fsanitize=address,undefined \
     -I "$root/InspectorControls/Sources/InspectorControls/include" \
@@ -110,7 +110,7 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
 xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -fsanitize=address,undefined \
   -I "$root/InspectorControls/Sources/InspectorControls/include" -I "$root/InspectorControls/Sources/InspectorControls" \
-  "$root/InspectorControls/Tests/FloatingPanelTests.m" "$test_tmp/ICFloatingPanel.o" \
+  "$root/InspectorControls/Tests/FloatingPanelTests.m" "$test_tmp/ICFloatingPanel.o" "$test_tmp/ICFloatingPanel+Drag.o" \
   "$test_tmp/ICColorWell.o" "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueFieldEditor.o" "$test_tmp/ICValueTextField+Scrub.o" "$test_tmp/ICValueFieldNavigation.o" "$test_tmp/ICContextMenu.o" "$test_tmp/ICFloatingPanelPlacement.o" "$test_tmp/ICPanelShadowView.o" "$test_tmp/ICPanelRow.o" "$test_tmp/ICInspectorButton.o" \
   "$test_tmp/ICFormRow.o" "$test_tmp/InspectorTokens.o" \
   -framework AppKit -framework Foundation -framework CoreGraphics \
@@ -120,7 +120,7 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -fsanitize=address,undefined \
   -I "$root/InspectorControls/Sources/InspectorControls/include" \
   "$root/InspectorControls/Tests/ToggleRowTests.m" "$test_tmp/ICToggleRow.o" "$test_tmp/ICInspectorRow.o" "$test_tmp/ICInspectorButton.o" \
-  "$test_tmp/ICPanelRow.o" "$test_tmp/ICFloatingPanel.o" "$test_tmp/ICFloatingPanelPlacement.o" "$test_tmp/ICPanelShadowView.o" "$test_tmp/ICFormRow.o" \
+  "$test_tmp/ICPanelRow.o" "$test_tmp/ICFloatingPanel.o" "$test_tmp/ICFloatingPanel+Drag.o" "$test_tmp/ICFloatingPanelPlacement.o" "$test_tmp/ICPanelShadowView.o" "$test_tmp/ICFormRow.o" \
   "$test_tmp/InspectorTokens.o" "$test_tmp/ICValueTextField.o" "$test_tmp/ICValueFieldEditor.o" \
   "$test_tmp/ICValueTextField+Scrub.o" "$test_tmp/ICValueFieldNavigation.o" "$test_tmp/ICContextMenu.o" \
   -framework AppKit -framework Foundation -framework CoreGraphics \
@@ -136,3 +136,10 @@ xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
   -framework AppKit -framework Foundation -framework CoreGraphics -framework QuartzCore \
   -o "$test_tmp/PillStripTests"
 "$test_tmp/PillStripTests"
+xcrun clang -fobjc-arc -fmodules -Wall -Wextra -Werror \
+  -fsanitize=address,undefined \
+  -I "$root/InspectorControls/Sources/InspectorControls/include" \
+  "$root/InspectorControls/Tests/HostCursorTests.m" "$test_tmp/ICHostCursor.o" \
+  -framework AppKit -framework Foundation \
+  -o "$test_tmp/HostCursorTests"
+"$test_tmp/HostCursorTests"

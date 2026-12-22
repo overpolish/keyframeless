@@ -45,10 +45,13 @@ static void testTabsShowOneLayerAtATime(void) {
   panel.selectedGroup = @"Outline";
   ICColorRow *first = (ICColorRow *)rows[1];
   [first layoutSubtreeIfNeeded];
-  NSRect label = [panel convertRect:first.titleLabel.frame fromView:first];
-  NSRect hex = [panel convertRect:first.hexField.frame fromView:first];
-  assert(fabs(NSMinX(label) - 14) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14 - ICKeyframeControlsWidth - 6)) < 0.5);
-  assert(fabs(NSMaxX([panel convertRect:first.well.frame fromView:first]) + 6 - NSMinX(hex)) < 0.5);
+  NSView *group = first.superview;
+  NSRect label = [group convertRect:first.titleLabel.frame fromView:first];
+  NSRect hex = [group convertRect:first.hexField.frame fromView:first];
+  // Beside the tab column the labels start as far past it as its tabs start
+  // in from the panel's edge.
+  assert(fabs(NSMinX(label) - ICTabBarSideInset) < 0.5 && fabs(NSMaxX(hex) - ICInspectorFieldTextInset - (320 - 14 - ICKeyframeControlsWidth - 6)) < 0.5);
+  assert(fabs(NSMaxX([group convertRect:first.well.frame fromView:first]) + 6 - NSMinX(hex)) < 0.5);
   panel.selectedGroup = @"Text";
   ICTabBar *bar = panel.tabBar;
   assert(bar.tabs.count == 3 && [bar.tabs[0].title isEqualToString:@"Text"] && [bar.tabs[1].title isEqualToString:@"Outline"]);
@@ -57,7 +60,21 @@ static void testTabsShowOneLayerAtATime(void) {
   [bar.tabs[2] performClick:nil];
   assert([picked isEqualToString:@"Shadow"] && [panel.selectedGroup isEqualToString:@"Shadow"] && [rows[2] isDescendantOf:panel]);
   assert(![rows[0] isDescendantOf:panel] && ![rows[1] isDescendantOf:panel]);
-  assert(fabs(panel.preferredHeight - (8 + ICInspectorRowHeight + 8 + ICTabBarHeight)) < 0.5);
+  // The tabs run down a column at the left, and the panel asks to be as wide
+  // as the controls and the column and as tall as the tab shown, never
+  // shorter than the column.
+  assert(NSMinX(bar.frame) == 0 && NSWidth(bar.frame) == ICTabBarSidebarWidth && bar.vertical);
+  NSSize size = panel.preferredSize;
+  CGFloat shown = NSHeight(rows[2].superview.frame);
+  assert(size.width == 320 + ICTabBarSidebarWidth && fabs(size.height - MAX(shown, bar.verticalHeight)) < 0.5);
+  // A taller tab asks for more, and a shorter one for less again.
+  NSView *shadowGroup = rows[2].superview;
+  shadowGroup.frame = NSMakeRect(0, 0, NSWidth(shadowGroup.frame), 300);
+  assert(fabs(panel.preferredSize.height - 300) < 0.5);
+  panel.selectedGroup = @"Text";
+  assert(fabs(panel.preferredSize.height - bar.verticalHeight) < 0.5);
+  panel.selectedGroup = @"Shadow";
+  shadowGroup.frame = NSMakeRect(0, 0, NSWidth(shadowGroup.frame), shown);
   NSString *bluer = [TextShadowLook stringByReplacingOccurrencesOfString:@"#ff0000" withString:@"#0000ff"];
   [panel showLook:[TextLook lookWithJSONString:bluer]];
   assert(panel.rows[1] == rows[1] && [Hex(rows[1]) isEqualToString:@"#0000ffff"] && [panel.selectedGroup isEqualToString:@"Shadow"]);
@@ -67,6 +84,7 @@ static void testTabsShowOneLayerAtATime(void) {
   assert(panel.tabBar.tabs.count == 2 && panel.rows.count == 2);
   [panel showLook:[TextLook lookWithJSONString:@"{\"layers\": [{\"shader\": \"face\"}]}"]];
   assert(!panel.tabBar && panel.rows.count == 1 && [((NSTextField *)panel.placeholder).stringValue isEqualToString:@"Text"]);
+  assert(panel.preferredSize.width == 320 && fabs(panel.preferredSize.height - NSHeight(panel.rows[0].superview.frame)) < 0.5);
 }
 
 // Changing the outline's colour rewrites that value in the clip's Look
@@ -166,6 +184,14 @@ static void testKeyframeControlsReportTheirControl(void) {
   // The keyframed control has its timing strip under its rows, the clip
   // across it, and the strip's presses reach the panel's owner.
   NSArray<KFTimingStrip *> *strips = panel.timingStrips;
+  // The strip that appeared asked the panel to ease to its new size.
+  __block BOOL eased = NO;
+  panel.onPreferredSize = ^(NSSize __unused size, BOOL animated) {
+    eased = animated;
+  };
+  [panel showKeyframes:@{} at:3 frame:1.0 / 60];
+  [panel showKeyframes:@{@"0:uColor" : keyposes} at:3 frame:1.0 / 60];
+  assert(eased && !panel.timingStrips[2].hidden);
   assert(strips.count == 3 && strips[0].hidden && strips[1].hidden && !strips[2].hidden);
   NSView *shadowGroup = strips[2].superview;
   assert(NSMinY(strips[2].frame) >= NSMaxY(controls[2].frame) && NSMaxY(strips[2].frame) < NSHeight(shadowGroup.frame));

@@ -76,11 +76,21 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-13), Text's Style panel opened besid
 
 AppKit gives a child window its parent's level, through `setLevel:`, when `addChildWindow:ordered:` attaches it and again when the parent is ordered out and in, and `-[NSWindow _clearModalWindowLevel]` sends `setLevel:0` to a window after a modal session. The inspector's windows sit at the normal level, so the panel ended up there. It stayed on screen, but the clicks the window server sent it carried no location (`locationInWindow` of -1, -1), so a hit test found no view and none of its controls answered. `ICFloatingPanel` overrides `setLevel:` so its level never goes below `NSPopUpMenuWindowLevel - 1`.
 
+The panel resizes with an animated `setFrame:display:` through the window's animator, its root view laying its content out again at each step (`ICFloatingPanel`). Unverified: that the animation runs smoothly in Final Cut Pro, whose inspector windows are view-service windows.
+
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-21), with lldb attached to Text's XPC service while the Style panel ignored clicks after Out ▸ Amount was chosen in its menu and the timeline scrubbed: the panel's level was 0, each mouse-down and mouse-up reached `-[NSWindow sendEvent:]` for the panel at (-1, -1) while `mouseLocationOutsideOfEventStream` was inside it, and setting its level back to `NSPopUpMenuWindowLevel - 1` made its clicks work at once. AppKit's attach and reorder behaviour was reproduced outside FCP on macOS 27.2.1, and `_clearModalWindowLevel` read from its disassembly. Unverified: which of these lowered the panel in FCP; a second try of the same steps did not lower it.
 
 The window server's shadow for such a panel squares off at its bottom corners once Final Cut Pro is in front, though nothing in the window draws there: a dark square outline runs past the rounded glass at the bottom while the top corners stay round. So `ICFloatingPanel` turns `hasShadow` off and draws its own shadow, a layer shadow along the panel's rounded rect in a transparent margin around it, cut away under the translucent glass; clicks in the margin find no view. Why the system shadow squares off is not known. It does not come from content: the window, glass and content measured the same size, the content clipped to the panel's radius, and no other window of the process lay under the panel; removing the dark fill under the glass changed nothing, and neither did `invalidateShadow` after each resize nor turning `hasShadow` off and on a run-loop turn apart. A test app showing the same panel and Style panel content, active and inactive and at the inspector's window level, had round corners, so it happens only for the plug-in's panel in Final Cut Pro.
 
 Verified: FCP 13.0 on macOS 27.2.1 (2026-12-16), with logging of the panel's views and the process's windows and screenshots by the maintainer; with `hasShadow` off and the drawn shadow, the corners stayed round with Final Cut Pro in front and the shadow looked right.
+
+## Cursors
+
+Final Cut Pro's interface cursors live in its LunaKit framework: `Contents/Frameworks/LunaKit.framework/Resources/LKCursor.plist` names each with its hotspot from the image's top-left corner (ResizeLeftRightCursor at 15, 14; ResizeLeftCursor, ResizeRightCursor, VerticalDividerCursor, ScrubberCursor, HandCursor and others), and its `Assets.car` holds their 32-point images under the same names, which `-[NSBundle imageForResource:]` reads from the installed app (`ICHostCursor`). Flexo's trim cursors (F_TrimIn, F_TrimOut) are timeline brackets rather than edge cursors.
+
+Verified: FCP 13.0 on macOS 27.2.1, reading the plist and images from the installed app outside the host.
+
+Unverified: that a cursor set by the plug-in's service over its floating panel shows in Final Cut Pro while the host is the active app. The timing strip sets it from an always-active tracking area as the pointer moves.
 
 ## Keys in a plug-in's window
 

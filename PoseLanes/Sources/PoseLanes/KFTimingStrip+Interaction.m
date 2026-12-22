@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 #import "KFTimingStrip_Private.h"
 
+@import InspectorControls;
+
 // How far the pointer travels before a press on a keypose becomes a move, and
 // how near a Command-drag must come to a time to snap to it, in points.
 static const CGFloat KFTimingStripDragDistance = 3, KFTimingStripSnapDistance = 6;
@@ -55,6 +57,48 @@ static const CGFloat KFTimingStripDragDistance = 3, KFTimingStripSnapDistance = 
   if (self.onSeek) self.onSeek(seconds);
 }
 
+// Tracked while the panel is not key, as it seldom is, the host keeping the
+// keyboard.
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea *area in self.trackingAreas)
+    if (area.owner == self) [self removeTrackingArea:area];
+  NSTrackingAreaOptions options = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingCursorUpdate | NSTrackingActiveAlways |
+                                  NSTrackingInVisibleRect;
+  [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect options:options owner:self userInfo:nil]];
+}
+
+// Lights the ramp start under `point` and shows its cursor; a press in
+// progress keeps what it took.
+- (void)hoverAt:(NSPoint)point {
+  if (self.dragIndex >= 0 || self.scrubbing) return;
+  NSInteger ramp = [self keyposeAtPoint:point] < 0 ? [self rampStartAtPoint:point] : -1;
+  if (ramp != self.hoverRamp) {
+    self.hoverRamp = ramp;
+    self.needsDisplay = YES;
+  }
+  [[self cursorAtPoint:point] ?: NSCursor.arrowCursor set];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+  [self hoverAt:[self pointOf:event]];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+  [self hoverAt:[self pointOf:event]];
+}
+
+- (void)cursorUpdate:(NSEvent *)event {
+  [self hoverAt:[self pointOf:event]];
+}
+
+- (void)mouseExited:(NSEvent *)__unused event {
+  if (self.dragIndex >= 0 || self.scrubbing) return;
+  if (self.hoverRamp >= 0) self.needsDisplay = YES;
+  self.hoverRamp = -1;
+  [NSCursor.arrowCursor set];
+}
+
 - (void)mouseDown:(NSEvent *)event {
   if ((event.modifierFlags & NSEventModifierFlagControl) && [self openMenuFor:event]) return;
   NSPoint point = [self pointOf:event];
@@ -84,12 +128,13 @@ static const CGFloat KFTimingStripDragDistance = 3, KFTimingStripSnapDistance = 
   if (self.dragIndex < 0) return;
   if (!self.dragged && fabs(point.x - self.pressPoint.x) < KFTimingStripDragDistance) return;
   self.dragged = YES;
+  if (self.draggingRamp) [ICResizeLeftRightCursor() set];
   // A ramp starts no later than its keypose and no earlier than the clip.
   self.dragTime = self.draggingRamp ? MIN(time, self.keyposes[(NSUInteger)self.dragIndex].time) : time;
   self.needsDisplay = YES;
 }
 
-- (void)mouseUp:(NSEvent *)__unused event {
+- (void)mouseUp:(NSEvent *)event {
   NSInteger index = self.dragIndex;
   BOOL dragged = self.dragged, ramp = self.draggingRamp;
   double time = self.dragTime;
@@ -97,6 +142,7 @@ static const CGFloat KFTimingStripDragDistance = 3, KFTimingStripSnapDistance = 
   self.dragged = NO;
   self.scrubbing = NO;
   self.needsDisplay = YES;
+  [self hoverAt:[self pointOf:event]];
   if (index < 0 || index >= (NSInteger)self.keyposes.count) return;
   double keypose = self.keyposes[(NSUInteger)index].time;
   if (!dragged) {

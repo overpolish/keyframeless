@@ -19,6 +19,7 @@ static const CGFloat KFTimingStripInset = 6;
 @property(nonatomic) NSPoint pressPoint;
 // The dragged keypose's time, or the dragged ramp's start, as previewed.
 @property(nonatomic) double dragTime;
+@property(nonatomic, readwrite) NSInteger hoverRamp;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -5,17 +5,14 @@
 
 // Adapted from the archived KeyframelessKit's KKFloatingPanel.
 
-#import "ICFloatingPanel.h"
+#import "ICFloatingPanel_Private.h"
+
+#import <QuartzCore/QuartzCore.h>
 
 #import "ICPanelShadowView.h"
-
-
 #import "InspectorTokens.h"
 
 static const CGFloat ICPanelCornerRadius = 12, ICPanelHeaderHeight = 36;
-// Room around the panel for the shadow it draws itself, deepest below, where
-// the shadow falls, enough for its blur and offset (ICPanelShadowView).
-static const NSEdgeInsets ICPanelShadowInsets = {14, 20, 26, 20};
 
 static NSRect ICPanelWindowFrame(NSRect panel) {
   return NSMakeRect(NSMinX(panel) - ICPanelShadowInsets.left, NSMinY(panel) - ICPanelShadowInsets.bottom,
@@ -28,18 +25,6 @@ static NSRect ICPanelRectInWindow(NSRect window) {
                     MAX(0, NSWidth(window) - ICPanelShadowInsets.left - ICPanelShadowInsets.right),
                     MAX(0, NSHeight(window) - ICPanelShadowInsets.top - ICPanelShadowInsets.bottom));
 }
-// The cursor in screen space from the event's own CGEvent. Converting
-// locationInWindow would mix a point measured against the panel's old frame
-// with the frame the drag is changing, scattering the panel.
-static NSPoint ICCursorScreenPoint(NSEvent *event) {
-  CGEventRef cg = event.CGEvent;
-  if (cg) {
-    CGPoint global = CGEventGetLocation(cg);
-    return NSMakePoint(global.x, NSMaxY(NSScreen.screens.firstObject.frame) - global.y);
-  }
-  return event.window ? [event.window convertPointToScreen:event.locationInWindow] : event.locationInWindow;
-}
-
 @interface ICPanelHeaderView : NSView
 @property(nonatomic, weak) ICFloatingPanel *panel;
 @end
@@ -68,6 +53,13 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
 @end
 
 @implementation ICPanelRootView
+// Laid out again at every step of an animated resize, as the window's frame
+// moves, so the panel's glass, header and body follow it.
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
+  [super resizeSubviewsWithOldSize:oldSize];
+  [(ICFloatingPanel *)self.window layOutContent];
+}
+
 - (NSView *)hitTest:(NSPoint)point {
   NSPoint local = [self convertPoint:point fromView:self.superview];
   return NSPointInRect(local, ICPanelRectInWindow(self.bounds)) ? [super hitTest:point] : nil;
@@ -78,9 +70,7 @@ static NSPoint ICCursorScreenPoint(NSEvent *event) {
   NSView *_content, *_backing;
   ICPanelShadowView *_shadow;
   NSTextField *_titleLabel;
-  NSPoint _grab;
-  BOOL _dragging;
-  id _dragLocalMonitor, _dragGlobalMonitor, _keyMonitor;
+  id _keyMonitor;
 }
 
 // Final Cut Pro draws some inspector rules in an overlay above its inspector
@@ -169,14 +159,23 @@ static const NSWindowLevel ICFloatingPanelLevel = NSPopUpMenuWindowLevel - 1;
   return ICPanelRectInWindow(self.frame);
 }
 
-- (void)setBodyHeight:(CGFloat)height {
+- (void)setBodySize:(NSSize)size animated:(BOOL)animated {
   NSRect panel = self.panelFrame;
-  CGFloat total = ceil(height) + ICPanelHeaderHeight;
-  if (fabs(NSHeight(panel) - total) < 0.5) return;
-  panel.origin.y += NSHeight(panel) - total;
-  panel.size.height = total;
-  [self setFrame:ICPanelWindowFrame(panel) display:self.visible];
-  [self layOutContent];
+  NSSize total = NSMakeSize(ceil(size.width), ceil(size.height) + ICPanelHeaderHeight);
+  if (fabs(NSWidth(panel) - total.width) < 0.5 && fabs(NSHeight(panel) - total.height) < 0.5) return;
+  panel.origin.y += NSHeight(panel) - total.height;
+  panel.size = total;
+  NSRect frame = ICPanelWindowFrame(panel);
+  if (!animated || !self.visible || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+    [self setFrame:frame display:self.visible];
+    [self layOutContent];
+    return;
+  }
+  [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+    context.duration = ICFloatingPanelResize;
+    context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [self.animator setFrame:frame display:YES];
+  }];
 }
 
 - (void)layOutContent {
@@ -281,51 +280,6 @@ static const NSWindowLevel ICFloatingPanelLevel = NSPopUpMenuWindowLevel - 1;
   [self.parentWindow removeChildWindow:self];
   [self orderOut:nil];
   if (self.onClose) self.onClose();
-}
-
-// After the press, the plug-in's process gets only a few of the drag's events
-// addressed to the panel, and the window server will not run a window drag
-// from a forwarded press, so the rest arrive through event monitors. The panel
-// goes where the cursor is, less the grab, never by adding up deltas, so
-// events seen twice or out of order cannot push it astray.
-- (void)beginDragAtScreenPoint:(NSPoint)point {
-  // A drag whose release never arrived ends at the next press.
-  [self endDragQuietly];
-  NSRect panel = self.panelFrame;
-  _grab = NSMakePoint(point.x - NSMinX(panel), point.y - NSMinY(panel));
-  _dragging = YES;
-  __weak ICFloatingPanel *weakSelf = self;
-  NSEventMask mask = NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp;
-  void (^handle)(NSEvent *) = ^(NSEvent *event) {
-    if (event.type == NSEventTypeLeftMouseUp) [weakSelf endDrag];
-    else [weakSelf dragToScreenPoint:ICCursorScreenPoint(event)];
-  };
-  _dragGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:handle];
-  _dragLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:mask
-                                                            handler:^NSEvent *(NSEvent *event) {
-                                                              handle(event);
-                                                              return event;
-                                                            }];
-}
-
-- (void)dragToScreenPoint:(NSPoint)point {
-  if (!_dragging) return;
-  [self setFrameOrigin:NSMakePoint(point.x - _grab.x - ICPanelShadowInsets.left, point.y - _grab.y - ICPanelShadowInsets.bottom)];
-}
-
-- (void)endDrag {
-  if (!_dragging) return;
-  [self endDragQuietly];
-  NSRect panel = self.panelFrame;
-  if (self.onMoved) self.onMoved(NSMakePoint(NSMinX(panel), NSMaxY(panel)));
-}
-
-- (void)endDragQuietly {
-  _dragging = NO;
-  if (_dragGlobalMonitor) [NSEvent removeMonitor:_dragGlobalMonitor];
-  if (_dragLocalMonitor) [NSEvent removeMonitor:_dragLocalMonitor];
-  _dragGlobalMonitor = nil;
-  _dragLocalMonitor = nil;
 }
 
 - (void)dealloc {

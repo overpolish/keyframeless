@@ -77,6 +77,26 @@ static void testTabBarsSelectAndReport(void) {
   [bar.tabs[1] performClick:nil];
   bar.selectedIndex = 2;
   assert(reports == 1 && bar.selectedIndex == 2);
+  // Vertical, the tabs stack down a column from its top, each its symbol
+  // beside its title, as tall together as the bar says, and a pick still
+  // reports once.
+  ICTabBar *column = [[ICTabBar alloc] initWithFrame:NSMakeRect(0, 0, ICTabBarSidebarWidth, 200)];
+  [column setTitles:@[ @"Text", @"Outline", @"Shadow" ] symbols:@[ @"textformat.size", @"pencil.and.outline", @"shadow" ]];
+  column.vertical = YES;
+  [column layoutSubtreeIfNeeded];
+  NSArray<NSButton *> *tabs = column.tabs;
+  assert(NSMaxY(tabs[0].frame) <= 200 && NSMinY(tabs[0].frame) > NSMaxY(tabs[1].frame) - 1 && NSMinY(tabs[1].frame) > NSMaxY(tabs[2].frame) - 1);
+  assert(fabs(NSMinX(tabs[0].frame) - NSMinX(tabs[2].frame)) < 0.5 && tabs[0].imagePosition == NSImageLeading);
+  // The symbols start where a panel's title does, a little inside fills that
+  // run from the side inset to the column's edge, the first right at its top.
+  assert(fabs(NSMinX(tabs[0].frame) - (ICTabBarSideInset + 6)) < 0.5 && NSMaxY(tabs[0].frame) > 200 - ICTabBarRowHeight / 2);
+  assert(200 - NSMinY(tabs[2].frame) <= column.verticalHeight && column.verticalHeight < 120);
+  __block NSInteger columnPicks = 0;
+  column.onSelect = ^(NSUInteger index) {
+    columnPicks += index == 2;
+  };
+  [tabs[2] performClick:nil];
+  assert(column.selectedIndex == 2 && columnPicks == 1);
 }
 
 // Keyframe controls always show the diamond, and arrows only while animated
