@@ -86,7 +86,7 @@ Verified: FCP 13.0 on macOS 27.2.1 (2026-12-16), with logging of the panel's vie
 
 ## Cursors
 
-Final Cut Pro's interface cursors live in its LunaKit framework: `Contents/Frameworks/LunaKit.framework/Resources/LKCursor.plist` names each with its hotspot from the image's top-left corner (ResizeLeftRightCursor at 15, 14; ResizeLeftCursor, ResizeRightCursor, VerticalDividerCursor, ScrubberCursor, HandCursor and others), and its `Assets.car` holds their 32-point images under the same names, which `-[NSBundle imageForResource:]` reads from the installed app (`ICHostCursor`). Flexo's trim cursors (F_TrimIn, F_TrimOut) are timeline brackets rather than edge cursors.
+Final Cut Pro's interface cursors live in its LunaKit framework: `Contents/Frameworks/LunaKit.framework/Resources/LKCursor.plist` names each with its hotspot from the image's top-left corner (ResizeLeftRightCursor at 15, 14; ResizeLeftCursor, ResizeRightCursor, VerticalDividerCursor, ScrubberCursor, HandCursor and others), `SRCursor.plist` beside it does the same for the editing tools' cursors (SelectKeyframe, the timeline's pointer with a keyframe diamond below it, at 8, 6; AddKeyframe; MoveKeyframeX and MoveKeyframeY), and its `Assets.car` holds their 32-point images under the same names, which `-[NSBundle imageForResource:]` reads from the installed app (`ICHostCursor`). Flexo's trim cursors (F_TrimIn, F_TrimOut) are timeline brackets rather than edge cursors.
 
 Verified: FCP 13.0 on macOS 27.2.1, reading the plist and images from the installed app outside the host.
 

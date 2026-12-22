@@ -128,7 +128,7 @@ static const CGFloat KFTimingStripDragDistance = 3, KFTimingStripSnapDistance = 
   if (self.dragIndex < 0) return;
   if (!self.dragged && fabs(point.x - self.pressPoint.x) < KFTimingStripDragDistance) return;
   self.dragged = YES;
-  if (self.draggingRamp) [ICResizeLeftRightCursor() set];
+  [(self.draggingRamp ? ICResizeLeftRightCursor() : ICKeyframeCursor()) set];
   // A ramp starts no later than its keypose and no earlier than the clip.
   self.dragTime = self.draggingRamp ? MIN(time, self.keyposes[(NSUInteger)self.dragIndex].time) : time;
   self.needsDisplay = YES;

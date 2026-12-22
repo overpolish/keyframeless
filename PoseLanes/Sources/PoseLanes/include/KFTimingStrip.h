@@ -52,8 +52,9 @@ static const CGFloat KFTimingStripHeight = 18;
 // The keypose whose ramp starts at `point`, or -1.
 - (NSInteger)rampStartAtPoint:(NSPoint)point;
 // The keypose whose ramp start the pointer is over, drawn lit, or -1, and the
-// cursor shown at `point`: the host's for dragging an edge over a ramp start a
-// press would take, nil elsewhere.
+// cursor shown at `point`: the host's keyframe cursor over a keypose, its
+// cursor for dragging an edge over a ramp start, which a keypose over it
+// takes first, and nil elsewhere.
 @property(nonatomic, readonly) NSInteger hoverRamp;
 - (nullable NSCursor *)cursorAtPoint:(NSPoint)point;
 // Where the transition into keypose `index` starts, or its own time for the

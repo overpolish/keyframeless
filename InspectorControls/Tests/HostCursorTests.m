@@ -16,6 +16,12 @@ static void testHostCursorsCarryTheirHotspots(void) {
   } else {
     assert(ICResizeLeftRightCursor() == NSCursor.resizeLeftRightCursor);
   }
+  // SRCursor.plist gives the keyframe pointer's hotspot at the arrow's tip.
+  NSCursor *keyframe = ICHostCursor(@"SelectKeyframe");
+  // A host with one list has the other.
+  assert(!resize || keyframe);
+  if (keyframe) assert(NSEqualPoints(keyframe.hotSpot, NSMakePoint(8, 6)) && ICKeyframeCursor() == keyframe);
+  else assert(ICKeyframeCursor() == NSCursor.arrowCursor);
   assert(ICHostCursor(@"NoSuchCursor") == nil);
 }
 
@@ -24,6 +30,6 @@ int main(void) {
     [NSApplication sharedApplication];
     testHostCursorsCarryTheirHotspots();
   }
-  puts("HostCursorTests: host cursors with their hotspots, a cursor for dragging an edge with or without a host passed");
+  puts("HostCursorTests: host cursors with their hotspots, cursors for dragging an edge and over a keyframe with or without a host passed");
   return 0;
 }

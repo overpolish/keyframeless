@@ -86,7 +86,8 @@ static NSColor *KFStripAmber(void) {
 }
 
 - (NSCursor *)cursorAtPoint:(NSPoint)point {
-  return [self keyposeAtPoint:point] < 0 && [self rampStartAtPoint:point] >= 0 ? ICResizeLeftRightCursor() : nil;
+  if ([self keyposeAtPoint:point] >= 0) return ICKeyframeCursor();
+  return [self rampStartAtPoint:point] >= 0 ? ICResizeLeftRightCursor() : nil;
 }
 
 - (NSInteger)rampStartAtPoint:(NSPoint)point {

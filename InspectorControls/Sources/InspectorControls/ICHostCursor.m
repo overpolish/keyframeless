@@ -33,8 +33,14 @@ NSCursor *ICHostCursor(NSString *name) {
     if (cursors[name]) return cursors[name];
     NSBundle *lunaKit = ICLunaKit();
     NSImage *image = [lunaKit imageForResource:name];
-    NSDictionary *hotspots = [NSDictionary dictionaryWithContentsOfURL:[lunaKit URLForResource:@"LKCursor" withExtension:@"plist"]];
-    NSDictionary *hotspot = [hotspots[name] isKindOfClass:NSDictionary.class] ? hotspots[name] : nil;
+    // LKCursor.plist lists the shared cursors and SRCursor.plist the editing
+    // tools' cursors, such as SelectKeyframe.
+    NSDictionary *hotspot = nil;
+    for (NSString *list in @[ @"LKCursor", @"SRCursor" ]) {
+      NSDictionary *hotspots = [NSDictionary dictionaryWithContentsOfURL:[lunaKit URLForResource:list withExtension:@"plist"]];
+      if ([hotspots[name] isKindOfClass:NSDictionary.class]) hotspot = hotspots[name];
+      if (hotspot) break;
+    }
     if (!image || !hotspot) return nil;
     // LKCursor.plist gives the hotspot from the image's top-left corner, as
     // NSCursor takes it.
@@ -42,6 +48,10 @@ NSCursor *ICHostCursor(NSString *name) {
     cursors[name] = [[NSCursor alloc] initWithImage:image hotSpot:point];
     return cursors[name];
   }
+}
+
+NSCursor *ICKeyframeCursor(void) {
+  return ICHostCursor(@"SelectKeyframe") ?: NSCursor.arrowCursor;
 }
 
 NSCursor *ICResizeLeftRightCursor(void) {

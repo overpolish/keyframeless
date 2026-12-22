@@ -218,13 +218,14 @@ static NSData *Render(KFTimingStrip *strip) {
 }
 
 // The pointer over a ramp start lights it and shows the cursor for dragging
-// an edge; over a keypose, which a press would take first, or nothing, it
-// lights none, and leaving the strip puts it out.
+// an edge; over a keypose, which a press would take first, it shows the
+// keyframe cursor and lights none, over nothing it shows neither, and leaving
+// the strip puts it out.
 static void testRampStartsLightUnderThePointer(void) {
   KFTimingStrip *strip = Strip();
   NSData *plain = Render(strip);
   assert([strip cursorAtPoint:NSMakePoint(107, 9)] == ICResizeLeftRightCursor());
-  assert([strip cursorAtPoint:NSMakePoint(46, 9)] == nil && [strip cursorAtPoint:NSMakePoint(300, 9)] == nil);
+  assert([strip cursorAtPoint:NSMakePoint(46, 9)] == ICKeyframeCursor() && [strip cursorAtPoint:NSMakePoint(300, 9)] == nil);
   [strip mouseMoved:Mouse(NSEventTypeMouseMoved, 107, 0)];
   assert(strip.hoverRamp == 1 && ![Render(strip) isEqualToData:plain]);
   [strip mouseMoved:Mouse(NSEventTypeMouseMoved, 46, 0)];
@@ -250,6 +251,6 @@ int main(void) {
     testTransitionsAreGoldAndHoldsAccent();
     testRampStartsLightUnderThePointer();
   }
-  puts("StripTests: the clip placed across the strip, presses seeking, scrubbing, moving keyposes and setting lengths on frames or snapped, keypose menus, the lane one whole line with a grey playhead, lines filling the strip, transitions gold and holds in the accent, ramp starts lit with a drag cursor under the pointer passed");
+  puts("StripTests: the clip placed across the strip, presses seeking, scrubbing, moving keyposes and setting lengths on frames or snapped, keypose menus, the lane one whole line with a grey playhead, lines filling the strip, transitions gold and holds in the accent, ramp starts lit with a drag cursor and keyposes with the keyframe cursor under the pointer passed");
   return 0;
 }
