@@ -40,6 +40,24 @@ static CGSize KKMiniViewerPixelReferenceSize(FxImageTile *tile) {
   return CGSizeMake(canonicalW, canonicalH);
 }
 
+// While paused, the host can render times other than the playhead, such as
+// while a value is being edited; publishing those makes the single-frame
+// preview alternate between frames. Skip a render more than 1.5 frames from a
+// recent playhead sample. The poller samples while renders keep arriving, so a
+// sample older than 0.5s means the playhead may have moved unseen and the gate
+// stays open.
+static BOOL KKMiniViewerFrameAwayFromPausedPlayhead(double frameFraction,
+                                                    KKRenderCache *cache) {
+  if (!cache || cache.playheadPlaying || cache.effectDurSec <= 0.0 ||
+      cache.frameDurSec <= 0.0)
+    return NO;
+  double sampleWall = cache.playheadSampleWall;
+  if (sampleWall <= 0.0 || CACurrentMediaTime() - sampleWall > 0.5)
+    return NO;
+  double tolerance = 1.5 * cache.frameDurSec / cache.effectDurSec;
+  return fabs(frameFraction - cache.playheadFrac) > tolerance;
+}
+
 - (void)
     kkPublishMiniViewerFeedForDestination:(FxImageTile *)destinationImage
                              sourceImages:(NSArray<FxImageTile *> *)sourceImages
@@ -159,6 +177,12 @@ static CGSize KKMiniViewerPixelReferenceSize(FxImageTile *tile) {
   } else {
     if (self.miniViewerFeed.slotCount != 1)
       self.miniViewerFeed.slotCount = 1;
+    if (KKMiniViewerFrameAwayFromPausedPlayhead(defaultTag, renderCache)) {
+      KKLogWarn(@"[Boundary] slot 0 DROPPED: render at %.4f, paused playhead "
+                @"at %.4f",
+                defaultTag, renderCache.playheadFrac);
+      return;
+    }
     [pairs addObject:@[ @0, sourceImages[0] ]];
   }
 
