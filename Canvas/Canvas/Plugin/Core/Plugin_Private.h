@@ -125,14 +125,6 @@ NS_ASSUME_NONNULL_BEGIN
        withPluginState:(NSData *)pluginState
                 atTime:(CMTime)renderTime
                  error:(NSError **)error;
-- (BOOL)sourceTileRect:(FxRect *)sourceTileRect
-       sourceImageIndex:(NSUInteger)sourceImageIndex
-           sourceImages:(NSArray<FxImageTile *> *)sourceImages
-    destinationTileRect:(FxRect)destinationTileRect
-       destinationImage:(FxImageTile *)destinationImage
-            pluginState:(NSData *_Nullable)pluginState
-                 atTime:(CMTime)renderTime
-                  error:(NSError *_Nullable *)outError;
 - (BOOL)pluginState:(NSData *_Nullable *_Nonnull)pluginState
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel

@@ -90,22 +90,6 @@ static NSUInteger CanvasLayerBlobDigest(NSData *blob) {
   return YES;
 }
 
-- (BOOL)sourceTileRect:(FxRect *)sourceTileRect
-       sourceImageIndex:(NSUInteger)sourceImageIndex
-           sourceImages:(NSArray<FxImageTile *> *)sourceImages
-    destinationTileRect:(FxRect)destinationTileRect
-       destinationImage:(FxImageTile *)destinationImage
-            pluginState:(NSData *)pluginState
-                 atTime:(CMTime)renderTime
-                  error:(NSError *_Nullable *)outError {
-  // Request the FULL source image (not just the dest tile) so the mini-viewer
-  // feed publish sees a full-frame tile - its publish gate skips sub-tiles, so
-  // without this the preview never receives a frame (the main viewer still
-  // works: its encoder maps the dest tile to a source sub-region via UVs).
-  *sourceTileRect = sourceImages[sourceImageIndex].imagePixelBounds;
-  return YES;
-}
-
 - (BOOL)pluginState:(NSData **)pluginState
              atTime:(CMTime)renderTime
             quality:(FxQuality)qualityLevel

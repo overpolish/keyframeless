@@ -422,11 +422,11 @@ static const double kKKLinkRepublishSeconds = 10.0;
   MTLViewport viewport = {0, 0, outputWidth, outputHeight, -1.0, 1.0};
   [encoder setViewport:viewport];
 
-  // When parent Scale > 100%, FCP renders only a sub-tile of the destination
-  // image (tilePixelBounds ⊂ imagePixelBounds). UVs map [0,1] across the full
-  // source image, so the shader sees the tile as the corresponding sub-region
-  // of the source - not the whole image - which prevents the entire source
-  // from being squashed into the sub-tile.
+  // The host may render only a sub-tile of the destination image
+  // (tilePixelBounds ⊂ imagePixelBounds): see -sourceTileRect:. UVs map [0,1]
+  // across the full source image, so the shader sees the tile as the
+  // corresponding sub-region of the source - not the whole image - which
+  // prevents the entire source from being squashed into the sub-tile.
   FxRect dTile = destinationImage.tilePixelBounds;
   FxRect dImg = destinationImage.imagePixelBounds;
   float imgW = (float)(dImg.right - dImg.left);
@@ -498,8 +498,8 @@ static const double kKKLinkRepublishSeconds = 10.0;
   [encoder setViewport:viewport];
 
   // See encodeRenderCommandsForDestinationImage: - UVs are mapped to the
-  // sub-region of source addressed by the destination tile, so >100% parent
-  // Scale (which makes FCP request only a sub-tile) renders sharply.
+  // sub-region of source addressed by the destination tile, so a sub-tile
+  // render samples the right part of the full source.
   float uvL = 0, uvR = 1, uvT = 0, uvB = 1;
   if (destinationImage) {
     FxRect dTile = destinationImage.tilePixelBounds;
@@ -557,7 +557,13 @@ static const double kKKLinkRepublishSeconds = 10.0;
             pluginState:(NSData *)pluginState
                  atTime:(CMTime)renderTime
                   error:(NSError *_Nullable *)outError {
-  *sourceTileRect = destinationTileRect;
+  // The whole source frame, not just the destination tile. The host renders
+  // only part of the frame when a parent Scale is above 100%, and Final Cut
+  // Pro 13 can render just an inset centre region of the frame. The
+  // encoders place the destination tile within the source by UVs, which
+  // assumes the source texture is the full frame, and the mini-viewer feed
+  // publishes only full-frame sources.
+  *sourceTileRect = sourceImages[sourceImageIndex].imagePixelBounds;
   return YES;
 }
 
